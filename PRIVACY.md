@@ -1,6 +1,6 @@
 # Privacy Policy — Inference Bridge
 
-**Last updated:** 2026-11-13
+**Last updated:** 2026-12-03
 
 Inference Bridge is a browser extension that implements the experimental [Inference Provider API](https://github.com/SamSamskies/inference-provider-api). This policy describes what data the extension handles in Chrome, Firefox, and Safari (macOS and iOS/iPadOS).
 
@@ -8,7 +8,7 @@ Inference Bridge is a browser extension that implements the experimental [Infere
 
 - API keys and provider settings are stored in the browser's local extension storage. That storage is not encrypted by Inference Bridge. Page scripts cannot read it.
 - Inference request content is sent only to the provider the user selects (for example OpenAI, Anthropic, OpenRouter, PayPerQ, Ollama through a local server, direct Ollama Cloud, on-device browser AI, or a user-configured OpenAI-compatible server).
-- In Chrome and Firefox, when speech is approved, a bounded recording or complete media container is sent to the selected transcription provider. Synthesis text is sent to the selected provider and generated audio bytes are returned directly to the requesting page.
+- When speech is approved, a bounded recording or complete media container is sent to the selected transcription provider. Synthesis text is sent to the selected provider and generated audio bytes are returned directly to the requesting page.
 - Experimental decisions are available by default and require separate per-site approval. Once approved, JSON state and typed questions are sent to OpenAI Decisions, OpenRouter Decisions, PayPerQ Decisions, or local or cloud Ollama System One. Typed answers are returned directly to the page; state, questions, and answers are held in memory for the active request and are not persisted.
 - The extension does not operate a backend that collects or sells user data.
 - Permission grants are stored per website origin on the user's device.
@@ -22,7 +22,7 @@ Inference Bridge is a browser extension that implements the experimental [Infere
   text and reasoning summaries still reach the requesting page. Worker shutdown
   clears the cache.
 - The Firefox build is unavailable in private windows.
-- The Safari build uses the same local storage and sends data only to the selected provider. It supports hosted providers and HTTPS OpenAI-compatible servers only: the On-device and local Ollama providers, loopback/HTTP servers, and the Chrome side panel are unavailable. Approval opens in a Safari tab rather than a popup. Any settings or grants saved for an unavailable provider are ignored.
+- The Safari build uses the same local storage and sends data only to the selected provider. It supports hosted providers and HTTPS OpenAI-compatible servers only: the On-device and local Ollama providers, loopback/HTTP servers, and the Chrome side panel are unavailable. Approval opens in a Safari tab rather than a popup, and optional first-party chat opens in a Safari tab via Open Chat (using the same local IndexedDB history). Any settings or grants saved for an unavailable provider are ignored.
 - Recordings, transcripts, and generated audio are held only in memory for the active request and are never stored in extension storage.
 - Recordings can contain biometric voice data and sensitive information about the speaker or bystanders, including location, health information, background conversations, and other ambient sounds.
 
@@ -70,7 +70,7 @@ The extension does not receive or relay responses through any Inference Bridge s
 | --- | --- |
 | `storage` | Save settings, API keys, and origin grants |
 | `contextMenus` | Manage toolbar menu entries: Firefox adds Open Chat; Chrome clears the earlier duplicate and uses its built-in Open Side Panel |
-| `sidePanel` (Chrome only) | Display optional first-party chat beside the current webpage; Firefox uses `sidebar_action` |
+| `sidePanel` (Chrome only) | Display optional first-party chat beside the current webpage; Firefox uses `sidebar_action`, and Safari opens chat in a tab |
 | `declarativeNetRequestWithHostAccess` | Strip `Origin` / `Referer` on loopback inference requests so local servers do not reject extension origins |
 | `offscreen` (Chrome only) | Host the browser Prompt API for the On-device provider (not available in the service worker) |
 | `https://api.openai.com/*` | Call OpenAI chat, image, transcription, speech-synthesis, and separately approved Decisions APIs selected by the user |

@@ -75,7 +75,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 
 ## Side-panel chat
 
-Right-click the toolbar icon and choose **Open Side Panel** (Chrome) or **Open Chat** (Firefox), or click **Open Chat** in Options. Left-clicking the toolbar icon always opens Options.
+Right-click the toolbar icon and choose **Open Side Panel** (Chrome) or **Open Chat** (Firefox), or click **Open Chat** in Options (on Safari, this opens chat in a tab). Left-clicking the toolbar icon always opens Options.
 
 - **Local history:** Conversations, partial responses, and attached images are stored locally in IndexedDB (unencrypted, never synced, removed on uninstall). Search titles and use each row's menu to rename, pin, or delete chats.
 - **Attachments & search:** Attach, paste, or drop PNG, JPEG, WebP, or GIF images (up to 20 MiB per image) on vision-capable models. Toggle **Search** to enable provider-hosted web search where supported.
