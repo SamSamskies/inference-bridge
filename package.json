@@ -23,7 +23,7 @@
     "web-ext": "^10.7.0"
   },
   "dependencies": {
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "marked": "18.2.0"
   }
 }
