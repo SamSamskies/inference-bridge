@@ -49,7 +49,7 @@ const sanitizerSource = readFileSync(join(root, "node_modules/dompurify/dist/pur
 const sanitizerUnmodified = sanitizerSource.equals(readFileSync(join(root, "build/firefox/ui/vendor/purify.js")));
 const sanitizerWarning = (warning) => sanitizerUnmodified &&
   warning.code === "UNSAFE_VAR_ASSIGNMENT" && warning.file === "ui/vendor/purify.js" &&
-  warning.line === 1845;
+  warning.line === 1900;
 
 const unexpectedWarnings = report.warnings.filter(
   (warning) => !desktopOnlyAndroidWarning(warning) && !sanitizerWarning(warning)
