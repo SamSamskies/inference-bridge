@@ -613,6 +613,123 @@ describe("Gemini native chat", () => {
     )).toBe(true); // No redirect-resolution requests.
   });
 
+  it("prefers cited annotations over uncited search results without capping cited sources", async () => {
+    const redirect = (id) =>
+      `https://vertexaisearch.cloud.google.com/grounding-api-redirect/${id}`;
+    installStream([
+      start({
+        type: "google_search_result",
+        result: [
+          { url: redirect("uncited-1"), title: "Uncited 1" },
+          { url: redirect("cited-1"), title: "Title from search" },
+          { url: redirect("cited-2"), title: "Generic search title" },
+          { url: redirect("uncited-2"), title: "Uncited 2" },
+        ],
+      }, 0),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: {
+          type: "google_search_result",
+          result: [
+            { url: redirect("cited-6"), title: "Delta search title" },
+            { url: redirect("uncited-3"), title: "Uncited 3" },
+          ],
+        },
+      },
+      start({
+        type: "model_output",
+        content: [{
+          type: "text",
+          text: "Answer.",
+          annotations: [
+            { type: "url_citation", url: redirect("cited-1") },
+            { type: "url_citation", url: redirect("cited-2"), title: "Cited title" },
+            { type: "url_citation", url: redirect("cited-3"), title: "cloudflare.com" },
+            { type: "url_citation", url: redirect("cited-4"), title: "cloudflare.com" },
+          ],
+        }],
+      }, 1),
+      {
+        event_type: "step.delta",
+        index: 1,
+        delta: {
+          type: "text_annotation_delta",
+          annotations: [
+            { type: "url_citation", url: redirect("cited-1") },
+            { type: "url_citation", url: redirect("cited-5"), title: "Fifth cited" },
+            { type: "url_citation", url: redirect("cited-6") },
+          ],
+        },
+      },
+      end(),
+    ], { fragment: true });
+    const chunks = [];
+    const result = await chat({ tools: [search], onDelta: (text) => chunks.push(text) });
+    expect(result.message.content).toBe([
+      "Answer.",
+      "",
+      "Sources:",
+      `- [Title from search](<${redirect("cited-1")}>)`,
+      `- [Cited title](<${redirect("cited-2")}>)`,
+      `- [cloudflare.com](<${redirect("cited-3")}>)`,
+      `- [cloudflare.com](<${redirect("cited-4")}>)`,
+      `- [Fifth cited](<${redirect("cited-5")}>)`,
+      `- [Delta search title](<${redirect("cited-6")}>)`,
+    ].join("\n"));
+    expect(chunks.join("")).toBe(result.message.content);
+    expect(result.message.content).not.toContain("uncited-");
+    expect(fetch.mock.calls.every(([requestUrl]) =>
+      new URL(requestUrl).hostname === "generativelanguage.googleapis.com"
+    )).toBe(true);
+  });
+
+  it("caps uncited google_search_result fallback sources at 5 deduplicated entries", async () => {
+    installStream([
+      start({
+        type: "google_search_result",
+        result: [
+          { url: "javascript:alert(1)", title: "Invalid" },
+          { url: "https://example.com/1" },
+          { url: "https://example.com/2", title: "Second" },
+          { url: "https://example.com/3", title: "Third" },
+        ],
+      }, 0),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: {
+          type: "google_search_result",
+          result: [
+            { url: "https://example.com/1", title: "First enriched" },
+            { url: "https://example.com/4", title: "Fourth" },
+            { url: "https://example.com/5", title: "Fifth" },
+            { url: "https://example.com/6", title: "Sixth" },
+            { url: "https://example.com/7", title: "Seventh" },
+          ],
+        },
+      },
+      start({ type: "model_output" }, 1),
+      delta("Answer without citations.", 1),
+      end(),
+    ], { fragment: true });
+    const chunks = [];
+    const result = await chat({ tools: [search], onDelta: (text) => chunks.push(text) });
+    expect(result.message.content).toBe([
+      "Answer without citations.",
+      "",
+      "Sources:",
+      "- [First enriched](<https://example.com/1>)",
+      "- [Second](<https://example.com/2>)",
+      "- [Third](<https://example.com/3>)",
+      "- [Fourth](<https://example.com/4>)",
+      "- [Fifth](<https://example.com/5>)",
+    ].join("\n"));
+    expect(chunks.join("")).toBe(result.message.content);
+    expect(result.message.content).not.toContain("https://example.com/6");
+    expect(result.message.content).not.toContain("https://example.com/7");
+  });
+
   it("escapes source titles and uses short fallbacks without exposing credentials", async () => {
     const title = "[Source](javascript:alert(1)) <img> *text* \\";
     installStream([

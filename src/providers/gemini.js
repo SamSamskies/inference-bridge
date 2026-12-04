@@ -25,6 +25,7 @@ import { geminiCallState } from "./gemini-call-state.js";
 import { geminiDecisions, decideGemini, preflightGeminiDecide } from "./gemini-decisions.js";
 
 export const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
+const MAX_FALLBACK_SOURCES = 5;
 
 // Curated chat picker, available before credentials are saved. Google checks
 // model/account availability when a request runs.
@@ -327,7 +328,8 @@ export const geminiProvider = {
       resolvedModel = model,
       usage;
     const calls = new Map(),
-      sources = new Map(),
+      citedSources = new Map(),
+      searchSources = new Map(),
       steps = new Map(),
       nativeSteps = new Map();
     const emit = (text) => {
@@ -341,7 +343,7 @@ export const geminiProvider = {
         onDelta(text);
       }
     };
-    function collectSources(items) {
+    function collectSources(target, items) {
       if (items !== undefined && !Array.isArray(items))
         throw geminiError(
           "provider_error",
@@ -354,9 +356,9 @@ export const geminiProvider = {
           typeof item.title === "string" && (!apiKey || !item.title.includes(apiKey))
             ? item.title.replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim().slice(0, 512)
             : "";
-        // A citation can supply a title after an untitled search-result event.
-        if (!sources.has(link) || (!sources.get(link) && title))
-          sources.set(link, title);
+        // Keep the first non-empty title for a URL; later untitled repeats must not clear it.
+        if (!target.has(link) || (!target.get(link) && title))
+          target.set(link, title);
       }
     }
     function collectStep(step, index, emitText) {
@@ -365,10 +367,10 @@ export const geminiProvider = {
       } else if (step.type === "model_output") {
         for (const part of step.content || []) {
           if (emitText && part.type === "text") emit(part.text);
-          collectSources(part.annotations);
+          collectSources(citedSources, part.annotations);
         }
       } else if (step.type === "google_search_result")
-        collectSources(step.result);
+        collectSources(searchSources, step.result);
     }
     await readGeminiEvents(response, {
       signal,
@@ -394,9 +396,9 @@ export const geminiProvider = {
           else if (delta.type === "arguments_delta" && calls.has(event.index))
             calls.get(event.index).argumentText += delta.arguments || "";
           else if (delta.type === "text_annotation_delta")
-            collectSources(delta.annotations);
+            collectSources(citedSources, delta.annotations);
           else if (delta.type === "google_search_result")
-            collectSources(delta.result);
+            collectSources(searchSources, delta.result);
           else if (
             delta.type === "thought_summary" &&
             delta.content?.type === "text"
@@ -506,9 +508,16 @@ export const geminiProvider = {
       );
     // IPA has no structured citation field. Use plain-text titles as link labels
     // while preserving Google's URLs, including grounding redirect destinations.
-    if (sources.size)
+    // Prefer cited annotations over raw search results; only cap uncited fallbacks.
+    const emittedSources = citedSources.size
+      ? [...citedSources.entries()].map(([url, title]) => [
+          url,
+          title || searchSources.get(url) || "",
+        ])
+      : [...searchSources.entries()].slice(0, MAX_FALLBACK_SOURCES);
+    if (emittedSources.length)
       emit(
-        `\n\nSources:\n${[...sources.entries()]
+        `\n\nSources:\n${emittedSources
           .map(([url, title], index) => `- [${sourceLabel(title, index)}](<${url}>)`)
           .join("\n")}`
       );
