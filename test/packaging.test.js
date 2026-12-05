@@ -84,6 +84,9 @@ describe("browser packages", () => {
         expect(manifest.side_panel).toBeUndefined();
         expect(manifest.sidebar_action).toBeUndefined();
         expect(manifest.browser_specific_settings).toEqual({ safari: { strict_min_version: "18.0" } });
+        expect(typeof manifest.description).toBe("string");
+        expect(manifest.description.length).toBeGreaterThan(0);
+        expect(manifest.description.length).toBeLessThanOrEqual(112);
         expect(manifest.background).toEqual({ service_worker: "background/service-worker.js", type: "module" });
         expect(manifest.content_scripts.map(({ js, world = "ISOLATED", run_at, all_frames }) =>
           ({ js, world, run_at, all_frames })

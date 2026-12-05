@@ -89,6 +89,12 @@ function safariManifest() {
   // context menu, and Safari does not strip Origin headers on local Ollama.
   manifest.permissions = ["storage"];
   delete manifest.side_panel;
+  // App Store Connect rejects Safari Web Extension descriptions over 112 chars.
+  manifest.description =
+    "Bring your own AI API keys or local models — per-site window.inference plus a private chat.";
+  if (manifest.description.length > 112) {
+    throw new Error("Safari manifest description must be 112 characters or fewer");
+  }
   manifest.host_permissions = manifest.host_permissions.filter((pattern) => pattern.startsWith("https:"));
   manifest.optional_host_permissions = ["https://*/*"];
   manifest.browser_specific_settings = {
