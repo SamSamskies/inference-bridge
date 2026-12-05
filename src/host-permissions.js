@@ -33,6 +33,17 @@ export function revokedHostAccessMessage(label) {
   return `Host access for ${label} was revoked. Restore it in ${revokedHostAccessRestoreHint()}.`;
 }
 
+/** @param {string} label */
+export function missingHostAccessMessage(label) {
+  if (isSafariBuild()) {
+    return `Safari has not granted host access for ${label} yet. Click Grant host access or allow it in Safari extension settings.`;
+  }
+  if (isFirefoxBuild()) {
+    return `Host access for ${label} is not granted. Click Grant host access or restore it in Firefox add-on settings.`;
+  }
+  return revokedHostAccessMessage(label);
+}
+
 /**
  * Firefox and Safari users can revoke install-time host grants in extension
  * settings. Chrome keeps those hosts for the installed MV3 package.
@@ -43,6 +54,26 @@ export async function hasBuiltInHostPermission(providerId) {
   if (!pattern) return true;
   if (!chrome.permissions?.contains) return false;
   return chrome.permissions.contains({ origins: [pattern] });
+}
+
+/**
+ * Request host permission for a built-in provider from a user gesture (e.g.
+ * Options button click) in Safari or Firefox.
+ * @param {string} providerId
+ * @returns {Promise<boolean>}
+ */
+export async function requestBuiltInHostPermission(providerId) {
+  if (!isFirefoxBuild() && !isSafariBuild()) return true;
+  const pattern = BUILTIN_HOST_PATTERNS[providerId];
+  if (!pattern) return true;
+  if (typeof chrome === "undefined" || !chrome.permissions?.request) {
+    return false;
+  }
+  try {
+    return Boolean(await chrome.permissions.request({ origins: [pattern] }));
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -85,8 +116,10 @@ export function normalizeCompatBaseUrl(input) {
 
 /**
  * Match pattern for chrome.permissions.request / contains.
+ * Both Firefox and Safari WebKit reject explicit ports in match patterns, so
+ * patterns are host-scoped there while fetch URLs still enforce the saved port.
  * @param {string} baseUrl
- * @param {{ firefox?: boolean }} [options]
+ * @param {{ firefox?: boolean, safari?: boolean }} [options]
  * @returns {string | null}
  */
 export function originPatternFromBaseUrl(baseUrl, options = {}) {
@@ -100,10 +133,14 @@ export function originPatternFromBaseUrl(baseUrl, options = {}) {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (!url.hostname) return null;
   const firefox = options.firefox ?? isFirefoxBuild();
+  const safari = options.safari ?? isSafariBuild();
   if (firefox && url.protocol === "http:" && !isLoopbackHostname(url.hostname)) {
     return null;
   }
-  return `${url.protocol}//${firefox ? url.hostname : url.host}/*`;
+  if (safari && url.protocol === "http:") {
+    return null;
+  }
+  return `${url.protocol}//${firefox || safari ? url.hostname : url.host}/*`;
 }
 
 /**

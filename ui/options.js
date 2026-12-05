@@ -17,8 +17,10 @@ import {
 import {
   hasBuiltInHostPermission,
   hasHostPermissionForBaseUrl,
+  missingHostAccessMessage,
   normalizeCompatBaseUrl,
   originPatternFromBaseUrl,
+  requestBuiltInHostPermission,
   requestHostPermissionForBaseUrl,
   revokedHostAccessMessage,
   revokedHostAccessRestoreHint,
@@ -72,6 +74,8 @@ const apiKeyInput = document.getElementById("apiKey");
 const apiKeyHint = document.getElementById("apiKeyHint");
 const toggleApiKeyButton = document.getElementById("toggleApiKey");
 const providerStatusHint = document.getElementById("providerStatusHint");
+const providerAccessActions = document.getElementById("providerAccessActions");
+const grantProviderHostAccessButton = document.getElementById("grantProviderHostAccess");
 const onDevicePanel = document.getElementById("onDevicePanel");
 const onDeviceHint = document.getElementById("onDeviceHint");
 const onDeviceInstallButton = document.getElementById("onDeviceInstall");
@@ -782,6 +786,9 @@ function updateProviderChrome(providerId) {
   providerStatusHint.hidden = !message;
   providerStatusHint.textContent = message;
   providerStatusHint.classList.toggle("error", Boolean(accessError));
+  if (providerAccessActions) {
+    providerAccessActions.hidden = !(Boolean(accessError) && canRequestProviderHostAccess(providerId));
+  }
 
   updateOnDevicePanel();
 }
@@ -794,7 +801,55 @@ function providerAccessError(providerId) {
   if (!providersWithRevokedHostAccess.has(providerId)) return "";
   const provider = providers.find((candidate) => candidate.id === providerId);
   const label = provider?.label || providerId;
-  return revokedHostAccessMessage(label);
+  return missingHostAccessMessage(label);
+}
+
+/**
+ * @param {string} providerId
+ * @returns {boolean}
+ */
+function canRequestProviderHostAccess(providerId) {
+  if (typeof chrome === "undefined" || typeof chrome.permissions?.request !== "function") {
+    return false;
+  }
+  if (!providerId || providerId === ON_DEVICE_PROVIDER_ID) return false;
+  if (providerId.startsWith("compat:")) {
+    return compatEndpoints.some((endpoint) => endpoint.id === providerId);
+  }
+  return true;
+}
+
+/**
+ * Invoke directly from a click handler so Safari/Firefox preserve the user gesture.
+ * @param {string} providerId
+ * @returns {Promise<boolean>}
+ */
+function requestProviderHostAccess(providerId) {
+  if (providerId.startsWith("compat:")) {
+    const endpoint = compatEndpoints.find((item) => item.id === providerId);
+    return endpoint ? requestHostPermissionForBaseUrl(endpoint.baseUrl) : Promise.resolve(false);
+  }
+  return requestBuiltInHostPermission(providerId);
+}
+
+/**
+ * Re-probe host grants, Ollama, default models, and operation defaults after
+ * permissions change (either via Grant host access or Safari/Firefox settings).
+ * @param {string} preferredProviderId
+ */
+async function reconcileHostPermissionsAfterChange(preferredProviderId) {
+  await refreshProviderHostAccess();
+  modelCache.clear();
+  if (!isSafariBuild()) {
+    await refreshOllamaStatus();
+  }
+  const activeProvider = populateProviderSelect(providerSelect, preferredProviderId);
+  modelBoundProviderId = activeProvider;
+  updateProviderChrome(activeProvider);
+  await refreshDefaultModels(activeProvider, preferredDefaultModel(activeProvider));
+  const settings = await getSettings();
+  await loadSpeechDefaultControls(settings);
+  await loadDecisionDefaultControls(settings);
 }
 
 /**
@@ -892,7 +947,9 @@ function populateProviderSelect(select, selectedId) {
       option.textContent = `${provider.label} (unavailable)`;
     } else if (provider.id === ON_DEVICE_PROVIDER_ID && !isOnDeviceReady()) {
       option.textContent = `${provider.label} (install required)`;
-    } else if (ollamaDown || hostAccessRevoked) {
+    } else if (hostAccessRevoked) {
+      option.textContent = `${provider.label} (access required)`;
+    } else if (ollamaDown) {
       option.textContent = `${provider.label} (unavailable)`;
     } else {
       option.textContent = provider.label;
@@ -2773,18 +2830,29 @@ saveButton.addEventListener("click", async () => {
   setStatus("Saving…");
   try {
     const providerId = providerSelect.value;
-    let model = readDefaultModelValue(providerId);
     if (!providers.some((p) => p.id === providerId)) {
       setStatus("Choose a registered provider before saving.", "err");
       return;
     }
     if (providersWithRevokedHostAccess.has(providerId)) {
-      setStatus(
-        providerAccessError(providerId) || "Provider host access was revoked.",
-        "err",
-      );
-      return;
+      let granted = false;
+      if (canRequestProviderHostAccess(providerId)) {
+        granted = await requestProviderHostAccess(providerId);
+        await reconcileHostPermissionsAfterChange(providerId);
+      }
+      if (!granted || providersWithRevokedHostAccess.has(providerId)) {
+        setStatus(
+          providerAccessError(providerId) || "Provider host access was not granted.",
+          "err",
+        );
+        return;
+      }
+      if (providerId === "ollama" && ollamaStatus.available && !readDefaultModelValue(providerId)) {
+        setStatus("Host access granted. Choose a default model and click Save.", "ok");
+        return;
+      }
     }
+    let model = readDefaultModelValue(providerId);
     if (providerId === "ollama" && !ollamaStatus.available) {
       setStatus(
         "Ollama is unavailable. Choose another provider or refresh these settings after starting Ollama.",
@@ -2856,6 +2924,41 @@ saveButton.addEventListener("click", async () => {
     saveButton.disabled = false;
   }
 });
+
+grantProviderHostAccessButton?.addEventListener("click", async () => {
+  const providerId = providerSelect.value;
+  if (!canRequestProviderHostAccess(providerId)) return;
+  grantProviderHostAccessButton.disabled = true;
+  setStatus("Requesting host access…");
+  try {
+    const granted = await requestProviderHostAccess(providerId);
+    await reconcileHostPermissionsAfterChange(providerId);
+    if (granted && !providersWithRevokedHostAccess.has(providerId)) {
+      setStatus("Host access granted.", "ok");
+    } else {
+      setStatus(
+        providerAccessError(providerId) ||
+          `Host access was not granted. Allow it in ${revokedHostAccessRestoreHint()}.`,
+        "err",
+      );
+    }
+  } catch (err) {
+    setStatus(
+      err instanceof Error ? err.message : "Could not request host access.",
+      "err",
+    );
+  } finally {
+    grantProviderHostAccessButton.disabled = false;
+  }
+});
+
+if (typeof chrome !== "undefined") {
+  const onPermissionsChanged = () => {
+    void reconcileHostPermissionsAfterChange(providerSelect.value).catch(() => {});
+  };
+  chrome.permissions?.onAdded?.addListener(onPermissionsChanged);
+  chrome.permissions?.onRemoved?.addListener(onPermissionsChanged);
+}
 
 void load().catch((error) => {
   setStatus(error instanceof Error ? error.message : "Failed to load settings.", "err");

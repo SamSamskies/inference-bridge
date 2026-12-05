@@ -86,7 +86,7 @@ function firefoxManifest() {
 function safariManifest() {
   const manifest = structuredClone(chromeManifest);
   // Start with hosted providers. Safari on iOS has no Chrome side panel or
-  // context menu, and this target does not install the Ollama header rules.
+  // context menu, and Safari does not strip Origin headers on local Ollama.
   manifest.permissions = ["storage"];
   delete manifest.side_panel;
   manifest.host_permissions = manifest.host_permissions.filter((pattern) => pattern.startsWith("https:"));

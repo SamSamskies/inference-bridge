@@ -22,7 +22,7 @@ Inference Bridge is a browser extension that implements the experimental [Infere
   text and reasoning summaries still reach the requesting page. Worker shutdown
   clears the cache.
 - The Firefox build is unavailable in private windows.
-- The Safari build uses the same local storage and sends data only to the selected provider. It supports hosted providers and HTTPS OpenAI-compatible servers only: the On-device and local Ollama providers, loopback/HTTP servers, and the Chrome side panel are unavailable. Approval opens in a Safari tab rather than a popup, and optional first-party chat opens in a Safari tab via Open Chat (using the same local IndexedDB history). Any settings or grants saved for an unavailable provider are ignored.
+- The Safari build (shared across iOS/iPadOS and macOS) uses the same local storage and sends data only to the selected provider. It supports hosted providers and HTTPS OpenAI-compatible servers only: the On-device and local Ollama providers, loopback/HTTP servers, and the Chrome side panel are unavailable. Approval opens in a Safari tab on iOS/iPadOS and in a popup window on macOS (falling back to a tab if popup creation fails), and optional first-party chat opens in a Safari tab via Open Chat (using the same local IndexedDB history). Any settings or grants saved for an unavailable provider are ignored.
 - Recordings, transcripts, and generated audio are held only in memory for the active request and are never stored in extension storage.
 - Recordings can contain biometric voice data and sensitive information about the speaker or bystanders, including location, health information, background conversations, and other ambient sounds.
 
@@ -71,7 +71,7 @@ The extension does not receive or relay responses through any Inference Bridge s
 | `storage` | Save settings, API keys, and origin grants |
 | `contextMenus` | Manage toolbar menu entries: Firefox adds Open Chat; Chrome clears the earlier duplicate and uses its built-in Open Side Panel |
 | `sidePanel` (Chrome only) | Display optional first-party chat beside the current webpage; Firefox uses `sidebar_action`, and Safari opens chat in a tab |
-| `declarativeNetRequestWithHostAccess` | Strip `Origin` / `Referer` on loopback inference requests so local servers do not reject extension origins |
+| `declarativeNetRequestWithHostAccess` (Chrome and Firefox) | Strip `Origin` / `Referer` on loopback inference requests so local servers do not reject extension origins |
 | `offscreen` (Chrome only) | Host the browser Prompt API for the On-device provider (not available in the service worker) |
 | `https://api.openai.com/*` | Call OpenAI chat, image, transcription, speech-synthesis, and separately approved Decisions APIs selected by the user |
 | `https://api.anthropic.com/*` | Call the Anthropic Messages API |
@@ -80,7 +80,7 @@ The extension does not receive or relay responses through any Inference Bridge s
 | `https://api.ppq.ai/*` | Fetch public PayPerQ chat/decision/audio/voice catalogs and send approved chat/images/tools/search, separately approved typed decisions, and separately approved transcription/synthesis to PayPerQ |
 | `https://ollama.com/*` | Discover Ollama Cloud models and metadata, send approved direct cloud inference and separately approved decisions/speech when supported, and run approved hosted web search/fetch with an Ollama account API key |
 | Chrome: `http://localhost:11434/*`; Firefox: portless `http://localhost/*` | Call built-in Ollama on port 11434. Firefox match patterns cannot include a port; request URLs still use only port 11434. Custom loopback endpoints, including `127.0.0.1`, use optional access on save. |
-| Optional hosts | When the user adds an OpenAI-compatible server, the browser prompts for that server host. Chrome declares `http://*/*` and `https://*/*`; Firefox declares only loopback HTTP hosts and `https://*/*`; Safari declares only `https://*/*`. Firefox permissions are host-scoped across ports; requests still use only the saved URL and port. |
+| Optional hosts | When the user adds an OpenAI-compatible server, the browser prompts for that server host. Chrome declares `http://*/*` and `https://*/*`; Firefox declares only loopback HTTP hosts and `https://*/*`; Safari declares only `https://*/*`. Firefox and Safari permissions are host-scoped across ports; requests still use only the saved URL and port. |
 
 Content scripts inject `window.inference` into top-level HTTP(S) pages so web apps can request inference. Injection is limited to secure contexts (`https:` or loopback `http:`).
 

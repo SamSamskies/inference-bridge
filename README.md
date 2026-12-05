@@ -2,7 +2,7 @@
 
 Official reference implementation of the [Inference Provider API (IPA)](https://github.com/SamSamskies/inference-provider-api).
 
-Inference Bridge is a browser extension for Chrome, Firefox, and Safari on iOS/iPadOS (with macOS Safari development support) that lets websites request AI through `window.inference`. You choose the provider and model, then approve each website. API keys stay inside the extension; page scripts never see them.
+Inference Bridge is a browser extension for Chrome, Firefox, and Safari (on iOS/iPadOS, with macOS Safari packaging/Xcode support) that lets websites request AI through `window.inference`. You choose the provider and model, then approve each website. API keys stay inside the extension; page scripts never see them.
 
 The [IPA specification](https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md) defines the portable API. Bridge implements stable chat, tools, hosted web search, images, request options, typed decisions, and bounded speech, plus an experimental DevTools tool-loop helper and a built-in side-panel chat.
 
@@ -35,7 +35,7 @@ Install from the [App Store](https://apps.apple.com/us/app/inference-bridge/id68
 
 After installing, open **Settings → Apps → Safari → Extensions → Inference Bridge** to enable the extension and grant Safari website access (per site or for all websites — each site still requires Bridge approval before making inference requests).
 
-Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typed decisions, speech, and built-in chat (opened in a Safari tab via **Open Chat** in Options). Approvals open in a Safari tab. Local Ollama, HTTP/loopback custom servers, and Chrome's On-device provider are unavailable.
+Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typed decisions, speech, and built-in chat (opened in a Safari tab via **Open Chat** in Options). Approvals open in a Safari tab on iOS/iPadOS and in a popup window on macOS (falling back to a tab if popup creation fails). Local Ollama, HTTP/loopback custom servers, and Chrome's On-device provider are unavailable. See [docs/safari.md](docs/safari.md) for macOS build and install instructions (`npm run prepare:safari:macos`).
 
 ### Local development
 
@@ -537,14 +537,15 @@ for await (const chunk of window.inference.request({
 ## Development
 
 ```bash
-npm install               # install dev deps and prepare bundled chat libraries
-npm test                  # run Vitest unit & conformance suite
-npm run package           # Chrome ZIP and build/chrome/
-npm run package:firefox   # Firefox ZIP and build/firefox/
-npm run package:safari    # Safari development ZIP and build/safari/
-npm run prepare:safari:ios # refresh Safari files and local iOS Xcode project
-npm run package:all       # stage all three browsers
-npm run lint:firefox      # rebuild Firefox and lint (warnings fail)
+npm install                  # install dev deps and prepare bundled chat libraries
+npm test                     # run Vitest unit & conformance suite
+npm run package              # Chrome ZIP and build/chrome/
+npm run package:firefox      # Firefox ZIP and build/firefox/
+npm run package:safari       # Safari ZIP and build/safari/ (iOS/iPadOS & macOS)
+npm run prepare:safari:ios   # refresh Safari files and local iOS Xcode project
+npm run prepare:safari:macos # refresh Safari files and local macOS Xcode project
+npm run package:all          # stage all three browser packages
+npm run lint:firefox         # rebuild Firefox and lint (warnings fail)
 ```
 
 Optional integration tests against locally installed Ollama models (never pull models automatically):

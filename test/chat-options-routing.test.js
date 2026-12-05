@@ -963,3 +963,101 @@ describe.each([false, true])("chat effort routing (Firefox: %s)", (firefox) => {
     }
   });
 });
+
+describe("macOS Safari popup approval", () => {
+  async function setupMacosSafari() {
+    vi.resetModules();
+    mock = installChromeMock();
+    mock.setManifest({
+      browser_specific_settings: { safari: {} },
+    });
+    chrome.storage.local.setAccessLevel = vi.fn(async () => {});
+    chrome.runtime.onConnect = event();
+    chrome.runtime.onMessage = event();
+    chrome.runtime.onInstalled = event();
+    chrome.contextMenus = { removeAll: vi.fn(async () => {}), create: vi.fn(), onClicked: event() };
+    chrome.permissions = { contains: vi.fn(async () => true), onRemoved: event() };
+    chrome.windows = {
+      create: vi.fn((_opts, cb) => queueMicrotask(() => cb?.({ id: 1001, tabs: [{ id: 201 }] }))),
+      update: vi.fn((_id, _opts, cb) => queueMicrotask(() => cb?.())),
+      get: vi.fn((id, cb) => queueMicrotask(() => cb?.({ id }))),
+      remove: vi.fn((_id, cb) => queueMicrotask(() => cb?.())),
+      onRemoved: event(),
+    };
+    chrome.tabs = {
+      onRemoved: event(),
+      onUpdated: event(),
+      create: vi.fn(async () => ({ id: 301 })),
+      get: vi.fn(async (id) => ({ id })),
+      remove: vi.fn(async () => {}),
+    };
+    chrome.action = { onClicked: event() };
+    ports = [];
+    storage = await import("../src/storage.js");
+    permissions = await import("../src/permissions.js");
+    await import("../background/service-worker.js");
+    await storage.saveSettings({
+      apiKeys: { openai: "test-key" },
+      defaultProviderId: route.providerId,
+      defaultModel: route.model,
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n',
+      { headers: { "Content-Type": "text/event-stream" } }
+    )));
+  }
+
+  beforeEach(() => setupMacosSafari());
+
+  it("opens a popup window, resolves Allow, and closes the popup window from the worker", async () => {
+    const port = start();
+    await pending(port);
+    await vi.waitFor(() => expect(chrome.windows.create).toHaveBeenCalledOnce());
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(chrome.windows.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: permissions.approvalPageUrl(port.streamId),
+        type: "popup",
+        focused: true,
+      }),
+      expect.any(Function)
+    );
+    expect(await sendApprovalMessage(port, {
+      type: "resolve-approval", decision: "allow_once", ...route,
+    })).toEqual({ ok: true });
+    await vi.waitFor(() => expect(chrome.windows.remove).toHaveBeenCalledWith(1001, expect.any(Function)));
+    await outcome(port);
+  });
+
+  it("closes the popup window from the worker after a Deny", async () => {
+    const port = start();
+    await pending(port);
+    await vi.waitFor(() => expect(chrome.windows.create).toHaveBeenCalledOnce());
+    expect(await sendApprovalMessage(port, { type: "resolve-approval", decision: "deny" }))
+      .toEqual({ ok: true });
+    await vi.waitFor(() => expect(chrome.windows.remove).toHaveBeenCalledWith(1001, expect.any(Function)));
+    await vi.waitFor(() => expect(port.messages.at(-1)?.error?.code).toBe("permission_denied"));
+  });
+
+  it("falls back to an approval tab when windows.create fails on Safari", async () => {
+    chrome.windows.create.mockImplementationOnce((_opts, cb) => {
+      chrome.runtime.lastError = { message: "Popups disabled" };
+      queueMicrotask(() => {
+        cb?.(undefined);
+        chrome.runtime.lastError = undefined;
+      });
+    });
+    const port = start();
+    await pending(port);
+    await vi.waitFor(() => expect(chrome.tabs.create).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(chrome.tabs.get).toHaveBeenCalledWith(301));
+    expect(await sendApprovalMessage(
+      port,
+      { type: "resolve-approval", decision: "allow_once", ...route },
+      permissions.approvalPageUrl(port.streamId),
+      301,
+    )).toEqual({ ok: true });
+    await vi.waitFor(() => expect(chrome.tabs.remove).toHaveBeenCalledWith(301));
+    await outcome(port);
+  });
+});

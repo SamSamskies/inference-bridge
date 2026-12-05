@@ -221,6 +221,16 @@
   border-top: 1px solid var(--line);
 }
 
+.provider-access-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.provider-access-actions[hidden] {
+  display: none;
+}
+
 @media (max-width: 520px) {
   .site-capability,
   #blocked > li {
