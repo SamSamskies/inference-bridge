@@ -17,8 +17,10 @@ import {
 import {
   hasBuiltInHostPermission,
   hasHostPermissionForBaseUrl,
+  missingHostAccessMessage,
   normalizeCompatBaseUrl,
   originPatternFromBaseUrl,
+  requestBuiltInHostPermission,
   requestHostPermissionForBaseUrl,
   revokedHostAccessMessage,
   revokedHostAccessRestoreHint,
@@ -38,12 +40,7 @@ import {
   probeLanguageModelAvailability,
 } from "../src/prompt-api-core.js";
 import { installDecisionModel } from "../src/decision-api-core.js";
-import {
-  isFirefoxBuild,
-  isSafariBuild,
-  supportsLocalOllamaBuild,
-  supportsLoopbackHttpCompatBuild,
-} from "../src/runtime-browser.js";
+import { isFirefoxBuild, isSafariBuild } from "../src/runtime-browser.js";
 import { geminiModelNote } from "../src/providers/gemini-capabilities.js";
 import { groupAllowedSites } from "./allowed-sites.js";
 import { isPPQCompatEndpoint, ppqTransferPreview } from "../src/ppq-transfer.js";
@@ -77,6 +74,8 @@ const apiKeyInput = document.getElementById("apiKey");
 const apiKeyHint = document.getElementById("apiKeyHint");
 const toggleApiKeyButton = document.getElementById("toggleApiKey");
 const providerStatusHint = document.getElementById("providerStatusHint");
+const providerAccessActions = document.getElementById("providerAccessActions");
+const grantProviderHostAccessButton = document.getElementById("grantProviderHostAccess");
 const onDevicePanel = document.getElementById("onDevicePanel");
 const onDeviceHint = document.getElementById("onDeviceHint");
 const onDeviceInstallButton = document.getElementById("onDeviceInstall");
@@ -133,54 +132,26 @@ const compatCancelButton = document.getElementById("compatCancel");
 const compatStatusEl = document.getElementById("compatStatus");
 
 if (isSafariBuild() && compatServersHint && compatBaseUrlInput) {
-  if (supportsLoopbackHttpCompatBuild()) {
-    compatServersHint.replaceChildren(
-      document.createTextNode(
-        "Add LM Studio, llama.cpp, vLLM, LocalAI, or other OpenAI-compatible servers over HTTPS or local loopback (",
-      ),
-      Object.assign(document.createElement("code"), { textContent: "localhost" }),
-      document.createTextNode(", "),
-      Object.assign(document.createElement("code"), { textContent: "127.0.0.1" }),
-      document.createTextNode(", "),
-      Object.assign(document.createElement("code"), { textContent: "[::1]" }),
-      document.createTextNode(
-        "). Enter the host (e.g. ",
-      ),
-      Object.assign(document.createElement("code"), {
-        textContent: "http://127.0.0.1:1234",
-      }),
-      document.createTextNode(" or "),
-      Object.assign(document.createElement("code"), {
-        textContent: "https://llm.example.com",
-      }),
-      document.createTextNode(") — "),
-      Object.assign(document.createElement("code"), { textContent: "/v1" }),
-      document.createTextNode(
-        " is added automatically if omitted. Safari asks for host access when you save each server.",
-      ),
-    );
-  } else {
-    compatServersHint.replaceChildren(
-      document.createTextNode(
-        "Add remote OpenAI-compatible servers over HTTPS. Safari only grants optional host access for ",
-      ),
-      Object.assign(document.createElement("code"), { textContent: "https://*/*" }),
-      document.createTextNode(
-        " — HTTP and loopback URLs cannot be saved. Enter the host (e.g. ",
-      ),
-      Object.assign(document.createElement("code"), {
-        textContent: "https://llm.example.com",
-      }),
-      document.createTextNode(
-        ") — ",
-      ),
-      Object.assign(document.createElement("code"), { textContent: "/v1" }),
-      document.createTextNode(
-        " is added automatically if omitted. Safari asks for host access when you save each server (that origin only).",
-      ),
-    );
-    compatBaseUrlInput.placeholder = "https://llm.example.com";
-  }
+  compatServersHint.replaceChildren(
+    document.createTextNode(
+      "Add remote OpenAI-compatible servers over HTTPS. Safari only grants optional host access for ",
+    ),
+    Object.assign(document.createElement("code"), { textContent: "https://*/*" }),
+    document.createTextNode(
+      " — HTTP and loopback URLs cannot be saved. Enter the host (e.g. ",
+    ),
+    Object.assign(document.createElement("code"), {
+      textContent: "https://llm.example.com",
+    }),
+    document.createTextNode(
+      ") — ",
+    ),
+    Object.assign(document.createElement("code"), { textContent: "/v1" }),
+    document.createTextNode(
+      " is added automatically if omitted. Safari asks for host access when you save each server (that origin only).",
+    ),
+  );
+  compatBaseUrlInput.placeholder = "https://llm.example.com";
 }
 const ppqTransferDialog = document.getElementById("ppqTransferDialog");
 const ppqTransferForm = document.getElementById("ppqTransferForm");
@@ -425,9 +396,9 @@ function normalizeModels(models) {
  * Probe local Ollama. Unavailable or empty installs keep the option disabled.
  */
 async function refreshOllamaStatus() {
-  // iOS Safari packaging omits localhost host grants and DNR; local Ollama
-  // cannot be used. Avoid probing localhost and pointing users at it.
-  if (!supportsLocalOllamaBuild()) {
+  // Safari packaging omits localhost host grants and DNR; local Ollama cannot
+  // be used. Avoid probing localhost and pointing users at http://localhost.
+  if (isSafariBuild()) {
     ollamaStatus = {
       available: false,
       models: [],
@@ -815,6 +786,9 @@ function updateProviderChrome(providerId) {
   providerStatusHint.hidden = !message;
   providerStatusHint.textContent = message;
   providerStatusHint.classList.toggle("error", Boolean(accessError));
+  if (providerAccessActions) {
+    providerAccessActions.hidden = !(Boolean(accessError) && canRequestProviderHostAccess(providerId));
+  }
 
   updateOnDevicePanel();
 }
@@ -827,7 +801,55 @@ function providerAccessError(providerId) {
   if (!providersWithRevokedHostAccess.has(providerId)) return "";
   const provider = providers.find((candidate) => candidate.id === providerId);
   const label = provider?.label || providerId;
-  return revokedHostAccessMessage(label);
+  return missingHostAccessMessage(label);
+}
+
+/**
+ * @param {string} providerId
+ * @returns {boolean}
+ */
+function canRequestProviderHostAccess(providerId) {
+  if (typeof chrome === "undefined" || typeof chrome.permissions?.request !== "function") {
+    return false;
+  }
+  if (!providerId || providerId === ON_DEVICE_PROVIDER_ID) return false;
+  if (providerId.startsWith("compat:")) {
+    return compatEndpoints.some((endpoint) => endpoint.id === providerId);
+  }
+  return true;
+}
+
+/**
+ * Invoke directly from a click handler so Safari/Firefox preserve the user gesture.
+ * @param {string} providerId
+ * @returns {Promise<boolean>}
+ */
+function requestProviderHostAccess(providerId) {
+  if (providerId.startsWith("compat:")) {
+    const endpoint = compatEndpoints.find((item) => item.id === providerId);
+    return endpoint ? requestHostPermissionForBaseUrl(endpoint.baseUrl) : Promise.resolve(false);
+  }
+  return requestBuiltInHostPermission(providerId);
+}
+
+/**
+ * Re-probe host grants, Ollama, default models, and operation defaults after
+ * permissions change (either via Grant host access or Safari/Firefox settings).
+ * @param {string} preferredProviderId
+ */
+async function reconcileHostPermissionsAfterChange(preferredProviderId) {
+  await refreshProviderHostAccess();
+  modelCache.clear();
+  if (!isSafariBuild()) {
+    await refreshOllamaStatus();
+  }
+  const activeProvider = populateProviderSelect(providerSelect, preferredProviderId);
+  modelBoundProviderId = activeProvider;
+  updateProviderChrome(activeProvider);
+  await refreshDefaultModels(activeProvider, preferredDefaultModel(activeProvider));
+  const settings = await getSettings();
+  await loadSpeechDefaultControls(settings);
+  await loadDecisionDefaultControls(settings);
 }
 
 /**
@@ -925,7 +947,9 @@ function populateProviderSelect(select, selectedId) {
       option.textContent = `${provider.label} (unavailable)`;
     } else if (provider.id === ON_DEVICE_PROVIDER_ID && !isOnDeviceReady()) {
       option.textContent = `${provider.label} (install required)`;
-    } else if (ollamaDown || hostAccessRevoked) {
+    } else if (hostAccessRevoked) {
+      option.textContent = `${provider.label} (access required)`;
+    } else if (ollamaDown) {
       option.textContent = `${provider.label} (unavailable)`;
     } else {
       option.textContent = provider.label;
@@ -2491,20 +2515,11 @@ compatSaveButton.addEventListener("click", async () => {
       return;
     }
     if (isSafariBuild() && new URL(baseUrl).protocol === "http:") {
-      if (!supportsLoopbackHttpCompatBuild()) {
-        setCompatStatus(
-          "Safari requires HTTPS for custom servers. HTTP and loopback URLs are not available in this build.",
-          "err",
-        );
-        return;
-      }
-      if (!originPatternFromBaseUrl(baseUrl)) {
-        setCompatStatus(
-          "Safari requires HTTPS for non-loopback servers. Use HTTPS or a localhost/127.0.0.1/[::1] address.",
-          "err",
-        );
-        return;
-      }
+      setCompatStatus(
+        "Safari requires HTTPS for custom servers. HTTP and loopback URLs are not available in this build.",
+        "err",
+      );
+      return;
     }
     if (isFirefoxBuild() && new URL(baseUrl).protocol === "http:" &&
         !originPatternFromBaseUrl(baseUrl)) {
@@ -2815,18 +2830,29 @@ saveButton.addEventListener("click", async () => {
   setStatus("Saving…");
   try {
     const providerId = providerSelect.value;
-    let model = readDefaultModelValue(providerId);
     if (!providers.some((p) => p.id === providerId)) {
       setStatus("Choose a registered provider before saving.", "err");
       return;
     }
     if (providersWithRevokedHostAccess.has(providerId)) {
-      setStatus(
-        providerAccessError(providerId) || "Provider host access was revoked.",
-        "err",
-      );
-      return;
+      let granted = false;
+      if (canRequestProviderHostAccess(providerId)) {
+        granted = await requestProviderHostAccess(providerId);
+        await reconcileHostPermissionsAfterChange(providerId);
+      }
+      if (!granted || providersWithRevokedHostAccess.has(providerId)) {
+        setStatus(
+          providerAccessError(providerId) || "Provider host access was not granted.",
+          "err",
+        );
+        return;
+      }
+      if (providerId === "ollama" && ollamaStatus.available && !readDefaultModelValue(providerId)) {
+        setStatus("Host access granted. Choose a default model and click Save.", "ok");
+        return;
+      }
     }
+    let model = readDefaultModelValue(providerId);
     if (providerId === "ollama" && !ollamaStatus.available) {
       setStatus(
         "Ollama is unavailable. Choose another provider or refresh these settings after starting Ollama.",
@@ -2898,6 +2924,41 @@ saveButton.addEventListener("click", async () => {
     saveButton.disabled = false;
   }
 });
+
+grantProviderHostAccessButton?.addEventListener("click", async () => {
+  const providerId = providerSelect.value;
+  if (!canRequestProviderHostAccess(providerId)) return;
+  grantProviderHostAccessButton.disabled = true;
+  setStatus("Requesting host access…");
+  try {
+    const granted = await requestProviderHostAccess(providerId);
+    await reconcileHostPermissionsAfterChange(providerId);
+    if (granted && !providersWithRevokedHostAccess.has(providerId)) {
+      setStatus("Host access granted.", "ok");
+    } else {
+      setStatus(
+        providerAccessError(providerId) ||
+          `Host access was not granted. Allow it in ${revokedHostAccessRestoreHint()}.`,
+        "err",
+      );
+    }
+  } catch (err) {
+    setStatus(
+      err instanceof Error ? err.message : "Could not request host access.",
+      "err",
+    );
+  } finally {
+    grantProviderHostAccessButton.disabled = false;
+  }
+});
+
+if (typeof chrome !== "undefined") {
+  const onPermissionsChanged = () => {
+    void reconcileHostPermissionsAfterChange(providerSelect.value).catch(() => {});
+  };
+  chrome.permissions?.onAdded?.addListener(onPermissionsChanged);
+  chrome.permissions?.onRemoved?.addListener(onPermissionsChanged);
+}
 
 void load().catch((error) => {
   setStatus(error instanceof Error ? error.message : "Failed to load settings.", "err");

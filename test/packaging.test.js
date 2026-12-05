@@ -25,13 +25,7 @@ describe("browser packages", () => {
     const chromeZip = join(root, `dist/inference-bridge-${packageJson.version}.zip`);
     const firefoxZip = join(root, `dist/inference-bridge-firefox-${packageJson.version}.zip`);
     const safariZip = join(root, `dist/inference-bridge-safari-${packageJson.version}.zip`);
-    const safariMacosZip = join(root, `dist/inference-bridge-safari-macos-${packageJson.version}.zip`);
-    const packages = [
-      ["chrome", chromeZip],
-      ["firefox", firefoxZip],
-      ["safari", safariZip],
-      ["safari-macos", safariMacosZip],
-    ];
+    const packages = [["chrome", chromeZip], ["firefox", firefoxZip], ["safari", safariZip]];
     command(process.execPath, ["scripts/package.mjs", "all"]);
 
     for (const [browser, zip] of packages) {
@@ -82,25 +76,6 @@ describe("browser packages", () => {
         expect(manifest.permissions).toContain("sidePanel");
         expect(manifest.permissions).toContain("offscreen");
         expect(manifest.background.service_worker).toBe("background/service-worker.js");
-      } else if (browser === "safari-macos") {
-        expect(manifest.manifest_version).toBe(3);
-        expect(manifest.permissions).toEqual(["storage", "declarativeNetRequestWithHostAccess"]);
-        expect(manifest.host_permissions).toContain("http://localhost/*");
-        expect(manifest.host_permissions).not.toContain("http://localhost:11434/*");
-        expect(manifest.optional_host_permissions).toEqual([
-          "http://localhost/*",
-          "http://127.0.0.1/*",
-          "http://[::1]/*",
-          "https://*/*",
-        ]);
-        expect(manifest.side_panel).toBeUndefined();
-        expect(manifest.sidebar_action).toBeUndefined();
-        expect(manifest.browser_specific_settings).toEqual({ safari: { strict_min_version: "18.0" } });
-        expect(manifest.background).toEqual({ service_worker: "background/service-worker.js", type: "module" });
-        expect(files.some((file) => file.startsWith("offscreen/"))).toBe(false);
-        for (const file of ["content/inject.js", "content/content-script.js", "background/service-worker.js"]) {
-          expect(command("unzip", ["-p", zip, file])).toBe(readFileSync(join(root, file), "utf8"));
-        }
       } else {
         expect(manifest.manifest_version).toBe(3);
         expect(manifest.permissions).toEqual(["storage"]);

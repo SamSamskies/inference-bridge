@@ -828,55 +828,6 @@ describe("compatEndpoints", () => {
     expect(settings.operationGrants["https://speech.example"]).toBeUndefined();
     expect(chromeMock.store.get("allowedOrigins")["https://app.example"]).toBeUndefined();
   });
-
-  it("preserves local Ollama and loopback HTTP compat endpoints on macOS Safari", async () => {
-    chromeMock.setManifest({
-      browser_specific_settings: { safari: {} },
-      host_permissions: ["http://localhost/*"],
-      optional_host_permissions: [
-        "http://localhost/*",
-        "http://127.0.0.1/*",
-        "http://[::1]/*",
-        "https://*/*",
-      ],
-    });
-    chromeMock.store.set("compatEndpoints", [
-      { id: "compat:loop1", name: "LM Studio", baseUrl: "http://127.0.0.1:1234/v1" },
-      { id: "compat:loop2", name: "Localhost", baseUrl: "http://localhost:8080/v1" },
-      { id: "compat:loop3", name: "IPv6", baseUrl: "http://[::1]:8080/v1" },
-      { id: "compat:remote-http", name: "Insecure", baseUrl: "http://192.168.1.20:1234/v1" },
-      { id: "compat:remote-https", name: "HTTPS", baseUrl: "https://llm.example.com/v1" },
-    ]);
-    chromeMock.store.set("defaultProviderId", "ollama");
-    chromeMock.store.set("defaultModels", {
-      ollama: "gemma4",
-      "on-device": "on-device",
-      "compat:loop1": "local-model",
-      "compat:remote-http": "bad-model",
-    });
-    chromeMock.store.set("allowedOrigins", {
-      "https://app.example": { allowedAt: 1, providerId: "ollama", model: "gemma4" },
-      "https://ondevice.example": { allowedAt: 1, providerId: "on-device", model: "on-device" },
-    });
-
-    const settings = await getSettings();
-    expect(settings.defaultProviderId).toBe("ollama");
-    expect(settings.defaultModels.ollama).toBe("gemma4");
-    expect(settings.defaultModels["on-device"]).toBeUndefined();
-    expect(settings.defaultModels["compat:loop1"]).toBe("local-model");
-    expect(settings.defaultModels["compat:remote-http"]).toBeUndefined();
-    expect(settings.compatEndpoints.map((e) => e.id)).toEqual([
-      "compat:loop1",
-      "compat:loop2",
-      "compat:loop3",
-      "compat:remote-https",
-    ]);
-    expect(settings.allowedOrigins["https://app.example"]).toMatchObject({
-      providerId: "ollama",
-      model: "gemma4",
-    });
-    expect(settings.allowedOrigins["https://ondevice.example"]).toBeUndefined();
-  });
 });
 
 describe("origin grants still work with openrouter", () => {

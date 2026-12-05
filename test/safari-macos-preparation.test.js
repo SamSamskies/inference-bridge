@@ -27,17 +27,17 @@ it("generates the macOS wrapper once and refreshes its assets without replacing 
     writeFileSync(join(scripts, "package.mjs"), `
       import assert from "node:assert/strict";
       import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-      assert.equal(process.argv[2], "safari-macos");
-      mkdirSync("build/safari-macos", { recursive: true });
+      assert.equal(process.argv[2], "safari");
+      mkdirSync("build/safari", { recursive: true });
       let n = 0;
       try { n = Number(readFileSync("build/package-count", "utf8")) || 0; } catch {}
       n += 1;
       writeFileSync("build/package-count", String(n));
-      writeFileSync("build/safari-macos/manifest.json", JSON.stringify({ package: n }));
-      writeFileSync("build/safari-macos/background.js", "bg-" + n);
-      if (n === 1) writeFileSync("build/safari-macos/old.js", "old");
-      else rmSync("build/safari-macos/old.js", { force: true });
-      appendFileSync("build/stages", "safari-macos\\n");
+      writeFileSync("build/safari/manifest.json", JSON.stringify({ package: n }));
+      writeFileSync("build/safari/background.js", "bg-" + n);
+      if (n === 1) writeFileSync("build/safari/old.js", "old");
+      else rmSync("build/safari/old.js", { force: true });
+      appendFileSync("build/stages", "safari\\n");
     `);
     writeFileSync(join(bin, "xcrun"), `#!/usr/bin/env node
       const assert = require("node:assert/strict");
@@ -144,7 +144,7 @@ it("generates the macOS wrapper once and refreshes its assets without replacing 
     expect(readFileSync(controller)).toEqual(readFileSync(join(source, "ViewController.swift")));
     expect(readFileSync(join(resources, "Base.lproj", "Main.html"), "utf8")).toBe("updated setup screen");
     expect(readFileSync(appIcon512)).toEqual(readFileSync(join(source, "Icon.png")));
-    expect(readFileSync(join(root, "build", "stages"), "utf8")).toBe("safari-macos\nsafari-macos\n");
+    expect(readFileSync(join(root, "build", "stages"), "utf8")).toBe("safari\nsafari\n");
     expect(JSON.parse(readFileSync(join(extensionResources, "manifest.json"), "utf8"))).toEqual({
       package: 2,
     });

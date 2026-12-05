@@ -1,6 +1,6 @@
 # Safari (iOS/iPadOS & macOS)
 
-Inference Bridge is available for iOS and iPadOS Safari on the [App Store](https://apps.apple.com/us/app/inference-bridge/id6836825154) and includes packaging and an Xcode companion wrapper for macOS Safari (targeting the same universal App Store listing). On iOS/iPadOS, website requests that require approval open a Safari tab; on macOS, approvals open a desktop popup window (falling back to a tab if popup creation fails). Both targets share the same page injection, relay, and background worker as Chrome.
+Inference Bridge is available for iOS and iPadOS Safari on the [App Store](https://apps.apple.com/us/app/inference-bridge/id6836825154) and includes packaging and an Xcode companion wrapper for macOS Safari (targeting the same universal App Store listing). Both platforms share a single HTTPS-only extension package (`build/safari/`) with the same page injection, relay, and background worker as Chrome. On iOS/iPadOS, website requests that require approval open a Safari tab; on macOS, approvals open a desktop popup window (falling back to a tab if popup creation fails).
 
 The manifest floor is Safari 18 on macOS and iOS/iPadOS 18, based on support for static content scripts in the page's `MAIN` world. Initial iOS verification covered Safari 27.2 on macOS 27.2.1, iOS 27.2 Simulator, and TestFlight/App Store iPhone builds; physical iPad hardware and packaged macOS App Store/TestFlight builds should be verified on device. [Content script compatibility data](https://github.com/mdn/browser-compat-data/blob/main/webextensions/manifest/content_scripts.json)
 
@@ -8,11 +8,10 @@ The manifest floor is Safari 18 on macOS and iOS/iPadOS 18, based on support for
 
 ```bash
 npm ci
-npm run package:safari       # iOS/iPadOS Safari (HTTPS-only) -> build/safari/
-npm run package:safari:macos # macOS Safari (adds localhost/loopback + DNR) -> build/safari-macos/
+npm run package:safari
 ```
 
-The unpacked extensions are staged in `build/safari/` (iOS) and `build/safari-macos/` (macOS). Their deterministic ZIPs are `dist/inference-bridge-safari-<version>.zip` and `dist/inference-bridge-safari-macos-<version>.zip`. `npm run package:all` builds Chrome, Firefox, iOS Safari, and macOS Safari together.
+The unpacked Safari extension is staged in `build/safari/` and shared by both iOS/iPadOS and macOS wrappers. The deterministic ZIP is `dist/inference-bridge-safari-<version>.zip`. `npm run package:all` builds Chrome, Firefox, and Safari together.
 
 ## Install on an iPhone or iPad
 
@@ -45,25 +44,25 @@ Use full Xcode with the macOS SDK. After installing npm dependencies, run:
 npm run prepare:safari:macos
 ```
 
-The command builds `build/safari-macos/`, generates the macOS Xcode project in `build/safari-macos-xcode/` the first time (`safari-web-extension-packager --macos-only`), and refreshes the macOS setup screen (`safari/macos-app/`) and app icon without overwriting signing settings.
+The command builds `build/safari/`, generates the macOS Xcode project in `build/safari-macos-xcode/` the first time (`safari-web-extension-packager --macos-only`), and refreshes the macOS setup screen (`safari/macos-app/`) and app icon without overwriting signing settings.
 
 1. Open the Xcode project printed by the command (`build/safari-macos-xcode/Inference Bridge/Inference Bridge.xcodeproj`).
 2. Under **Signing & Capabilities** for both **Inference Bridge** and **Inference Bridge Extension**, select your Apple Developer team and keep **Automatically manage signing** enabled.
-   - For local testing, keep `io.github.samsamskies.inferencebridge.safaritest` and `io.github.samsamskies.inferencebridge.safaritest.Extension`.
+   - For local testing, `prepare:safari:macos` aligns both targets to `io.github.samsamskies.inferencebridge.safaritest` and `io.github.samsamskies.inferencebridge.safaritest.Extension`.
    - For universal App Store / TestFlight distribution alongside iOS, use `io.github.samsamskies.inferencebridge` and `io.github.samsamskies.inferencebridge.Extension` (matching the existing App Store Connect app record). `ViewController.swift` discovers the embedded `.appex` bundle identifier dynamically, so no Swift code edit is needed when changing bundle IDs.
    - Check **Deployment Target** (`MACOSX_DEPLOYMENT_TARGET`) on both targets before archiving; `safari-web-extension-packager` defaults it to the current SDK version.
 3. Build and run the **Inference Bridge** scheme for **My Mac**. If the extension does not appear in Safari yet, enable **Allow Unsigned Extensions** under **Safari → Settings → Developer** (for unsigned/development builds) or sign with your Apple Development certificate.
 4. In the companion window, click **Quit and Open Safari Settings…** and enable **Inference Bridge** under **Safari → Settings → Extensions**.
 
-For later builds, rerun `npm run prepare:safari:macos` to rebuild `build/safari-macos/` and refresh embedded resources, setup files, and icons without losing signing configuration. Delete `build/safari-macos-xcode/` to regenerate the Xcode project from scratch.
+For later builds, rerun `npm run prepare:safari:macos` to rebuild `build/safari/` and refresh embedded resources, setup files, and icons without losing signing configuration. Delete `build/safari-macos-xcode/` to regenerate the Xcode project from scratch.
 
 For TestFlight and Mac App Store archiving and submission into the universal app record, see [ship-safari-macos-release](../.agents/skills/ship-safari-macos-release/SKILL.md).
 
 ## Install temporarily on macOS (developer folder)
 
-1. Run `npm run package:safari:macos`.
+1. Run `npm run package:safari`.
 2. In **Safari → Settings → Advanced**, enable **Show features for web developers** if needed.
-3. In **Safari → Settings → Developer**, choose **Add Temporary Extension…**, authenticate if prompted, and select `build/safari-macos/`.
+3. In **Safari → Settings → Developer**, choose **Add Temporary Extension…**, authenticate if prompted, and select `build/safari/`.
 4. In **Extensions**, confirm Inference Bridge is enabled. Safari’s **Settings** button in that pane opens the extension’s Options page. Use **Reload** after rebuilding and **Uninstall** when finished. [Apple’s temporary installation guide](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension#Temporarily-install-a-web-extension-folder-in-macOS-Safari)
 
 Use **Open Chat** in Bridge Options to open the extension’s chat in a Safari tab.
@@ -112,6 +111,6 @@ Expect `function function` followed by `invalid_request messages must be a non-e
 | Storage and Web Locks | Verified in the worker on macOS Safari 27.2 and iOS builds. Recheck cross-context locking, settings persistence, and quota behavior after storage changes. |
 | Mobile & desktop approvals | iOS Safari uses an approval tab because iOS lacks window creation, update, and removal; macOS Safari opens a desktop popup window (`chrome.windows.create`) and falls back to an approval tab if popup creation fails. Verified on iOS 27.2 Simulator and iPhone builds (Allow/Deny, closing the approval tab, and `permission_denied`). On macOS releases, verify popup focus, sizing, close-on-Allow/Deny, closing the popup window (`permission_denied`), and the tab fallback. The approval page polls for the pending request for the full two-minute prompt window while `tabId` binds. If the UI stays on “expired” for the whole window, WebKit may be omitting `sender.tab` on extension-page messages (approval trust requires `tab.id`). That is a device/WebKit gate, not something to weaken in unit tests. Also verify remembered grants, revocation, operation-specific approvals, and physical iPad layouts when available. [Apple’s extension compatibility guide](https://developer.apple.com/documentation/safariservices/assessing-your-safari-web-extension-s-browser-compatibility) |
 | Streaming and lifecycle | Check chunk delivery, cancellation, navigation, tab close, app switching, and worker suspension on device. Opening the worker inspector can affect its lifetime, so repeat with it closed. Error-code split: dismissing or navigating the **approval** tab/popup → `permission_denied`; navigating or closing the **requesting** tab during approval → `aborted`. A requesting-tab `status: "loading"` aborts the stream on purpose (content-script teardown); if an SPA soft navigation reports `loading` without destroying the relay, the stream can false-abort — confirm on device with in-page routing if that matters for a site under test. |
-| Hosted providers | Check configured hosted providers (OpenAI, Anthropic, Google Gemini, OpenRouter, PayPerQ, Ollama Cloud) and an HTTPS custom endpoint, including Safari host grants, provider CORS behavior, and revocation. Revoking any optional host origin in Safari Settings aborts **all** in-flight Bridge streams (every tab), not only streams for that provider — intentional fail-closed behavior shared with Firefox. |
-| Local and browser-specific features | Both Safari targets omit the Chrome side panel and offscreen permission. **iOS/iPadOS** (`build/safari/`) omits localhost grants and DNR, and its optional host permissions are **HTTPS-only** (`https://*/*`). **macOS** (`build/safari-macos/`) declares portless `http://localhost/*`, `declarativeNetRequestWithHostAccess`, and loopback HTTP optional host permissions (`http://localhost/*`, `http://127.0.0.1/*`, `http://[::1]/*`) alongside `https://*/*` (WebKit `WKWebExtension.MatchPattern` rejects ports in match patterns, so patterns are host-scoped while requests still enforce the saved port). Non-loopback HTTP servers remain rejected on both platforms. On macOS releases, verify local Ollama (`http://localhost:11434`) both with and without `OLLAMA_ORIGINS` set, plus a loopback OpenAI-compatible server (e.g. LM Studio on `http://127.0.0.1:1234`). |
-| Settings and distribution | The iOS/iPadOS app is published on the App Store (see [ship-safari-ios-release](../.agents/skills/ship-safari-ios-release/SKILL.md)), and macOS packaging targets the same universal App Store Connect app record (see [ship-safari-macos-release](../.agents/skills/ship-safari-macos-release/SKILL.md)). For releases, verify first-time setup, toolbar access, touch/desktop layouts, keyboard, and dark mode on device, and keep App Store privacy disclosures aligned with [PRIVACY.md](../PRIVACY.md). |
+| Hosted providers | Check configured hosted providers (OpenAI, Anthropic, Google Gemini, OpenRouter, PayPerQ, Ollama Cloud) and an HTTPS custom endpoint, including Safari host grants (and the **Grant host access** button in Options when Safari has not yet granted a built-in provider's host), provider CORS behavior, and revocation. Revoking any optional host origin in Safari Settings aborts **all** in-flight Bridge streams (every tab), not only streams for that provider — intentional fail-closed behavior shared with Firefox. |
+| Local and browser-specific features | Both iOS/iPadOS and macOS Safari share the HTTPS-only `build/safari/` manifest, omitting the Chrome side panel, offscreen permission, `declarativeNetRequestWithHostAccess`, and localhost/loopback HTTP hosts. Testing on macOS Safari 27.2 confirmed WebKit does not strip `Origin: safari-web-extension://...` via `declarativeNetRequest` `modifyHeaders` on extension `fetch()` requests, so local Ollama (`http://localhost:11434`) returns HTTP 403 unless users manually set `OLLAMA_ORIGINS`. To keep Safari setup zero-config, local Ollama and HTTP/loopback custom OpenAI-compatible servers remain omitted across Safari (`optional_host_permissions: ["https://*/*"]`, portless host-scoped match patterns). Use Ollama Cloud or an HTTPS OpenAI-compatible server instead. |
+| Settings and distribution | The iOS/iPadOS app is published on the App Store (see [ship-safari-ios-release](../.agents/skills/ship-safari-ios-release/SKILL.md)), and macOS packaging (`prepare:safari:macos`) targets the same universal App Store Connect app record (see [ship-safari-macos-release](../.agents/skills/ship-safari-macos-release/SKILL.md)). For releases, verify first-time setup, toolbar access, Grant host access UX, touch/desktop layouts, keyboard, and dark mode on device, and keep App Store privacy disclosures aligned with [PRIVACY.md](../PRIVACY.md). |

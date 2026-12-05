@@ -970,8 +970,6 @@ describe("macOS Safari popup approval", () => {
     mock = installChromeMock();
     mock.setManifest({
       browser_specific_settings: { safari: {} },
-      host_permissions: ["http://localhost/*"],
-      optional_host_permissions: ["http://localhost/*", "https://*/*"],
     });
     chrome.storage.local.setAccessLevel = vi.fn(async () => {});
     chrome.runtime.onConnect = event();

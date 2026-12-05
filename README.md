@@ -35,7 +35,7 @@ Install from the [App Store](https://apps.apple.com/us/app/inference-bridge/id68
 
 After installing, open **Settings → Apps → Safari → Extensions → Inference Bridge** to enable the extension and grant Safari website access (per site or for all websites — each site still requires Bridge approval before making inference requests).
 
-Safari on iOS/iPadOS supports all cloud providers, HTTPS custom OpenAI-compatible servers, typed decisions, speech, and built-in chat (opened in a Safari tab via **Open Chat** in Options). Approvals open in a Safari tab. Local Ollama, HTTP/loopback custom servers, and Chrome's On-device provider are unavailable on iOS/iPadOS. On macOS Safari (`npm run prepare:safari:macos`), desktop popup approval windows, local Ollama, and loopback OpenAI-compatible servers (`localhost`, `127.0.0.1`, `[::1]`) are also supported. See [docs/safari.md](docs/safari.md) for macOS build and install instructions.
+Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typed decisions, speech, and built-in chat (opened in a Safari tab via **Open Chat** in Options). Approvals open in a Safari tab on iOS/iPadOS and in a popup window on macOS (falling back to a tab if popup creation fails). Local Ollama, HTTP/loopback custom servers, and Chrome's On-device provider are unavailable. See [docs/safari.md](docs/safari.md) for macOS build and install instructions (`npm run prepare:safari:macos`).
 
 ### Local development
 
@@ -541,11 +541,10 @@ npm install                  # install dev deps and prepare bundled chat librari
 npm test                     # run Vitest unit & conformance suite
 npm run package              # Chrome ZIP and build/chrome/
 npm run package:firefox      # Firefox ZIP and build/firefox/
-npm run package:safari       # iOS/iPadOS Safari ZIP and build/safari/
-npm run package:safari:macos # macOS Safari ZIP and build/safari-macos/
-npm run prepare:safari:ios   # refresh iOS Safari files and local iOS Xcode project
-npm run prepare:safari:macos # refresh macOS Safari files and local macOS Xcode project
-npm run package:all          # stage all four browser packages
+npm run package:safari       # Safari ZIP and build/safari/ (iOS/iPadOS & macOS)
+npm run prepare:safari:ios   # refresh Safari files and local iOS Xcode project
+npm run prepare:safari:macos # refresh Safari files and local macOS Xcode project
+npm run package:all          # stage all three browser packages
 npm run lint:firefox         # rebuild Firefox and lint (warnings fail)
 ```
 

@@ -19,11 +19,11 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 
 ## Prepare and archive
 
-1. Run `npm ci`, `npm test`, and `npm run prepare:safari:macos` from the selected source revision. The prepare command builds `build/safari-macos/` and `dist/inference-bridge-safari-macos-<version>.zip`, refreshes the macOS setup screen and icon in `build/safari-macos-xcode/Inference Bridge/`, and preserves signing and project settings.
+1. Run `npm ci`, `npm test`, and `npm run prepare:safari:macos` from the selected source revision. The prepare command builds the shared Safari extension (`build/safari/` and `dist/inference-bridge-safari-<version>.zip`), refreshes the macOS setup screen and icon in `build/safari-macos-xcode/Inference Bridge/`, and preserves signing and project settings.
 2. Open `build/safari-macos-xcode/Inference Bridge/Inference Bridge.xcodeproj` and verify both targets (**Inference Bridge** and **Inference Bridge Extension**):
    - **Signing & Capabilities:** Use the Apple Developer Program team that owns the app record and automatic signing. Set the production bundle IDs to `io.github.samsamskies.inferencebridge` for the app and `io.github.samsamskies.inferencebridge.Extension` for the embedded extension (a freshly generated wrapper starts with `.safaritest` IDs).
    - **Deployment target:** `safari-web-extension-packager` defaults `MACOSX_DEPLOYMENT_TARGET` to the current SDK version; set a supported minimum macOS deployment target (consistent across both targets) before archiving for distribution.
-   - **Sandbox & Hardened Runtime:** Confirm both targets keep **App Sandbox** (`ENABLE_APP_SANDBOX = YES`) and **Hardened Runtime** (`ENABLE_HARDENED_RUNTIME = YES`) enabled, and the app/extension allow **Outgoing Connections (Client)** (`com.apple.security.network.client` / `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES`) for provider requests and local loopback inference servers.
+   - **Sandbox & Hardened Runtime:** Confirm both targets keep **App Sandbox** (`ENABLE_APP_SANDBOX = YES`) and **Hardened Runtime** (`ENABLE_HARDENED_RUNTIME = YES`) enabled, and the app/extension allow **Outgoing Connections (Client)** (`com.apple.security.network.client` / `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES`) for hosted provider and HTTPS OpenAI-compatible requests.
    - **Export compliance:** Confirm `ITSAppUsesNonExemptEncryption=false` is set in the app's `Info.plist` when encryption usage matches the existing App Store Connect declaration.
 3. Archive the **Inference Bridge** scheme for macOS:
 
@@ -41,7 +41,7 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 
 4. Inspect the archive before upload. Under `Products/Applications/Inference Bridge.app`:
    - Check `Contents/Info.plist` (`CFBundleIdentifier`, `CFBundleShortVersionString`, `CFBundleVersion`, `ITSAppUsesNonExemptEncryption`) and the companion setup assets (`Contents/Resources/Base.lproj/Main.html`, `Script.js`, `Style.css`, `Icon.png`).
-   - Check `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Info.plist` and `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Resources/manifest.json` (confirm `http://localhost/*` in `host_permissions`, `declarativeNetRequestWithHostAccess` in `permissions`, loopback + HTTPS `optional_host_permissions`, and matching browser extension version).
+   - Check `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Info.plist` and `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Resources/manifest.json` (confirm `permissions: ["storage"]`, HTTPS `host_permissions` and `["https://*/*"]` `optional_host_permissions`, and matching browser extension version).
    - Verify the extension bundle ID resolves cleanly from `ViewController.swift` (it inspects `Bundle.main.builtInPlugInsURL`).
 
 ## Upload and verify TestFlight
@@ -51,14 +51,13 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 3. Add the processed build to your macOS TestFlight testing group and install it via TestFlight on macOS.
 4. Run the macOS verification checks in [docs/safari.md](../../../docs/safari.md):
    - Companion app launches, shows extension state, and opens Safari Settings → Extensions.
-   - Toolbar button opens Options; **Open Chat** opens chat in a Safari tab.
+   - Toolbar button opens Options; **Grant host access** prompts and restores access cleanly when a built-in provider host is ungranted; **Open Chat** opens chat in a Safari tab.
    - Website approval opens a desktop popup window (`chrome.windows.create`), resolves Allow/Deny, and closes cleanly (and verify tab fallback if popup creation is blocked).
-   - Local Ollama (`http://localhost:11434`) works with `declarativeNetRequestWithHostAccess` Origin stripping (repeat with `OLLAMA_ORIGINS` unset to confirm whether DNR strips `Origin` on Safari background fetches; document any WebKit requirement if `OLLAMA_ORIGINS` is needed).
-   - Loopback OpenAI-compatible servers (`http://127.0.0.1:<port>`, `http://localhost:<port>`) prompt for portless host access and stream responses.
+   - Hosted providers (including Ollama Cloud) and HTTPS OpenAI-compatible servers stream responses and handle host-access revocation cleanly.
 
 ## Submit for public review
 
 1. Prepare the macOS platform version in the existing App Store Connect app record (`6836825154`). Keep App Privacy disclosures aligned with [PRIVACY.md](../../../PRIVACY.md).
 2. Capture macOS screenshots (companion setup screen, Safari toolbar/approval popup, streaming reply, and Bridge Options) matching App Store Connect macOS screenshot specifications.
-3. Add App Review notes explaining how to enable the extension in **Safari → Settings → Extensions**, grant site access, configure a provider (hosted API key or local Ollama), and trigger a website approval popup.
+3. Add App Review notes explaining how to enable the extension in **Safari → Settings → Extensions**, grant site access, configure a hosted provider (and click **Grant host access** if prompted), and trigger a website approval popup.
 4. Select the verified build and submit for App Review when authorized.

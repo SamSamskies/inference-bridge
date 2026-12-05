@@ -23,7 +23,7 @@ const project = join(wrapper, `${appName}.xcodeproj`);
 const app = join(wrapper, appName);
 const resources = join(app, "Resources");
 const appIcon = join(app, "Assets.xcassets", "AppIcon.appiconset");
-const safariPackage = join(build, "safari-macos");
+const safariPackage = join(build, "safari");
 
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, { cwd: root, env, stdio: "inherit" });
@@ -36,7 +36,7 @@ function run(command, args, env = process.env) {
 /**
  * Directories under the Xcode wrapper that contain a web-extension manifest
  * (copied Resources from --copy-resources or older packager layouts). Skip
- * build/safari-macos itself when the project only references that path.
+ * build/safari itself when the project only references that path.
  * @param {string} dir
  * @param {string[]} found
  * @returns {string[]}
@@ -62,12 +62,12 @@ function listEmbeddedExtensionDirs(dir, found = []) {
 
 /**
  * When the packager copied extension files into the wrapper, refresh them from
- * the latest build/safari-macos package without re-running the packager (keeps
- * signing). Reference-only projects need no copy — Xcode points at build/safari-macos.
+ * the latest build/safari package without re-running the packager (keeps
+ * signing). Reference-only projects need no copy — Xcode points at build/safari.
  */
 function syncEmbeddedExtensionResources() {
   if (!existsSync(join(safariPackage, "manifest.json"))) {
-    throw new Error(`Missing packaged macOS Safari extension at ${safariPackage}`);
+    throw new Error(`Missing packaged Safari extension at ${safariPackage}`);
   }
   const packaged = resolve(safariPackage);
   const targets = listEmbeddedExtensionDirs(wrapper).filter(
@@ -81,7 +81,7 @@ function syncEmbeddedExtensionResources() {
   return targets.length;
 }
 
-run(process.execPath, [join(root, "scripts", "package.mjs"), "safari-macos"]);
+run(process.execPath, [join(root, "scripts", "package.mjs"), "safari"]);
 
 if (!existsSync(project)) {
   const xcode = "/Applications/Xcode.app/Contents/Developer";
@@ -156,6 +156,6 @@ for (const { filename, size, scale = "1x" } of images) {
 console.log(
   synced > 0
     ? `Refreshed ${synced} embedded extension Resource folder(s), setup screen, and macOS app icon.`
-    : "Refreshed build/safari-macos (Xcode references it), the setup screen, and the macOS app icon.",
+    : "Refreshed build/safari (Xcode references it), the setup screen, and the macOS app icon.",
 );
 console.log(`Ready to build in Xcode: ${project}`);
