@@ -31,9 +31,14 @@ if (
 }
 
 const mode = process.argv[2] || "chrome";
-const browserManifests = { chrome: () => chromeManifest, firefox: firefoxManifest, safari: safariManifest };
+const browserManifests = {
+  chrome: () => chromeManifest,
+  firefox: firefoxManifest,
+  safari: safariManifest,
+  "safari-macos": safariMacosManifest,
+};
 if (mode !== "all" && !Object.hasOwn(browserManifests, mode)) {
-  throw new Error("Usage: node scripts/package.mjs [chrome|firefox|safari|all]");
+  throw new Error("Usage: node scripts/package.mjs [chrome|firefox|safari|safari-macos|all]");
 }
 
 const RUNTIME_DIRS = ["background", "content", "src", "ui", "icons"];
@@ -95,6 +100,29 @@ function safariManifest() {
     safari: {
       // Minimum for static MAIN-world content scripts. Runtime support is
       // verified separately on the devices listed in docs/safari.md.
+      strict_min_version: "18.0",
+    },
+  };
+  return manifest;
+}
+
+function safariMacosManifest() {
+  const manifest = structuredClone(chromeManifest);
+  manifest.permissions = ["storage", "declarativeNetRequestWithHostAccess"];
+  delete manifest.side_panel;
+  // WebKit WKWebExtension.MatchPattern rejects port numbers in match patterns;
+  // strip ports so http://localhost:11434/* becomes http://localhost/*.
+  manifest.host_permissions = manifest.host_permissions.map((pattern) =>
+    pattern.replace(/^(https?:\/\/[^/:]+):\d+(\/.*)$/, "$1$2")
+  );
+  manifest.optional_host_permissions = [
+    "http://localhost/*",
+    "http://127.0.0.1/*",
+    "http://[::1]/*",
+    "https://*/*",
+  ];
+  manifest.browser_specific_settings = {
+    safari: {
       strict_min_version: "18.0",
     },
   };

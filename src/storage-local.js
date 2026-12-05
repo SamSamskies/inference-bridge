@@ -9,9 +9,15 @@ import { SettingsStorageError } from "./storage-errors.js";
 
 import { OPENAI_MODELS } from "./providers/openai.js";
 import { normalizeCompatBaseUrl } from "./host-permissions.js";
+import { isLoopbackHostname } from "./loopback-origin-bypass.js";
 import { normalizeChatReasoningEffort, normalizeSiteChatReasoningEffort } from "./chat-options.js";
 import { ppqTransferModel, ppqTransferPreview } from "./ppq-transfer.js";
-import { isFirefoxBuild, isSafariBuild } from "./runtime-browser.js";
+import {
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsLocalOllamaBuild,
+  supportsLoopbackHttpCompatBuild,
+} from "./runtime-browser.js";
 
 /** Storage promises reject on quota and browser persistence failures. */
 async function writeSettings(patch) {
@@ -124,7 +130,7 @@ export function isCompatProviderId(providerId) {
  */
 export function isUnavailableBuiltInProviderId(providerId) {
   if (providerId === "on-device") return isFirefoxBuild() || isSafariBuild();
-  if (providerId === "ollama") return isSafariBuild();
+  if (providerId === "ollama") return !supportsLocalOllamaBuild();
   return false;
 }
 
@@ -366,16 +372,20 @@ export function normalizeCompatEndpoints(value) {
 }
 
 /**
- * Safari optional hosts are HTTPS-only. Drop HTTP/loopback compat endpoints
- * that can never receive host permission (e.g. synced from Chrome).
+ * iOS Safari optional hosts are HTTPS-only; macOS Safari allows HTTPS and
+ * loopback HTTP endpoints. Drop unsupported HTTP endpoints that can never
+ * receive host permission (e.g. synced from Chrome).
  * @param {CompatEndpoint[]} endpoints
  * @returns {CompatEndpoint[]}
  */
 export function compatEndpointsForBrowser(endpoints) {
   if (!isSafariBuild()) return endpoints;
+  const allowLoopbackHttp = supportsLoopbackHttpCompatBuild();
   return endpoints.filter((endpoint) => {
     try {
-      return new URL(endpoint.baseUrl).protocol === "https:";
+      const url = new URL(endpoint.baseUrl);
+      if (url.protocol === "https:") return true;
+      return allowLoopbackHttp && url.protocol === "http:" && isLoopbackHostname(url.hostname);
     } catch {
       return false;
     }

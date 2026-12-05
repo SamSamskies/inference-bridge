@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+main {
+  box-sizing: border-box;
+  block-size: 100vh;
+  padding: 20px 24px;
+  overflow: auto;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-block-end: 14px;
+}
+
+.hero img {
+  flex: none;
+  border-radius: 12px;
+}
+
+h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  line-height: 1.25;
+}
+
+.status {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+body:not(.state-on):not(.state-off) .state-on,
+body:not(.state-on):not(.state-off) .state-off,
+body.state-on .state-unknown,
+body.state-on .state-off,
+body.state-off .state-unknown,
+body.state-off .state-on {
+  display: none;
+}
+
+button.open-preferences {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  margin-block-end: 14px;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+ol {
+  margin: 0 0 14px;
+  padding-inline-start: 18px;
+}
+
+li + li {
+  margin-block-start: 8px;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.note {
+  margin: 0 0 10px;
+  opacity: 0.85;
+}
+
+.links {
+  margin: 0;
+}

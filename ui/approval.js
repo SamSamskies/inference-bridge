@@ -41,7 +41,11 @@ import {
   fetchPendingApprovalRequest,
   resolveApprovalRequestId,
 } from "../src/approval-session.js";
-import { isFirefoxBuild, isSafariBuild } from "../src/runtime-browser.js";
+import {
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsLocalOllamaBuild,
+} from "../src/runtime-browser.js";
 
 // Persist across reloads that drop ?requestId= so Safari tabs stay usable.
 const requestId = resolveApprovalRequestId(location.search);
@@ -597,9 +601,9 @@ function normalizeModels(models) {
 }
 
 async function refreshOllamaStatus() {
-  // Safari packaging omits localhost host grants and DNR; local Ollama cannot
-  // be used. Avoid probing localhost and pointing users at http://localhost.
-  if (safari) {
+  // iOS Safari packaging omits localhost host grants and DNR; local Ollama
+  // cannot be used. Avoid probing localhost and pointing users at it.
+  if (!supportsLocalOllamaBuild()) {
     ollamaStatus = {
       available: false,
       models: [],

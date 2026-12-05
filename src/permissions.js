@@ -26,7 +26,11 @@ import {
   hasHostPermissionForBaseUrl,
   revokedHostAccessMessage,
 } from "./host-permissions.js";
-import { isFirefoxBuild, isSafariBuild } from "./runtime-browser.js";
+import {
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsApprovalPopupWindow,
+} from "./runtime-browser.js";
 import {
   APPROVAL_PROMPT_TIMEOUT_MS,
 } from "./approval-session.js";
@@ -1106,6 +1110,17 @@ function closeApprovalTab(tabId) {
   }
 }
 
+/** @param {number} windowId */
+function closeApprovalWindow(windowId) {
+  try {
+    chrome.windows?.remove?.(windowId, () => {
+      void chrome.runtime.lastError;
+    });
+  } catch {
+    // Window APIs unavailable or the window is already gone.
+  }
+}
+
 /**
  * @param {ApprovalRequest} request
  * @param {{ signal?: AbortSignal, sourceTab?: { id?: number, windowId?: number } }} context
@@ -1130,16 +1145,17 @@ function promptUser(request, { signal, sourceTab }) {
       if (pendingApprovals.get(request.requestId) !== entry) return;
       takePendingApproval(request.requestId);
       if (entry.tabId != null) closeApprovalTab(entry.tabId);
+      if (entry.windowId != null) closeApprovalWindow(entry.windowId);
       reject(Object.assign(new Error(message), { name: "InferenceError", code }));
     }
 
     // Same deny path as dismiss / navigate-away for Safari tabs and Chrome /
-    // Firefox popups (including when tabId never binds after windows.create).
+    // Firefox / macOS Safari popups (including when tabId never binds after windows.create).
     entry.timeout = setTimeout(() => {
       cancelApproval(request.requestId);
     }, APPROVAL_PROMPT_TIMEOUT_MS);
 
-    if (isSafariBuild()) {
+    function openApprovalTab() {
       void Promise.resolve().then(async () => {
         if (pendingApprovals.get(request.requestId) !== entry) return;
         const tab = await chrome.tabs.create({
@@ -1165,60 +1181,84 @@ function promptUser(request, { signal, sourceTab }) {
           handleApprovalTabClosed(tab.id);
         }
       }).catch(() => fail("Could not open the Safari approval tab. Retry the request from the website."));
+    }
+
+    if (!supportsApprovalPopupWindow()) {
+      openApprovalTab();
       return;
     }
 
     const width = 480;
     const height = 820;
 
-    chrome.windows.create(
-      {
-        url,
-        type: "popup",
-        width,
-        height,
-        focused: true,
-      },
-      (win) => {
-        if (pendingApprovals.get(request.requestId) !== entry) return;
-        if (chrome.runtime.lastError || !win?.id) {
-          fail(chrome.runtime.lastError?.message || "Failed to open approval window");
-          return;
-        }
+    try {
+      chrome.windows.create(
+        {
+          url,
+          type: "popup",
+          width,
+          height,
+          focused: true,
+        },
+        (win) => {
+          const createError = chrome.runtime.lastError;
+          if (pendingApprovals.get(request.requestId) !== entry) {
+            if (win?.id != null) closeApprovalWindow(win.id);
+            return;
+          }
+          if (createError || !win?.id) {
+            if (isSafariBuild()) {
+              openApprovalTab();
+              return;
+            }
+            fail(createError?.message || "Failed to open approval window");
+            return;
+          }
 
-        // Assign before any await/callback so onRemoved can match this entry.
-        entry.windowId = win.id;
-        const createdTabId = win.tabs?.find(
-          (tab) => typeof tab?.id === "number" && tab.id >= 0
-        )?.id;
-        if (createdTabId != null) {
-          entry.tabId = createdTabId;
-        } else if (typeof chrome.tabs?.query === "function") {
-          // Some builds omit tabs on the create result; bind for sender trust.
-          chrome.tabs.query({ windowId: win.id }, (tabs) => {
-            if (pendingApprovals.get(request.requestId) !== entry) return;
-            if (chrome.runtime.lastError) return;
-            const tabId = tabs?.find(
-              (tab) => typeof tab?.id === "number" && tab.id >= 0
-            )?.id;
-            if (tabId != null) entry.tabId = tabId;
+          // Assign before any await/callback so onRemoved can match this entry.
+          entry.windowId = win.id;
+          const createdTabId = win.tabs?.find(
+            (tab) => typeof tab?.id === "number" && tab.id >= 0
+          )?.id;
+          if (createdTabId != null) {
+            entry.tabId = createdTabId;
+          } else if (typeof chrome.tabs?.query === "function") {
+            // Some builds omit tabs on the create result; bind for sender trust.
+            chrome.tabs.query({ windowId: win.id }, (tabs) => {
+              if (pendingApprovals.get(request.requestId) !== entry) return;
+              if (chrome.runtime.lastError) return;
+              const tabId = tabs?.find(
+                (tab) => typeof tab?.id === "number" && tab.id >= 0
+              )?.id;
+              if (tabId != null) entry.tabId = tabId;
+            });
+          }
+
+          // Some Chrome builds ignore or clamp the initial create size; force it.
+          chrome.windows.update?.(
+            win.id,
+            isSafariBuild() ? { width, height, focused: true } : { width, height },
+            () => {
+              void chrome.runtime.lastError;
+            }
+          );
+
+          // If the user closed the popup before windowId was stored, onRemoved
+          // missed this entry — settle as deny once we learn the window is gone.
+          chrome.windows.get?.(win.id, (existing) => {
+            if (chrome.runtime.lastError || !existing) {
+              cancelApproval(request.requestId);
+            }
           });
         }
-
-        // Some Chrome builds ignore or clamp the initial create size; force it.
-        chrome.windows.update(win.id, { width, height }, () => {
-          void chrome.runtime.lastError;
-        });
-
-        // If the user closed the popup before windowId was stored, onRemoved
-        // missed this entry — settle as deny once we learn the window is gone.
-        chrome.windows.get(win.id, (existing) => {
-          if (chrome.runtime.lastError || !existing) {
-            cancelApproval(request.requestId);
-          }
-        });
+      );
+    } catch (error) {
+      if (isSafariBuild()) {
+        openApprovalTab();
+        return;
       }
-    );
+      fail(error instanceof Error ? error.message : "Failed to open approval window");
+    }
   });
 }
 
@@ -1235,6 +1275,7 @@ export async function resolveApproval(requestId, result) {
   if (!entry || entry.settling) return { ok: false };
   entry.settling = true;
   const approvalTabId = entry.tabId;
+  const approvalWindowId = entry.windowId;
 
   try {
     let acknowledge;
@@ -1279,8 +1320,12 @@ export async function resolveApproval(requestId, result) {
     const response = await completion;
     if (response?.ok) {
       takePendingApproval(requestId);
-      if (isSafariBuild() && approvalTabId != null) {
-        setTimeout(() => closeApprovalTab(approvalTabId), 0);
+      if (isSafariBuild()) {
+        if (approvalWindowId != null && typeof chrome.windows?.remove === "function") {
+          setTimeout(() => closeApprovalWindow(approvalWindowId), 0);
+        } else if (approvalTabId != null) {
+          setTimeout(() => closeApprovalTab(approvalTabId), 0);
+        }
       }
     }
     return response;

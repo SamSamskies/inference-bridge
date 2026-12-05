@@ -57,6 +57,21 @@ describe("provider registry", () => {
     expect(await getProviderAsync("ollama-cloud")).toMatchObject({ id: "ollama-cloud" });
   });
 
+  it("includes local Ollama and Ollama Cloud on macOS Safari while omitting On-device", async () => {
+    chromeMock.setManifest({
+      browser_specific_settings: { safari: {} },
+      host_permissions: ["http://localhost/*"],
+      optional_host_permissions: ["http://localhost/*", "https://*/*"],
+    });
+    const ids = listProviders().map((provider) => provider.id);
+    expect(ids).toContain("ollama");
+    expect(ids).toContain("ollama-cloud");
+    expect(ids).not.toContain("on-device");
+    expect(getProvider("ollama")).toMatchObject({ id: "ollama" });
+    expect(await getProviderAsync("ollama")).toMatchObject({ id: "ollama" });
+    expect(getProvider("on-device")).toBeUndefined();
+  });
+
   it("merges saved compat endpoints into listAllProviders", async () => {
     await saveCompatEndpoints([
       {

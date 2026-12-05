@@ -95,6 +95,37 @@ describe("originPatternFromBaseUrl", () => {
     expect(originPatternFromBaseUrl("http://192.168.1.3:1234/v1", firefox)).toBeNull();
     expect(originPatternFromBaseUrl("http://remote.example:1234/v1", firefox)).toBeNull();
   });
+
+  it("uses portless host patterns in Safari and restricts HTTP to loopback on macOS Safari", () => {
+    chromeMock.setManifest({
+      browser_specific_settings: { safari: {} },
+      optional_host_permissions: ["https://*/*"],
+    });
+    expect(originPatternFromBaseUrl("https://llm.example.com:8443/v1")).toBe(
+      "https://llm.example.com/*"
+    );
+    expect(originPatternFromBaseUrl("http://127.0.0.1:1234/v1")).toBeNull();
+
+    chromeMock.setManifest({
+      browser_specific_settings: { safari: {} },
+      optional_host_permissions: [
+        "http://localhost/*",
+        "http://127.0.0.1/*",
+        "http://[::1]/*",
+        "https://*/*",
+      ],
+    });
+    expect(originPatternFromBaseUrl("http://127.0.0.1:1234/v1")).toBe(
+      "http://127.0.0.1/*"
+    );
+    expect(originPatternFromBaseUrl("http://localhost:8080/v1")).toBe(
+      "http://localhost/*"
+    );
+    expect(originPatternFromBaseUrl("http://[::1]:8080/v1")).toBe(
+      "http://[::1]/*"
+    );
+    expect(originPatternFromBaseUrl("http://192.168.1.3:1234/v1")).toBeNull();
+  });
 });
 
 describe("revoked host access copy", () => {
@@ -132,6 +163,8 @@ describe.each([
     expect(contains).toHaveBeenCalledWith({ origins: ["https://api.ppq.ai/*"] });
     expect(await hasBuiltInHostPermission("ollama-cloud")).toBe(false);
     expect(contains).toHaveBeenCalledWith({ origins: ["https://ollama.com/*"] });
+    expect(await hasBuiltInHostPermission("ollama")).toBe(false);
+    expect(contains).toHaveBeenCalledWith({ origins: ["http://localhost/*"] });
   });
 });
 

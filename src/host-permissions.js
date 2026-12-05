@@ -5,7 +5,11 @@
  */
 
 import { isLoopbackHostname } from "./loopback-origin-bypass.js";
-import { isFirefoxBuild, isSafariBuild } from "./runtime-browser.js";
+import {
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsLoopbackHttpCompatBuild,
+} from "./runtime-browser.js";
 
 const BUILTIN_HOST_PATTERNS = Object.freeze({
   openai: "https://api.openai.com/*",
@@ -85,8 +89,10 @@ export function normalizeCompatBaseUrl(input) {
 
 /**
  * Match pattern for chrome.permissions.request / contains.
+ * Both Firefox and Safari WebKit reject explicit ports in match patterns, so
+ * patterns are host-scoped there while fetch URLs still enforce the saved port.
  * @param {string} baseUrl
- * @param {{ firefox?: boolean }} [options]
+ * @param {{ firefox?: boolean, safari?: boolean, safariLoopback?: boolean }} [options]
  * @returns {string | null}
  */
 export function originPatternFromBaseUrl(baseUrl, options = {}) {
@@ -100,10 +106,16 @@ export function originPatternFromBaseUrl(baseUrl, options = {}) {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (!url.hostname) return null;
   const firefox = options.firefox ?? isFirefoxBuild();
+  const safari = options.safari ?? isSafariBuild();
+  const safariLoopback = options.safariLoopback ??
+    (options.safari === undefined ? supportsLoopbackHttpCompatBuild() : false);
   if (firefox && url.protocol === "http:" && !isLoopbackHostname(url.hostname)) {
     return null;
   }
-  return `${url.protocol}//${firefox ? url.hostname : url.host}/*`;
+  if (safari && url.protocol === "http:" && !(safariLoopback && isLoopbackHostname(url.hostname))) {
+    return null;
+  }
+  return `${url.protocol}//${firefox || safari ? url.hostname : url.host}/*`;
 }
 
 /**

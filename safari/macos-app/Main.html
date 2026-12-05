@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up Inference Bridge</title>
+  <link rel="stylesheet" href="../Style.css">
+  <script src="../Script.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <img src="../Icon.png" width="56" height="56" alt="">
+      <div>
+        <h1>Set up Inference Bridge</h1>
+        <p class="status state-unknown">Turn on Inference Bridge in Safari Settings → Extensions.</p>
+        <p class="status state-on">Inference Bridge is enabled in Safari.</p>
+        <p class="status state-off">Inference Bridge is currently turned off in Safari.</p>
+      </div>
+    </header>
+
+    <button type="button" class="open-preferences">Quit and Open Safari Settings…</button>
+
+    <ol>
+      <li>
+        <strong>Enable the extension.</strong> In <strong>Safari → Settings → Extensions</strong>,
+        select <strong>Inference Bridge</strong> so it appears in your Safari toolbar.
+      </li>
+      <li>
+        <strong>Choose website access.</strong> Click the <strong>Inference Bridge</strong> toolbar button
+        on any site to allow that site, or choose <strong>Always Allow on Every Website…</strong> in
+        <strong>Safari → Settings → Extensions</strong>. Reload the page after allowing access.
+      </li>
+      <li>
+        <strong>Configure a provider.</strong> Click the <strong>Inference Bridge</strong> toolbar button
+        (or <strong>Settings…</strong> in Safari Extensions) to open Bridge Options and add a hosted API key,
+        enable local Ollama (<code>http://localhost:11434</code>), or save an OpenAI-compatible server.
+      </li>
+    </ol>
+
+    <p class="note">Safari’s permission lets Bridge run on the site. Before a site can send request data to the AI provider you select, it needs your approval in Bridge.</p>
+    <p class="links"><a href="https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md">Privacy Policy</a></p>
+  </main>
+</body>
+</html>

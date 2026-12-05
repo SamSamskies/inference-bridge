@@ -12,7 +12,11 @@ import { ppqProvider } from "./ppq.js";
 import { onDeviceProvider } from "./on-device.js";
 import { createOpenAICompatProvider } from "./openai-compat.js";
 import { getSettings } from "../storage.js";
-import { isFirefoxBuild, isSafariBuild } from "../runtime-browser.js";
+import {
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsLocalOllamaBuild,
+} from "../runtime-browser.js";
 export { resolveModelCapabilities } from "./model-capabilities.js";
 import {
   SYNTHESIS_OUTPUT_MEDIA_TYPES,
@@ -29,9 +33,9 @@ function supportsOnDeviceProvider() {
   return !isFirefoxBuild() && !isSafariBuild();
 }
 
-/** Local loopback Ollama — Safari has no localhost host grant or DNR bypass. */
+/** Local loopback Ollama — omitted on iOS Safari which has no localhost grant or DNR bypass. */
 function supportsLocalOllamaProvider() {
-  return !isSafariBuild();
+  return supportsLocalOllamaBuild();
 }
 
 /** @type {Map<string, Provider>} */

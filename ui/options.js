@@ -38,7 +38,12 @@ import {
   probeLanguageModelAvailability,
 } from "../src/prompt-api-core.js";
 import { installDecisionModel } from "../src/decision-api-core.js";
-import { isFirefoxBuild, isSafariBuild } from "../src/runtime-browser.js";
+import {
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsLocalOllamaBuild,
+  supportsLoopbackHttpCompatBuild,
+} from "../src/runtime-browser.js";
 import { geminiModelNote } from "../src/providers/gemini-capabilities.js";
 import { groupAllowedSites } from "./allowed-sites.js";
 import { isPPQCompatEndpoint, ppqTransferPreview } from "../src/ppq-transfer.js";
@@ -128,26 +133,54 @@ const compatCancelButton = document.getElementById("compatCancel");
 const compatStatusEl = document.getElementById("compatStatus");
 
 if (isSafariBuild() && compatServersHint && compatBaseUrlInput) {
-  compatServersHint.replaceChildren(
-    document.createTextNode(
-      "Add remote OpenAI-compatible servers over HTTPS. Safari only grants optional host access for ",
-    ),
-    Object.assign(document.createElement("code"), { textContent: "https://*/*" }),
-    document.createTextNode(
-      " — HTTP and loopback URLs cannot be saved. Enter the host (e.g. ",
-    ),
-    Object.assign(document.createElement("code"), {
-      textContent: "https://llm.example.com",
-    }),
-    document.createTextNode(
-      ") — ",
-    ),
-    Object.assign(document.createElement("code"), { textContent: "/v1" }),
-    document.createTextNode(
-      " is added automatically if omitted. Safari asks for host access when you save each server (that origin only).",
-    ),
-  );
-  compatBaseUrlInput.placeholder = "https://llm.example.com";
+  if (supportsLoopbackHttpCompatBuild()) {
+    compatServersHint.replaceChildren(
+      document.createTextNode(
+        "Add LM Studio, llama.cpp, vLLM, LocalAI, or other OpenAI-compatible servers over HTTPS or local loopback (",
+      ),
+      Object.assign(document.createElement("code"), { textContent: "localhost" }),
+      document.createTextNode(", "),
+      Object.assign(document.createElement("code"), { textContent: "127.0.0.1" }),
+      document.createTextNode(", "),
+      Object.assign(document.createElement("code"), { textContent: "[::1]" }),
+      document.createTextNode(
+        "). Enter the host (e.g. ",
+      ),
+      Object.assign(document.createElement("code"), {
+        textContent: "http://127.0.0.1:1234",
+      }),
+      document.createTextNode(" or "),
+      Object.assign(document.createElement("code"), {
+        textContent: "https://llm.example.com",
+      }),
+      document.createTextNode(") — "),
+      Object.assign(document.createElement("code"), { textContent: "/v1" }),
+      document.createTextNode(
+        " is added automatically if omitted. Safari asks for host access when you save each server.",
+      ),
+    );
+  } else {
+    compatServersHint.replaceChildren(
+      document.createTextNode(
+        "Add remote OpenAI-compatible servers over HTTPS. Safari only grants optional host access for ",
+      ),
+      Object.assign(document.createElement("code"), { textContent: "https://*/*" }),
+      document.createTextNode(
+        " — HTTP and loopback URLs cannot be saved. Enter the host (e.g. ",
+      ),
+      Object.assign(document.createElement("code"), {
+        textContent: "https://llm.example.com",
+      }),
+      document.createTextNode(
+        ") — ",
+      ),
+      Object.assign(document.createElement("code"), { textContent: "/v1" }),
+      document.createTextNode(
+        " is added automatically if omitted. Safari asks for host access when you save each server (that origin only).",
+      ),
+    );
+    compatBaseUrlInput.placeholder = "https://llm.example.com";
+  }
 }
 const ppqTransferDialog = document.getElementById("ppqTransferDialog");
 const ppqTransferForm = document.getElementById("ppqTransferForm");
@@ -392,9 +425,9 @@ function normalizeModels(models) {
  * Probe local Ollama. Unavailable or empty installs keep the option disabled.
  */
 async function refreshOllamaStatus() {
-  // Safari packaging omits localhost host grants and DNR; local Ollama cannot
-  // be used. Avoid probing localhost and pointing users at http://localhost.
-  if (isSafariBuild()) {
+  // iOS Safari packaging omits localhost host grants and DNR; local Ollama
+  // cannot be used. Avoid probing localhost and pointing users at it.
+  if (!supportsLocalOllamaBuild()) {
     ollamaStatus = {
       available: false,
       models: [],
@@ -2458,11 +2491,20 @@ compatSaveButton.addEventListener("click", async () => {
       return;
     }
     if (isSafariBuild() && new URL(baseUrl).protocol === "http:") {
-      setCompatStatus(
-        "Safari requires HTTPS for custom servers. HTTP and loopback URLs are not available in this build.",
-        "err",
-      );
-      return;
+      if (!supportsLoopbackHttpCompatBuild()) {
+        setCompatStatus(
+          "Safari requires HTTPS for custom servers. HTTP and loopback URLs are not available in this build.",
+          "err",
+        );
+        return;
+      }
+      if (!originPatternFromBaseUrl(baseUrl)) {
+        setCompatStatus(
+          "Safari requires HTTPS for non-loopback servers. Use HTTPS or a localhost/127.0.0.1/[::1] address.",
+          "err",
+        );
+        return;
+      }
     }
     if (isFirefoxBuild() && new URL(baseUrl).protocol === "http:" &&
         !originPatternFromBaseUrl(baseUrl)) {
