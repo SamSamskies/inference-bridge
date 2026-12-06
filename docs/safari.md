@@ -24,7 +24,7 @@ npm run prepare:safari:ios
 The command builds the Safari extension, creates the local Xcode project in `build/safari-xcode/` the first time, and refreshes the setup screen and app icon. Open the Xcode project at the path the command prints.
 
 1. Select the project in Xcode’s navigator, then open **Signing & Capabilities** for each target. Set **Bundle Identifier** to `io.github.samsamskies.inferencebridge.safaritest` for **Inference Bridge** and `io.github.samsamskies.inferencebridge.safaritest.Extension` for **Inference Bridge Extension**. The packager can derive a different ID for the app, so check both fields.
-2. If **Team** shows **Add Account…**, sign in to your Apple Account. Select the same development team for both targets and keep **Automatically manage signing** enabled. Check that both deployment targets allow the device’s iOS/iPadOS version. [Apple’s device signing guide](https://developer.apple.com/documentation/xcode/building-and-running-an-app)
+2. If **Team** shows **Add Account…**, sign in to your Apple Account. Select the same development team for both targets and keep **Automatically manage signing** enabled. Confirm both deployment targets (`IPHONEOS_DEPLOYMENT_TARGET`) are set to `18.0` (which `prepare:safari:ios` applies on fresh wrappers to match Safari 18) and allow the device’s iOS/iPadOS version. [Apple’s device signing guide](https://developer.apple.com/documentation/xcode/building-and-running-an-app)
 3. Select the iOS app scheme and the attached device. Enable Developer Mode if prompted, then run the app from Xcode. You can use an iOS simulator for an initial check.
 4. On the device, open **Settings → Apps → Safari → Extensions → Inference Bridge** and enable it. Check the active Safari profile if you use profiles. [Apple’s run and install guide](https://developer.apple.com/documentation/safariservices/running-your-safari-web-extension)
 
@@ -50,7 +50,7 @@ The command builds `build/safari/`, generates the macOS Xcode project in `build/
 2. Under **Signing & Capabilities** for both **Inference Bridge** and **Inference Bridge Extension**, select your Apple Developer team and keep **Automatically manage signing** enabled.
    - For local testing, `prepare:safari:macos` aligns both targets to `io.github.samsamskies.inferencebridge.safaritest` and `io.github.samsamskies.inferencebridge.safaritest.Extension`.
    - For universal App Store / TestFlight distribution alongside iOS, use `io.github.samsamskies.inferencebridge` and `io.github.samsamskies.inferencebridge.Extension` (matching the existing App Store Connect app record). `ViewController.swift` discovers the embedded `.appex` bundle identifier dynamically, so no Swift code edit is needed when changing bundle IDs.
-   - Check **Deployment Target** (`MACOSX_DEPLOYMENT_TARGET`) on both targets before archiving; `safari-web-extension-packager` defaults it to the current SDK version.
+   - Confirm **Deployment Target** (`MACOSX_DEPLOYMENT_TARGET`) is `15.0` on both targets before archiving (`prepare:safari:macos` aligns fresh wrappers from the packager's current-SDK default to match Safari 18).
 3. Build and run the **Inference Bridge** scheme for **My Mac**. If the extension does not appear in Safari yet, enable **Allow Unsigned Extensions** under **Safari → Settings → Developer** (for unsigned/development builds) or sign with your Apple Development certificate.
 4. In the companion window, click **Quit and Open Safari Settings…** and enable **Inference Bridge** under **Safari → Settings → Extensions**.
 

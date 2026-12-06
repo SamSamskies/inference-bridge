@@ -65,7 +65,14 @@ it("generates the iOS wrapper once and refreshes its assets without replacing si
         { filename: "malformed-size.png", size: "invalid" },
       ] }));
       writeFileSync(join(appIcon, "generated.png"), "template icon");
-      writeFileSync(join(project, "project.pbxproj"), "generated project");
+      writeFileSync(join(project, "project.xcproj"), JSON.stringify({
+        targets: [
+          { name: "Inference Bridge", "build-settings": { IPHONEOS_DEPLOYMENT_TARGET: "17.0" } },
+          { name: "Inference Bridge Extension", "build-settings": { IPHONEOS_DEPLOYMENT_TARGET: "15.0" } },
+        ],
+        "build-settings": { IPHONEOS_DEPLOYMENT_TARGET: "27.2" },
+      }));
+      writeFileSync(join(project, "project.pbxproj"), "IPHONEOS_DEPLOYMENT_TARGET = 17.0;\\nIPHONEOS_DEPLOYMENT_TARGET = \\"15.0\\";\\n");
       writeFileSync(join(wrapper, name, "ViewController.swift"), "generated controller");
       writeFileSync(join(resources, "Base.lproj", "Main.html"), "template");
       writeFileSync(join(resources, "Style.css"), "template");
@@ -89,6 +96,7 @@ it("generates the iOS wrapper once and refreshes its assets without replacing si
     };
     const wrapper = join(root, "build", "safari-xcode", "Inference Bridge");
     const project = join(wrapper, "Inference Bridge.xcodeproj", "project.pbxproj");
+    const xcproj = join(wrapper, "Inference Bridge.xcodeproj", "project.xcproj");
     const controller = join(wrapper, "Inference Bridge", "ViewController.swift");
     const resources = join(wrapper, "Inference Bridge", "Resources");
     const extensionResources = join(wrapper, "Inference Bridge Extension", "Resources");
@@ -101,6 +109,16 @@ it("generates the iOS wrapper once and refreshes its assets without replacing si
     writeFileSync(join(source, "Main.html"), "setup screen");
     writeFileSync(join(source, "Style.css"), "setup styles");
     run();
+    expect(JSON.parse(readFileSync(xcproj, "utf8"))).toEqual({
+      targets: [
+        { name: "Inference Bridge", "build-settings": { IPHONEOS_DEPLOYMENT_TARGET: "18.0" } },
+        { name: "Inference Bridge Extension", "build-settings": { IPHONEOS_DEPLOYMENT_TARGET: "18.0" } },
+      ],
+      "build-settings": { IPHONEOS_DEPLOYMENT_TARGET: "18.0" },
+    });
+    expect(readFileSync(project, "utf8")).toBe(
+      "IPHONEOS_DEPLOYMENT_TARGET = 18.0;\nIPHONEOS_DEPLOYMENT_TARGET = \"18.0\";\n",
+    );
     expect(readFileSync(join(resources, "Base.lproj", "Main.html"), "utf8")).toBe("setup screen");
     expect(readFileSync(join(resources, "Style.css"), "utf8")).toBe("setup styles");
     expect(readFileSync(controller)).toEqual(readFileSync(join(source, "ViewController.swift")));

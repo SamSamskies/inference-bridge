@@ -71,10 +71,11 @@ it("generates the macOS wrapper once and refreshes its assets without replacing 
       writeFileSync(join(project, "project.xcproj"), JSON.stringify({
         targets: [
           { name: "Inference Bridge", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.Inference-Bridge" } },
-          { name: "Inference Bridge Extension", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.safaritest.Extension" } },
+          { name: "Inference Bridge Extension", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.safaritest.Extension", MACOSX_DEPLOYMENT_TARGET: "27.2" } },
         ],
+        "build-settings": { MACOSX_DEPLOYMENT_TARGET: "27.2" },
       }));
-      writeFileSync(join(project, "project.pbxproj"), "generated project");
+      writeFileSync(join(project, "project.pbxproj"), "MACOSX_DEPLOYMENT_TARGET = 27.2;\\n");
       writeFileSync(join(wrapper, name, "ViewController.swift"), "generated controller");
       writeFileSync(join(resources, "Base.lproj", "Main.html"), "template");
       writeFileSync(join(resources, "Style.css"), "template");
@@ -113,9 +114,14 @@ it("generates the macOS wrapper once and refreshes its assets without replacing 
     writeFileSync(join(source, "Main.html"), "setup screen");
     writeFileSync(join(source, "Style.css"), "setup styles");
     run();
-    expect(readFileSync(xcproj, "utf8")).toContain(
-      '"PRODUCT_BUNDLE_IDENTIFIER":"io.github.samsamskies.inferencebridge.safaritest"',
-    );
+    expect(JSON.parse(readFileSync(xcproj, "utf8"))).toEqual({
+      targets: [
+        { name: "Inference Bridge", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.safaritest" } },
+        { name: "Inference Bridge Extension", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.safaritest.Extension", MACOSX_DEPLOYMENT_TARGET: "15.0" } },
+      ],
+      "build-settings": { MACOSX_DEPLOYMENT_TARGET: "15.0" },
+    });
+    expect(readFileSync(project, "utf8")).toBe("MACOSX_DEPLOYMENT_TARGET = 15.0;\n");
     expect(readFileSync(xcproj, "utf8")).not.toContain("Inference-Bridge");
     expect(readFileSync(join(resources, "Base.lproj", "Main.html"), "utf8")).toBe("setup screen");
     expect(readFileSync(join(resources, "Style.css"), "utf8")).toBe("setup styles");
@@ -136,9 +142,13 @@ it("generates the macOS wrapper once and refreshes its assets without replacing 
     writeFileSync(appIcon512, "stale icon");
     writeFileSync(join(source, "Main.html"), "updated setup screen");
     run();
-    expect(readFileSync(xcproj, "utf8")).toContain(
-      '"PRODUCT_BUNDLE_IDENTIFIER":"io.github.samsamskies.inferencebridge.safaritest"',
-    );
+    expect(JSON.parse(readFileSync(xcproj, "utf8"))).toEqual({
+      targets: [
+        { name: "Inference Bridge", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.safaritest" } },
+        { name: "Inference Bridge Extension", "build-settings": { PRODUCT_BUNDLE_IDENTIFIER: "io.github.samsamskies.inferencebridge.safaritest.Extension", MACOSX_DEPLOYMENT_TARGET: "15.0" } },
+      ],
+      "build-settings": { MACOSX_DEPLOYMENT_TARGET: "15.0" },
+    });
     expect(readFileSync(xcproj, "utf8")).not.toContain("Inference-Bridge");
     expect(readFileSync(project, "utf8")).toBe("configured signing");
     expect(readFileSync(controller)).toEqual(readFileSync(join(source, "ViewController.swift")));

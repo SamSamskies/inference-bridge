@@ -22,7 +22,7 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 1. Run `npm ci`, `npm test`, and `npm run prepare:safari:macos` from the selected source revision. The prepare command builds the shared Safari extension (`build/safari/` and `dist/inference-bridge-safari-<version>.zip`), refreshes the macOS setup screen and icon in `build/safari-macos-xcode/Inference Bridge/`, and preserves signing and project settings.
 2. Open `build/safari-macos-xcode/Inference Bridge/Inference Bridge.xcodeproj` and verify both targets (**Inference Bridge** and **Inference Bridge Extension**):
    - **Signing & Capabilities:** Use the Apple Developer Program team that owns the app record and automatic signing. Set the production bundle IDs to `io.github.samsamskies.inferencebridge` for the app and `io.github.samsamskies.inferencebridge.Extension` for the embedded extension (a freshly generated wrapper starts with `.safaritest` IDs).
-   - **Deployment target:** `safari-web-extension-packager` defaults `MACOSX_DEPLOYMENT_TARGET` to the current SDK version; set a supported minimum macOS deployment target (consistent across both targets) before archiving for distribution.
+   - **Deployment target:** Confirm `MACOSX_DEPLOYMENT_TARGET` is `15.0` (consistent across both targets, matching macOS 15 / Safari 18's `MAIN`-world floor) before archiving for distribution (`prepare:safari:macos` sets this on fresh wrappers).
    - **Sandbox & Hardened Runtime:** Confirm both targets keep **App Sandbox** (`ENABLE_APP_SANDBOX = YES`) and **Hardened Runtime** (`ENABLE_HARDENED_RUNTIME = YES`) enabled, and the app/extension allow **Outgoing Connections (Client)** (`com.apple.security.network.client` / `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES`) for hosted provider and HTTPS OpenAI-compatible requests.
    - **Export compliance:** Confirm `ITSAppUsesNonExemptEncryption=false` is set in the app's `Info.plist` when encryption usage matches the existing App Store Connect declaration.
 3. Archive the **Inference Bridge** scheme for macOS:
@@ -36,12 +36,13 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
    xcodebuild -project 'build/safari-macos-xcode/Inference Bridge/Inference Bridge.xcodeproj' \
      -scheme 'Inference Bridge' -destination 'generic/platform=macOS' \
      -archivePath "$archive_path" -allowProvisioningUpdates \
-     MARKETING_VERSION="$app_version" CURRENT_PROJECT_VERSION="$build_number" archive
+     MARKETING_VERSION="$app_version" CURRENT_PROJECT_VERSION="$build_number" \
+     MACOSX_DEPLOYMENT_TARGET=15.0 archive
    ```
 
 4. Inspect the archive before upload. Under `Products/Applications/Inference Bridge.app`:
-   - Check `Contents/Info.plist` (`CFBundleIdentifier`, `CFBundleShortVersionString`, `CFBundleVersion`, `ITSAppUsesNonExemptEncryption`) and the companion setup assets (`Contents/Resources/Base.lproj/Main.html`, `Script.js`, `Style.css`, `Icon.png`).
-   - Check `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Info.plist` and `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Resources/manifest.json` (confirm `permissions: ["storage"]`, HTTPS `host_permissions` and `["https://*/*"]` `optional_host_permissions`, and matching browser extension version).
+   - Check `Contents/Info.plist` (`CFBundleIdentifier`, `CFBundleShortVersionString`, `CFBundleVersion`, `LSMinimumSystemVersion = 15.0`, `ITSAppUsesNonExemptEncryption`) and the companion setup assets (`Contents/Resources/Base.lproj/Main.html`, `Script.js`, `Style.css`, `Icon.png`).
+   - Check `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Info.plist` (confirm `CFBundleIdentifier`, version fields, and `LSMinimumSystemVersion = 15.0`) and `Contents/PlugIns/Inference Bridge Extension.appex/Contents/Resources/manifest.json` (confirm `permissions: ["storage"]`, HTTPS `host_permissions` and `["https://*/*"]` `optional_host_permissions`, and matching browser extension version).
    - Verify the extension bundle ID resolves cleanly from `ViewController.swift` (it inspects `Bundle.main.builtInPlugInsURL`).
 
 ## Upload and verify TestFlight

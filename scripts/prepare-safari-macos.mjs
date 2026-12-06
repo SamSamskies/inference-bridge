@@ -24,6 +24,7 @@ const app = join(wrapper, appName);
 const resources = join(app, "Resources");
 const appIcon = join(app, "Assets.xcassets", "AppIcon.appiconset");
 const safariPackage = join(build, "safari");
+const macosDeploymentTarget = "15.0";
 
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, { cwd: root, env, stdio: "inherit" });
@@ -97,14 +98,25 @@ if (!existsSync(project)) {
 
   // safari-web-extension-packager can derive ...Inference-Bridge for the app
   // target while using ...safaritest.Extension for the extension target, which
-  // fails ValidateEmbeddedBinary until aligned. Normalize on fresh generation.
-  for (const projectFile of [join(project, "project.xcproj"), join(project, "project.pbxproj")]) {
+  // fails ValidateEmbeddedBinary until aligned. It also defaults
+  // MACOSX_DEPLOYMENT_TARGET to the current SDK version; align fresh wrappers
+  // with macOS 15.0 (Safari 18) across project and target settings.
+  for (const [name, targetPattern] of [
+    ["project.xcproj", /("MACOSX_DEPLOYMENT_TARGET"\s*:\s*")[^"]+(")/g],
+    ["project.pbxproj", /(\bMACOSX_DEPLOYMENT_TARGET\s*=\s*"?)[^";]+("?\s*;)/g],
+  ]) {
+    const projectFile = join(project, name);
     if (!existsSync(projectFile)) continue;
     const text = readFileSync(projectFile, "utf8");
-    const fixed = text.replaceAll(
-      "io.github.samsamskies.inferencebridge.Inference-Bridge",
-      "io.github.samsamskies.inferencebridge.safaritest",
-    );
+    const fixed = text
+      .replaceAll(
+        "io.github.samsamskies.inferencebridge.Inference-Bridge",
+        "io.github.samsamskies.inferencebridge.safaritest",
+      )
+      .replace(
+        targetPattern,
+        (_, prefix, suffix) => `${prefix}${macosDeploymentTarget}${suffix}`,
+      );
     if (fixed !== text) writeFileSync(projectFile, fixed);
   }
 }

@@ -20,7 +20,7 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 ## Prepare and archive
 
 1. Run `npm ci`, `npm test`, and `npm run prepare:safari:ios` from the selected source revision. The prepare command refreshes the extension resources, setup screen, and icon in the existing wrapper while retaining its project and signing settings.
-2. Check Release signing on both targets in `build/safari-xcode/Inference Bridge/Inference Bridge.xcodeproj`. Use the Apple Developer Program team that owns the app record and automatic signing. The production IDs are `io.github.samsamskies.inferencebridge` for the app and `io.github.samsamskies.inferencebridge.Extension` for the embedded extension. A freshly generated wrapper starts with development IDs, so configure both before archiving. Use [Apple's current upload requirements](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) to select a supported Xcode and SDK.
+2. Check Release signing and deployment targets on both targets in `build/safari-xcode/Inference Bridge/Inference Bridge.xcodeproj`. Use the Apple Developer Program team that owns the app record and automatic signing. The production IDs are `io.github.samsamskies.inferencebridge` for the app and `io.github.samsamskies.inferencebridge.Extension` for the embedded extension. A freshly generated wrapper starts with development IDs, so configure both before archiving. Confirm `IPHONEOS_DEPLOYMENT_TARGET` is `18.0` on both targets to match Safari 18's `MAIN`-world content script floor (do not leave an older packager default like `17.0` or `15.0`). Use [Apple's current upload requirements](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/) to select a supported Xcode and SDK.
 3. Archive the **Inference Bridge** scheme for a generic iOS device in Xcode, or use the command below. Replace both example version values using App Store Connect. If `codesign` is waiting on a Keychain prompt, let the account holder approve access on the Mac and verify the archive completed before proceeding.
 
    ```bash
@@ -32,10 +32,11 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
    xcodebuild -project 'build/safari-xcode/Inference Bridge/Inference Bridge.xcodeproj' \
      -scheme 'Inference Bridge' -destination 'generic/platform=iOS' \
      -archivePath "$archive_path" -allowProvisioningUpdates \
-     MARKETING_VERSION="$app_version" CURRENT_PROJECT_VERSION="$build_number" archive
+     MARKETING_VERSION="$app_version" CURRENT_PROJECT_VERSION="$build_number" \
+     IPHONEOS_DEPLOYMENT_TARGET=18.0 archive
    ```
 
-4. Inspect the archive before upload. Under `Products/Applications/Inference Bridge.app`, check the app's `Info.plist`, the setup screen and icon, and `PlugIns/Inference Bridge Extension.appex`. Verify both bundle IDs and both version fields (`CFBundleShortVersionString`, `CFBundleVersion`), the intended iPhone/iPad support, and the browser extension version in the embedded `manifest.json`. Record the source commit, extension version, Apple version/build, and archive path together.
+4. Inspect the archive before upload. Under `Products/Applications/Inference Bridge.app`, check the app's `Info.plist`, the setup screen and icon, and `PlugIns/Inference Bridge Extension.appex`. Verify both bundle IDs, both version fields (`CFBundleShortVersionString`, `CFBundleVersion`), `MinimumOSVersion = 18.0` on **both** the app and `.appex`, the intended iPhone/iPad support, and the browser extension version in the embedded `manifest.json`. Record the source commit, extension version, Apple version/build, and archive path together.
 
 ## Upload and verify TestFlight
 
