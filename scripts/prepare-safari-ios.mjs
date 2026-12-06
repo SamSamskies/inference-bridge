@@ -9,6 +9,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,7 @@ const app = join(wrapper, appName);
 const resources = join(app, "Resources");
 const appIcon = join(app, "Assets.xcassets", "AppIcon.appiconset");
 const safariPackage = join(build, "safari");
+const iosDeploymentTarget = "18.0";
 
 function run(command, args, env = process.env) {
   const result = spawnSync(command, args, { cwd: root, env, stdio: "inherit" });
@@ -93,6 +95,23 @@ if (!existsSync(project)) {
     "--bundle-identifier", "io.github.samsamskies.inferencebridge.safaritest",
     "--project-location", wrapperLocation, "--no-open", "--no-prompt",
   ], env);
+
+  // Align fresh wrappers with Safari 18 (static MAIN-world content scripts)
+  // across project and target settings; safari-web-extension-packager can
+  // leave targets at older or SDK-default iOS versions.
+  for (const [name, pattern] of [
+    ["project.xcproj", /("IPHONEOS_DEPLOYMENT_TARGET"\s*:\s*")[^"]+(")/g],
+    ["project.pbxproj", /(\bIPHONEOS_DEPLOYMENT_TARGET\s*=\s*"?)[^";]+("?\s*;)/g],
+  ]) {
+    const projectFile = join(project, name);
+    if (!existsSync(projectFile)) continue;
+    const text = readFileSync(projectFile, "utf8");
+    const fixed = text.replace(
+      pattern,
+      (_, prefix, suffix) => `${prefix}${iosDeploymentTarget}${suffix}`,
+    );
+    if (fixed !== text) writeFileSync(projectFile, fixed);
+  }
 }
 
 const requiredGenerated = [
