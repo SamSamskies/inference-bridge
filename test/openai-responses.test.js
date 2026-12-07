@@ -495,4 +495,97 @@ describe("streamOpenAIResponsesChat", () => {
       message: "bad key",
     });
   });
+
+  it("supports custom url and label for initial, retry, and error paths", async () => {
+    const customUrl = "https://api.x.ai/v1/responses";
+    const fetchMock = vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (Object.prototype.hasOwnProperty.call(body, "temperature")) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message:
+                "Unsupported value: 'temperature' does not support 0 with this model.",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return sseResponse(
+        [
+          "event: response.output_text.delta",
+          'data: {"type":"response.output_text.delta","delta":"from-xai"}',
+          "",
+        ].join("\n")
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await streamOpenAIResponsesChat({
+      url: customUrl,
+      label: "xAI",
+      apiKey: "xai-key",
+      model: "grok-4",
+      messages: [{ role: "user", content: "hi" }],
+      tools: [{ type: "web_search" }],
+      options: { temperature: 0 },
+      signal: new AbortController().signal,
+      onDelta: () => {},
+    });
+
+    expect(result.message.content).toBe("from-xai");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe(customUrl);
+    expect(fetchMock.mock.calls[1][0]).toBe(customUrl);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("", { status: 404 }))
+    );
+    await expect(
+      streamOpenAIResponsesChat({
+        url: customUrl,
+        label: "xAI",
+        apiKey: "xai-key",
+        model: "grok-4",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [{ type: "web_search" }],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      })
+    ).rejects.toMatchObject({
+      name: "InferenceError",
+      code: "provider_error",
+      message: "xAI HTTP 404",
+    });
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        sseResponse(
+          [
+            "event: response.failed",
+            'data: {"type":"response.failed","response":{"status":"failed"}}',
+            "",
+          ].join("\n")
+        )
+      )
+    );
+    await expect(
+      streamOpenAIResponsesChat({
+        url: customUrl,
+        label: "xAI",
+        apiKey: "xai-key",
+        model: "grok-4",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [{ type: "web_search" }],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      })
+    ).rejects.toMatchObject({
+      name: "InferenceError",
+      code: "provider_error",
+      message: "xAI response failed",
+    });
+  });
 });

@@ -15,6 +15,7 @@ export {
   isExperimentalOperation,
   normalizeCompatEndpoints,
 } from "./storage-local.js";
+export { normalizeCompatWebSearch } from "./providers/hosted-tools.js";
 
 /**
  * One origin-scoped browser lock coordinates Options pages, approval handling

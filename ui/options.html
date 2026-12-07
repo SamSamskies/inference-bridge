@@ -303,6 +303,41 @@
               />
             </div>
           </div>
+          <label class="field">
+            <span>Hosted web search</span>
+            <select
+              id="compatWebSearchMode"
+              aria-describedby="compatWebSearchHint"
+            >
+              <option value="off">Off</option>
+              <option value="responses">Responses API (/responses)</option>
+              <option value="chat_completions">Chat Completions tool</option>
+            </select>
+          </label>
+          <p class="hint" id="compatWebSearchHint">
+            Optional. Inference Bridge cannot verify whether a custom server or
+            model supports hosted web search — enable only if your server
+            handles it server-side.
+          </p>
+          <label class="field" id="compatWebSearchToolTypeField" hidden>
+            <span>Tool type</span>
+            <input
+              id="compatWebSearchToolType"
+              type="text"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              value="web_search"
+              placeholder="web_search"
+              aria-describedby="compatWebSearchToolTypeHint"
+            />
+          </label>
+          <p class="hint" id="compatWebSearchToolTypeHint" hidden>
+            Sent in <code>tools</code> on <code>/chat/completions</code> as
+            <code>{ "type": "…" }</code> (for example, <code>web_search</code>
+            or <code>openrouter:web_search</code>).
+          </p>
           <div class="actions actions-end">
             <button type="button" class="primary" id="compatSave">
               Add server

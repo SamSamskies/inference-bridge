@@ -6,11 +6,19 @@
 import { withChatErrorBoundary } from "./chat-errors.js";
 import { resolveModelCapabilities } from "./model-capabilities.js";
 import { assertImagesSupported } from "../image-parts.js";
-import { assertHostedWebSearchSupported } from "./hosted-tools.js";
+import {
+  HOSTED_WEB_SEARCH,
+  assertHostedWebSearchSupported,
+  hostedWebSearchActive,
+  mapToolsForCompatWebSearch,
+  normalizeCompatWebSearch,
+  omitHostedWebSearchIfNone,
+} from "./hosted-tools.js";
 import {
   filterFunctionTools,
   streamOpenAICompatChat,
 } from "./openai-compat-stream.js";
+import { streamOpenAIResponsesChat } from "./openai-responses.js";
 import {
   hasHostPermissionForBaseUrl,
 } from "../host-permissions.js";
@@ -49,14 +57,16 @@ async function ensureReady(baseUrl, label) {
 }
 
 /**
- * @param {{ id: string, name: string, baseUrl: string }} endpoint
+ * @param {{ id: string, name: string, baseUrl: string, webSearch?: import("./hosted-tools.js").CompatWebSearchConfig }} endpoint
  * @returns {import("./types.js").Provider & { optionalApiKey: true, baseUrl: string }}
  */
 export function createOpenAICompatProvider(endpoint) {
   const { id, name, baseUrl } = endpoint;
+  const webSearch = normalizeCompatWebSearch(endpoint.webSearch);
   const label = name;
   const modelsUrl = `${baseUrl}/models`;
   const chatUrl = `${baseUrl}/chat/completions`;
+  const responsesUrl = `${baseUrl}/responses`;
 
   return {
     id,
@@ -74,7 +84,7 @@ export function createOpenAICompatProvider(endpoint) {
         imageInputNote: "Image parts are forwarded as Chat Completions image_url. The selected model must support vision.",
       };
     },
-    hostedTools: Object.freeze([]),
+    hostedTools: Object.freeze(webSearch ? [HOSTED_WEB_SEARCH] : []),
 
     async listModels({ signal, apiKey } = {}) {
       // Host-permission failures must propagate: swallowing them as [] makes the
@@ -140,7 +150,72 @@ export function createOpenAICompatProvider(endpoint) {
       await ensureReady(baseUrl, label);
 
       assertHostedWebSearchSupported(this, tools, toolChoice);
-      const functionTools = filterFunctionTools(tools);
+      const toolsForRequest = omitHostedWebSearchIfNone(tools, toolChoice);
+      if (
+        webSearch?.mode === "responses" &&
+        hostedWebSearchActive(toolsForRequest, toolChoice)
+      ) {
+        return streamOpenAIResponsesChat({
+          url: responsesUrl,
+          label,
+          apiKey,
+          model,
+          messages,
+          tools: toolsForRequest,
+          toolChoice,
+          ...(options ? { options } : {}),
+          signal,
+          onDelta,
+          onReasoningDelta,
+        });
+      }
+
+      if (
+        webSearch?.mode === "chat_completions" &&
+        hostedWebSearchActive(toolsForRequest, toolChoice)
+      ) {
+        const mappedTools = mapToolsForCompatWebSearch(
+          toolsForRequest,
+          webSearch.toolType
+        );
+        const result = await streamOpenAICompatChat({
+          url: chatUrl,
+          apiKey,
+          model,
+          messages,
+          ...(mappedTools
+            ? {
+                tools: mappedTools,
+                ...(toolChoice !== undefined ? { toolChoice } : {}),
+              }
+            : {}),
+          ...(options ? { options } : {}),
+          signal,
+          onDelta,
+          onReasoningDelta,
+          label,
+        });
+        // Hosted search must run server-side; never expose an undeclared tool
+        // call to page code if the custom server treats it as a client call.
+        const declared = new Set(
+          (toolsForRequest || [])
+            .filter((t) => t?.type === "function" && t.function?.name)
+            .map((t) => t.function.name)
+        );
+        if (
+          result.message.toolCalls?.some(
+            (call) => !declared.has(call.function.name)
+          )
+        ) {
+          throwInference(
+            "provider_error",
+            `${label} returned an undeclared function call. Hosted web search must run server-side; check the server's web search configuration or try another model.`
+          );
+        }
+        return result;
+      }
+
+      const functionTools = filterFunctionTools(toolsForRequest);
       return streamOpenAICompatChat({
         url: chatUrl,
         apiKey,

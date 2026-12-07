@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   ANTHROPIC_WEB_SEARCH_TOOL,
+  DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE,
   OPENAI_WEB_SEARCH_TOOL,
   OPENROUTER_WEB_SEARCH_TOOL,
   assertHostedWebSearchSupported,
   hasHostedWebSearch,
   hostedWebSearchActive,
+  mapToolsForCompatWebSearch,
   mapToolsForOpenRouter,
+  normalizeCompatWebSearch,
   omitHostedWebSearchIfNone,
 } from "../src/providers/hosted-tools.js";
 
@@ -121,5 +124,69 @@ describe("pinned hosted tool shapes", () => {
       name: "web_search",
     });
     expect(OPENAI_WEB_SEARCH_TOOL).toEqual({ type: "web_search" });
+    expect(DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE).toBe("web_search");
+  });
+});
+
+describe("normalizeCompatWebSearch", () => {
+  it("normalizes valid responses and chat_completions configs", () => {
+    expect(normalizeCompatWebSearch({ mode: "responses" })).toEqual({
+      mode: "responses",
+    });
+    expect(
+      normalizeCompatWebSearch({
+        mode: "chat_completions",
+        toolType: "  openrouter:web_search  ",
+      })
+    ).toEqual({
+      mode: "chat_completions",
+      toolType: "openrouter:web_search",
+    });
+  });
+
+  it("returns undefined for off, missing, malformed, or empty toolType", () => {
+    expect(normalizeCompatWebSearch(undefined)).toBeUndefined();
+    expect(normalizeCompatWebSearch(null)).toBeUndefined();
+    expect(normalizeCompatWebSearch("responses")).toBeUndefined();
+    expect(normalizeCompatWebSearch([])).toBeUndefined();
+    expect(normalizeCompatWebSearch({ mode: "off" })).toBeUndefined();
+    expect(normalizeCompatWebSearch({ mode: "unknown" })).toBeUndefined();
+    expect(
+      normalizeCompatWebSearch({ mode: "chat_completions" })
+    ).toBeUndefined();
+    expect(
+      normalizeCompatWebSearch({ mode: "chat_completions", toolType: "   " })
+    ).toBeUndefined();
+  });
+});
+
+describe("mapToolsForCompatWebSearch", () => {
+  it("maps web_search to the configured toolType and preserves function tools", () => {
+    expect(
+      mapToolsForCompatWebSearch(
+        [
+          { type: "web_search" },
+          {
+            type: "function",
+            function: { name: "get_weather", parameters: { type: "object" } },
+          },
+        ],
+        "  web_search  "
+      )
+    ).toEqual([
+      { type: "web_search" },
+      {
+        type: "function",
+        function: { name: "get_weather", parameters: { type: "object" } },
+      },
+    ]);
+  });
+
+  it("omits web_search when toolType is empty and returns undefined when nothing maps", () => {
+    expect(
+      mapToolsForCompatWebSearch([{ type: "web_search" }], "   ")
+    ).toBeUndefined();
+    expect(mapToolsForCompatWebSearch(undefined, "web_search")).toBeUndefined();
+    expect(mapToolsForCompatWebSearch([], "web_search")).toBeUndefined();
   });
 });
