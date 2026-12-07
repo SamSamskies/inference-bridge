@@ -45,6 +45,10 @@ import { geminiModelNote } from "../src/providers/gemini-capabilities.js";
 import { groupAllowedSites } from "./allowed-sites.js";
 import { isPPQCompatEndpoint, ppqTransferPreview } from "../src/ppq-transfer.js";
 import { openChat } from "../src/open-chat.js";
+import {
+  DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE,
+  normalizeCompatWebSearch,
+} from "../src/providers/hosted-tools.js";
 
 const openChatButton = document.getElementById("openChat");
 const openChatStatus = document.getElementById("openChatStatus");
@@ -127,6 +131,16 @@ const compatServersHint = document.getElementById("compatServersHint");
 const compatNameInput = document.getElementById("compatName");
 const compatBaseUrlInput = document.getElementById("compatBaseUrl");
 const compatApiKeyInput = document.getElementById("compatApiKey");
+const compatWebSearchModeSelect = document.getElementById("compatWebSearchMode");
+const compatWebSearchToolTypeField = document.getElementById(
+  "compatWebSearchToolTypeField",
+);
+const compatWebSearchToolTypeInput = document.getElementById(
+  "compatWebSearchToolType",
+);
+const compatWebSearchToolTypeHint = document.getElementById(
+  "compatWebSearchToolTypeHint",
+);
 const compatSaveButton = document.getElementById("compatSave");
 const compatCancelButton = document.getElementById("compatCancel");
 const compatStatusEl = document.getElementById("compatStatus");
@@ -239,7 +253,7 @@ let speechProviders = { transcribe: [], synthesize: [] };
 let decisionsProviders = [];
 let decisionsModelsLoadId = 0;
 
-/** @type {Array<{ id: string, name: string, baseUrl: string }>} */
+/** @type {Array<{ id: string, name: string, baseUrl: string, webSearch?: import("../src/providers/hosted-tools.js").CompatWebSearchConfig }>} */
 let compatEndpoints = [];
 
 /** Endpoint id being edited, or "" when adding. */
@@ -2303,11 +2317,43 @@ function setCompatStatus(message, kind = "") {
   compatStatusEl.className = `status${kind ? ` ${kind}` : ""}`;
 }
 
+function updateCompatWebSearchFields() {
+  const showToolType =
+    compatWebSearchModeSelect.value === "chat_completions";
+  compatWebSearchToolTypeField.hidden = !showToolType;
+  compatWebSearchToolTypeHint.hidden = !showToolType;
+  if (!showToolType) {
+    compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
+  }
+}
+
+compatWebSearchModeSelect.addEventListener("change", () => {
+  if (
+    compatWebSearchModeSelect.value === "chat_completions" &&
+    !compatWebSearchToolTypeInput.value.trim()
+  ) {
+    compatWebSearchToolTypeInput.value = DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE;
+  }
+  updateCompatWebSearchFields();
+});
+
+compatWebSearchToolTypeInput.addEventListener("input", () => {
+  if (compatWebSearchToolTypeInput.value.trim()) {
+    compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
+  }
+});
+
+updateCompatWebSearchFields();
+
 function resetCompatForm() {
   compatEditingId = "";
   compatNameInput.value = "";
   compatBaseUrlInput.value = "";
   compatApiKeyInput.value = "";
+  compatWebSearchModeSelect.value = "off";
+  compatWebSearchToolTypeInput.value = DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE;
+  compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
+  updateCompatWebSearchFields();
   compatSaveButton.textContent = "Add server";
   compatCancelButton.hidden = true;
 }
@@ -2415,6 +2461,30 @@ function renderCompatEndpoints() {
     url.textContent = endpoint.baseUrl;
     meta.append(title, url);
 
+    const webSearch = normalizeCompatWebSearch(endpoint.webSearch);
+    if (webSearch) {
+      const searchHint = document.createElement("p");
+      searchHint.className = "hint";
+      if (webSearch.mode === "responses") {
+        const pathCode = document.createElement("code");
+        pathCode.textContent = "/responses";
+        searchHint.append(
+          document.createTextNode("Hosted web search: Responses API ("),
+          pathCode,
+          document.createTextNode(")"),
+        );
+      } else {
+        const typeCode = document.createElement("code");
+        typeCode.textContent = webSearch.toolType;
+        searchHint.append(
+          document.createTextNode("Hosted web search: Chat Completions tool ("),
+          typeCode,
+          document.createTextNode(")"),
+        );
+      }
+      meta.append(searchHint);
+    }
+
     if (isPPQCompatEndpoint(endpoint)) {
       const hint = document.createElement("p");
       hint.className = "hint";
@@ -2441,6 +2511,14 @@ function renderCompatEndpoints() {
       compatNameInput.value = endpoint.name;
       compatBaseUrlInput.value = endpoint.baseUrl;
       compatApiKeyInput.value = apiKeyDrafts[endpoint.id] || "";
+      const webSearch = normalizeCompatWebSearch(endpoint.webSearch);
+      compatWebSearchModeSelect.value = webSearch ? webSearch.mode : "off";
+      compatWebSearchToolTypeInput.value =
+        webSearch?.mode === "chat_completions"
+          ? webSearch.toolType
+          : DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE;
+      compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
+      updateCompatWebSearchFields();
       compatSaveButton.textContent = "Save changes";
       compatCancelButton.hidden = false;
       setCompatStatus("");
@@ -2527,6 +2605,26 @@ compatSaveButton.addEventListener("click", async () => {
       return;
     }
 
+    const webSearchMode = compatWebSearchModeSelect.value;
+    /** @type {import("../src/providers/hosted-tools.js").CompatWebSearchConfig | undefined} */
+    let webSearch;
+    if (webSearchMode === "responses") {
+      webSearch = { mode: "responses" };
+    } else if (webSearchMode === "chat_completions") {
+      const toolType = compatWebSearchToolTypeInput.value.trim();
+      if (!toolType) {
+        compatWebSearchToolTypeInput.setAttribute("aria-invalid", "true");
+        setCompatStatus(
+          "Enter a tool type for Chat Completions web search (e.g. web_search).",
+          "err",
+        );
+        compatWebSearchToolTypeInput.focus();
+        return;
+      }
+      compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
+      webSearch = { mode: "chat_completions", toolType };
+    }
+
     const granted = await requestHostPermissionForBaseUrl(baseUrl);
     if (!granted) {
       setCompatStatus(
@@ -2544,7 +2642,7 @@ compatSaveButton.addEventListener("click", async () => {
 
     const id = compatEditingId || `compat:${crypto.randomUUID()}`;
     const next = compatEndpoints.filter((e) => e.id !== id);
-    next.push({ id, name, baseUrl });
+    next.push(webSearch ? { id, name, baseUrl, webSearch } : { id, name, baseUrl });
     await saveCompatEndpoints(next);
 
     const key = compatApiKeyInput.value.trim();

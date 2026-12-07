@@ -746,6 +746,72 @@ describe("compatEndpoints", () => {
     ]);
   });
 
+  it("normalizes and persists compat webSearch configurations", async () => {
+    await saveCompatEndpoints([
+      {
+        id: "compat:resp",
+        name: "xAI",
+        baseUrl: "https://api.x.ai/v1",
+        webSearch: { mode: "responses" },
+      },
+      {
+        id: "compat:chat",
+        name: "Proxy",
+        baseUrl: "https://proxy.example/v1",
+        webSearch: { mode: "chat_completions", toolType: "  openrouter:web_search  " },
+      },
+      {
+        id: "compat:off",
+        name: "Off",
+        baseUrl: "http://127.0.0.1:1234/v1",
+        webSearch: /** @type {any} */ ({ mode: "off" }),
+      },
+      {
+        id: "compat:blank",
+        name: "Blank",
+        baseUrl: "http://127.0.0.1:1235/v1",
+        webSearch: { mode: "chat_completions", toolType: "   " },
+      },
+      {
+        id: "compat:unknown",
+        name: "Unknown",
+        baseUrl: "http://127.0.0.1:1236/v1",
+        webSearch: /** @type {any} */ ({ mode: "bespoke" }),
+      },
+    ]);
+    const settings = await getSettings();
+    expect(settings.compatEndpoints).toEqual([
+      {
+        id: "compat:resp",
+        name: "xAI",
+        baseUrl: "https://api.x.ai/v1",
+        webSearch: { mode: "responses" },
+      },
+      {
+        id: "compat:chat",
+        name: "Proxy",
+        baseUrl: "https://proxy.example/v1",
+        webSearch: { mode: "chat_completions", toolType: "openrouter:web_search" },
+      },
+      {
+        id: "compat:off",
+        name: "Off",
+        baseUrl: "http://127.0.0.1:1234/v1",
+      },
+      {
+        id: "compat:blank",
+        name: "Blank",
+        baseUrl: "http://127.0.0.1:1235/v1",
+      },
+      {
+        id: "compat:unknown",
+        name: "Unknown",
+        baseUrl: "http://127.0.0.1:1236/v1",
+      },
+    ]);
+    expect("webSearch" in settings.compatEndpoints[2]).toBe(false);
+  });
+
   it("scrubs HTTP compat endpoints on Safari reads", async () => {
     chromeMock.setManifest({ browser_specific_settings: { safari: {} } });
     chromeMock.store.set("compatEndpoints", [

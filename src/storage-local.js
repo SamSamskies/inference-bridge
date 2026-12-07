@@ -12,6 +12,7 @@ import { normalizeCompatBaseUrl } from "./host-permissions.js";
 import { normalizeChatReasoningEffort, normalizeSiteChatReasoningEffort } from "./chat-options.js";
 import { ppqTransferModel, ppqTransferPreview } from "./ppq-transfer.js";
 import { isFirefoxBuild, isSafariBuild } from "./runtime-browser.js";
+import { normalizeCompatWebSearch } from "./providers/hosted-tools.js";
 
 /** Storage promises reject on quota and browser persistence failures. */
 async function writeSettings(patch) {
@@ -42,7 +43,7 @@ async function removeSettingsKeys(keys) {
  * }} OriginGrant
  * @typedef {{ blockedAt: number }} OriginBlock
  * @typedef {{ providerId: string, model?: string, usedAt: number }} OriginLastUsed
- * @typedef {{ id: string, name: string, baseUrl: string }} CompatEndpoint
+ * @typedef {{ id: string, name: string, baseUrl: string, webSearch?: import("./providers/hosted-tools.js").CompatWebSearchConfig }} CompatEndpoint
  * @typedef {"decide" | "transcribe" | "synthesize"} ExperimentalOperation
  * @typedef {{ providerId: string, model: string, voice?: string, imageMediaTypes?: string[] }} OperationRoute
  * @typedef {OperationRoute & { allowedAt: number }} OperationGrant
@@ -360,7 +361,10 @@ export function normalizeCompatEndpoints(value) {
     const baseUrl = normalizeCompatBaseUrl(baseRaw);
     if (!baseUrl) continue;
     seen.add(id);
-    out.push({ id, name, baseUrl });
+    const webSearch = normalizeCompatWebSearch(
+      /** @type {{ webSearch?: unknown }} */ (entry).webSearch
+    );
+    out.push(webSearch ? { id, name, baseUrl, webSearch } : { id, name, baseUrl });
   }
   return out;
 }

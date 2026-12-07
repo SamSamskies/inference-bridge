@@ -447,4 +447,290 @@ describe("createOpenAICompatProvider", () => {
     ).rejects.toMatchObject({ code: "unavailable" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("keeps malformed or empty chat_completions webSearch fail-closed", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = createOpenAICompatProvider({
+      ...endpoint,
+      webSearch: /** @type {any} */ ({ mode: "chat_completions", toolType: "   " }),
+    });
+    expect(provider.hostedTools).toEqual([]);
+    await expect(
+      provider.streamChat({
+        model: "local",
+        messages: [{ role: "user", content: "news?" }],
+        tools: [{ type: "web_search" }],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      })
+    ).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe("hosted web search: responses mode", () => {
+    const responsesEndpoint = {
+      id: "compat:xai",
+      name: "xAI",
+      baseUrl: "https://api.x.ai/v1",
+      webSearch: /** @type {const} */ ({ mode: "responses" }),
+    };
+
+    it("advertises hostedTools: ['web_search'] and routes active web_search to /responses", async () => {
+      const fetchMock = vi.fn(async () =>
+        sseResponse(
+          [
+            "event: response.output_item.added",
+            'data: {"type":"response.output_item.added","item":{"id":"ws_1","type":"web_search_call"}}',
+            "",
+            "event: response.output_text.delta",
+            'data: {"type":"response.output_text.delta","delta":"Search answer"}',
+            "",
+            "event: response.completed",
+            'data: {"type":"response.completed","response":{"model":"grok-4","usage":{"input_tokens":5,"output_tokens":3}}}',
+            "",
+          ].join("\n")
+        )
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const provider = createOpenAICompatProvider(responsesEndpoint);
+      expect(provider.hostedTools).toEqual(["web_search"]);
+
+      /** @type {string[]} */
+      const deltas = [];
+      const result = await provider.streamChat({
+        apiKey: "xai-key",
+        model: "grok-4",
+        messages: [{ role: "user", content: "latest news?" }],
+        tools: [
+          { type: "web_search" },
+          {
+            type: "function",
+            function: { name: "get_weather", parameters: { type: "object" } },
+          },
+        ],
+        toolChoice: "auto",
+        signal: new AbortController().signal,
+        onDelta: (c) => deltas.push(c),
+      });
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("https://api.x.ai/v1/responses");
+      expect(init.headers.Authorization).toBe("Bearer xai-key");
+      const body = JSON.parse(init.body);
+      expect(body.tools).toEqual([
+        { type: "web_search" },
+        {
+          type: "function",
+          name: "get_weather",
+          parameters: { type: "object" },
+        },
+      ]);
+      expect(body.tool_choice).toBe("auto");
+      expect(deltas).toEqual(["Search answer"]);
+      expect(result.message.content).toBe("Search answer");
+    });
+
+    it("keeps ordinary requests and toolChoice: 'none' on /chat/completions", async () => {
+      const fetchMock = vi.fn(async () =>
+        sseResponse(
+          [
+            'data: {"choices":[{"delta":{"content":"ok"}}]}',
+            "data: [DONE]",
+            "",
+          ].join("\n")
+        )
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const provider = createOpenAICompatProvider(responsesEndpoint);
+
+      await provider.streamChat({
+        apiKey: "xai-key",
+        model: "grok-4",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [{ type: "function", function: { name: "get_weather" } }],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      });
+      expect(fetchMock.mock.calls[0][0]).toBe(
+        "https://api.x.ai/v1/chat/completions"
+      );
+
+      await provider.streamChat({
+        apiKey: "xai-key",
+        model: "grok-4",
+        messages: [{ role: "user", content: "hi" }],
+        tools: [
+          { type: "web_search" },
+          { type: "function", function: { name: "get_weather" } },
+        ],
+        toolChoice: "none",
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      });
+      expect(fetchMock.mock.calls[1][0]).toBe(
+        "https://api.x.ai/v1/chat/completions"
+      );
+      const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+      expect(body.tools).toEqual([
+        { type: "function", function: { name: "get_weather" } },
+      ]);
+      expect(body.tool_choice).toBe("none");
+    });
+  });
+
+  describe("hosted web search: chat_completions mode", () => {
+    const chatSearchEndpoint = {
+      id: "compat:proxy",
+      name: "Proxy",
+      baseUrl: "https://proxy.example/v1",
+      webSearch: /** @type {const} */ ({
+        mode: "chat_completions",
+        toolType: "openrouter:web_search",
+      }),
+    };
+
+    it("maps { type: 'web_search' } to configured toolType alongside function tools", async () => {
+      const fetchMock = vi.fn(async () =>
+        sseResponse(
+          [
+            'data: {"choices":[{"delta":{"content":"Proxy answer"}}]}',
+            "data: [DONE]",
+            "",
+          ].join("\n")
+        )
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const provider = createOpenAICompatProvider(chatSearchEndpoint);
+      expect(provider.hostedTools).toEqual(["web_search"]);
+
+      const result = await provider.streamChat({
+        apiKey: "proxy-key",
+        model: "model-a",
+        messages: [{ role: "user", content: "news?" }],
+        tools: [
+          { type: "web_search" },
+          {
+            type: "function",
+            function: { name: "get_weather", parameters: { type: "object" } },
+          },
+        ],
+        toolChoice: "auto",
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      });
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("https://proxy.example/v1/chat/completions");
+      const body = JSON.parse(init.body);
+      expect(body.tools).toEqual([
+        { type: "openrouter:web_search" },
+        {
+          type: "function",
+          function: { name: "get_weather", parameters: { type: "object" } },
+        },
+      ]);
+      expect(body.tool_choice).toBe("auto");
+      expect(result.message.content).toBe("Proxy answer");
+    });
+
+    it("passes through declared function calls when hosted search is active", async () => {
+      const fetchMock = vi.fn(async () =>
+        sseResponse(
+          [
+            'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"get_weather","arguments":"{\\"city\\":\\"Austin\\"}"}}]}}]}',
+            "data: [DONE]",
+            "",
+          ].join("\n")
+        )
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const provider = createOpenAICompatProvider(chatSearchEndpoint);
+      const result = await provider.streamChat({
+        model: "model-a",
+        messages: [{ role: "user", content: "weather?" }],
+        tools: [
+          { type: "web_search" },
+          { type: "function", function: { name: "get_weather" } },
+        ],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      });
+
+      expect(result.message.toolCalls).toEqual([
+        {
+          id: "call_1",
+          type: "function",
+          function: { name: "get_weather", arguments: '{"city":"Austin"}' },
+        },
+      ]);
+    });
+
+    it("rejects leaked undeclared tool calls with provider_error", async () => {
+      const fetchMock = vi.fn(async () =>
+        sseResponse(
+          [
+            'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"ws_1","type":"function","function":{"name":"web_search","arguments":"{}"}}]}}]}',
+            "data: [DONE]",
+            "",
+          ].join("\n")
+        )
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const provider = createOpenAICompatProvider(chatSearchEndpoint);
+      await expect(
+        provider.streamChat({
+          model: "model-a",
+          messages: [{ role: "user", content: "news?" }],
+          tools: [
+            { type: "web_search" },
+            { type: "function", function: { name: "get_weather" } },
+          ],
+          signal: new AbortController().signal,
+          onDelta: () => {},
+        })
+      ).rejects.toMatchObject({
+        name: "InferenceError",
+        code: "provider_error",
+        message: expect.stringMatching(/undeclared function call/i),
+      });
+    });
+
+    it("omits hosted web_search when toolChoice is none", async () => {
+      const fetchMock = vi.fn(async () =>
+        sseResponse(
+          [
+            'data: {"choices":[{"delta":{"content":"ok"}}]}',
+            "data: [DONE]",
+            "",
+          ].join("\n")
+        )
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const provider = createOpenAICompatProvider(chatSearchEndpoint);
+      await provider.streamChat({
+        model: "model-a",
+        messages: [{ role: "user", content: "news?" }],
+        tools: [
+          { type: "web_search" },
+          { type: "function", function: { name: "get_weather" } },
+        ],
+        toolChoice: "none",
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      });
+
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.tools).toEqual([
+        { type: "function", function: { name: "get_weather" } },
+      ]);
+      expect(body.tool_choice).toBe("none");
+    });
+  });
 });

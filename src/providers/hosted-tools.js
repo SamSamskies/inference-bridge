@@ -7,7 +7,12 @@
 
 /** @typedef {import("./types.js").Tool} Tool */
 
+/**
+ * @typedef {{ mode: "responses" } | { mode: "chat_completions", toolType: string }} CompatWebSearchConfig
+ */
+
 export const HOSTED_WEB_SEARCH = "web_search";
+export const DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE = "web_search";
 
 /** OpenRouter Chat Completions server tool. */
 export const OPENROUTER_WEB_SEARCH_TOOL = Object.freeze({
@@ -128,6 +133,56 @@ export function assertHostedWebSearchSupported(provider, tools, toolChoice) {
 }
 
 /**
+ * Normalize a custom OpenAI-compatible server's hosted web search config.
+ * Returns `undefined` when off, missing, or malformed so callers can omit the
+ * field cleanly.
+ * @param {unknown} value
+ * @returns {CompatWebSearchConfig | undefined}
+ */
+export function normalizeCompatWebSearch(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const mode = /** @type {{ mode?: unknown }} */ (value).mode;
+  if (mode === "responses") {
+    return { mode: "responses" };
+  }
+  if (mode === "chat_completions") {
+    const rawToolType = /** @type {{ toolType?: unknown }} */ (value).toolType;
+    const toolType = typeof rawToolType === "string" ? rawToolType.trim() : "";
+    if (!toolType) return undefined;
+    return { mode: "chat_completions", toolType };
+  }
+  return undefined;
+}
+
+/**
+ * Map Bridge tools onto Chat Completions `tools` for a configured hosted
+ * search tool type. Function tools stay OpenAI-shaped; `{ type: "web_search" }`
+ * becomes `{ type: toolType }`.
+ * @param {Tool[] | undefined | null} tools
+ * @param {string} toolType
+ * @returns {Array<Tool | { type: string }> | undefined}
+ */
+export function mapToolsForCompatWebSearch(tools, toolType) {
+  if (!Array.isArray(tools) || tools.length === 0) return undefined;
+  const trimmedType = typeof toolType === "string" ? toolType.trim() : "";
+  /** @type {Array<Tool | { type: string }>} */
+  const out = [];
+  for (const t of tools) {
+    if (!t || typeof t !== "object") continue;
+    if (t.type === "web_search") {
+      if (trimmedType) {
+        out.push({ type: trimmedType });
+      }
+    } else if (t.type === "function") {
+      out.push(t);
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+/**
  * Map Bridge tools onto OpenRouter Chat Completions `tools`.
  * Function tools stay OpenAI-shaped; `{ type: "web_search" }` becomes
  * `{ type: "openrouter:web_search" }`.
@@ -135,16 +190,7 @@ export function assertHostedWebSearchSupported(provider, tools, toolChoice) {
  * @returns {Array<Tool | { type: "openrouter:web_search" }> | undefined}
  */
 export function mapToolsForOpenRouter(tools) {
-  if (!Array.isArray(tools) || tools.length === 0) return undefined;
-  /** @type {Array<Tool | { type: "openrouter:web_search" }>} */
-  const out = [];
-  for (const t of tools) {
-    if (!t || typeof t !== "object") continue;
-    if (t.type === "web_search") {
-      out.push({ ...OPENROUTER_WEB_SEARCH_TOOL });
-    } else if (t.type === "function") {
-      out.push(t);
-    }
-  }
-  return out.length > 0 ? out : undefined;
+  return /** @type {Array<Tool | { type: "openrouter:web_search" }> | undefined} */ (
+    mapToolsForCompatWebSearch(tools, OPENROUTER_WEB_SEARCH_TOOL.type)
+  );
 }

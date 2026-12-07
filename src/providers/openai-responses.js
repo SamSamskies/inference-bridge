@@ -67,9 +67,10 @@ function openaiErrorMessage(err) {
  * top-level `error` field used by `type: "error"` SSE events.
  * @param {Record<string, unknown>} parsed
  * @param {string} type
+ * @param {string} [label]
  * @returns {string}
  */
-function responsesStreamErrorMessage(parsed, type) {
+function responsesStreamErrorMessage(parsed, type, label = "OpenAI") {
   const top = openaiErrorMessage(parsed.error);
   if (top) return top;
   const resp = parsed.response;
@@ -78,20 +79,21 @@ function responsesStreamErrorMessage(parsed, type) {
     if (nested) return nested;
     const reason = /** @type {any} */ (resp).incomplete_details?.reason;
     if (typeof reason === "string" && reason) {
-      return `OpenAI response incomplete: ${reason}`;
+      return `${label} response incomplete: ${reason}`;
     }
   }
-  if (type === "response.failed") return "OpenAI response failed";
-  if (type === "response.incomplete") return "OpenAI response incomplete";
-  return "OpenAI stream error";
+  if (type === "response.failed") return `${label} response failed`;
+  if (type === "response.incomplete") return `${label} response incomplete`;
+  return `${label} stream error`;
 }
 
 /**
  * @param {number} status
  * @param {string} detail
+ * @param {string} [label]
  * @returns {{ code: string, message: string }}
  */
-function mapOpenAIStatus(status, detail) {
+function mapOpenAIStatus(status, detail, label = "OpenAI") {
   if (status === 401 || status === 403) {
     return { code: "provider_error", message: detail };
   }
@@ -103,7 +105,7 @@ function mapOpenAIStatus(status, detail) {
   }
   return {
     code: "provider_error",
-    message: detail || `OpenAI HTTP ${status}`,
+    message: detail || `${label} HTTP ${status}`,
   };
 }
 
@@ -219,6 +221,8 @@ export function mapToolChoiceForOpenAIResponses(toolChoice) {
  * into `message.toolCalls`.
  *
  * @param {{
+ *   url?: string,
+ *   label?: string,
  *   apiKey?: string,
  *   model: string,
  *   messages: ChatMessage[],
@@ -242,6 +246,8 @@ export function mapToolChoiceForOpenAIResponses(toolChoice) {
  * }>}
  */
 export async function streamOpenAIResponsesChat({
+  url = OPENAI_RESPONSES_URL,
+  label = "OpenAI",
   apiKey,
   model,
   messages,
@@ -285,7 +291,7 @@ export async function streamOpenAIResponsesChat({
     if (apiKey) {
       headers.Authorization = `Bearer ${apiKey}`;
     }
-    response = await fetch(OPENAI_RESPONSES_URL, {
+    response = await fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
@@ -299,7 +305,7 @@ export async function streamOpenAIResponsesChat({
     for (let attempt = 0; !response.ok; attempt += 1) {
       const detail = await readProviderErrorDetail(
         response,
-        `OpenAI HTTP ${response.status}`
+        `${label} HTTP ${response.status}`
       );
       const nextTemperature = nextOpenAICompatTemperatureAfterError(
         response.status,
@@ -315,7 +321,7 @@ export async function streamOpenAIResponsesChat({
         attempt >= MAX_PARAM_RETRIES ||
         (!nextTemperature.retry && !nextEffort.retry)
       ) {
-        const mapped = mapOpenAIStatus(response.status, detail);
+        const mapped = mapOpenAIStatus(response.status, detail, label);
         throwInference(mapped.code, mapped.message);
       }
       if (nextTemperature.retry) {
@@ -326,7 +332,7 @@ export async function streamOpenAIResponsesChat({
         setResponsesReasoningEffort(body, nextEffort.effort);
         currentEffort = nextEffort.effort;
       }
-      response = await fetch(OPENAI_RESPONSES_URL, {
+      response = await fetch(url, {
         method: "POST",
         headers,
         body: JSON.stringify(body),
@@ -340,12 +346,12 @@ export async function streamOpenAIResponsesChat({
     }
     throwInference(
       "unavailable",
-      err instanceof Error ? err.message : "Network error contacting OpenAI"
+      err instanceof Error ? err.message : `Network error contacting ${label}`
     );
   }
 
   if (!response.body) {
-    throwInference("provider_error", "OpenAI response had no body");
+    throwInference("provider_error", `${label} response had no body`);
   }
 
   const reader = response.body.getReader();
@@ -401,7 +407,7 @@ export async function streamOpenAIResponsesChat({
     const type = typeof parsed.type === "string" ? parsed.type : currentEvent;
 
     if (type === "error" || type === "response.failed" || parsed.error) {
-      throwInference("provider_error", responsesStreamErrorMessage(parsed, type));
+      throwInference("provider_error", responsesStreamErrorMessage(parsed, type, label));
     }
 
     if (type === "response.output_text.delta") {
