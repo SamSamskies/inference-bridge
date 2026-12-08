@@ -14,7 +14,7 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 ## Choose the build and destination
 
 1. Record the clean source commit to ship. Use the intended release revision for App Review or the requested branch revision for a beta.
-2. Read the Apple marketing version and latest uploaded macOS build number in App Store Connect. For a new archive, choose the intended `MARKETING_VERSION` and an unused, higher `CURRENT_PROJECT_VERSION` in that version train. Keep both values aligned across the app and extension targets.
+2. Read the Apple marketing version and latest uploaded macOS build number in App Store Connect (and check `build/safari-macos-xcode/testflight/` for existing local `.xcarchive` builds). Unlike iOS, macOS requires `CFBundleVersion` (`CURRENT_PROJECT_VERSION`) to increase **globally across all marketing versions** — never reset it to `1` when bumping `MARKETING_VERSION` (for example, `1.2.1` had to use build `4` after earlier builds `2`/`3`). Choose the intended `MARKETING_VERSION` and a `CURRENT_PROJECT_VERSION` strictly higher than both the latest uploaded macOS build in App Store Connect and any local macOS archive build. Keep both values aligned across the app and extension targets.
 3. Match the requested destination (TestFlight internal group, external beta review, or public macOS App Review on the existing universal app record).
 
 ## Prepare and archive
@@ -25,20 +25,16 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
    - **Deployment target:** Confirm `MACOSX_DEPLOYMENT_TARGET` is `15.0` (consistent across both targets, matching macOS 15 / Safari 18's `MAIN`-world floor) before archiving for distribution (`prepare:safari:macos` sets this on fresh wrappers).
    - **Sandbox & Hardened Runtime:** Confirm both targets keep **App Sandbox** (`ENABLE_APP_SANDBOX = YES`) and **Hardened Runtime** (`ENABLE_HARDENED_RUNTIME = YES`) enabled, and the app/extension allow **Outgoing Connections (Client)** (`com.apple.security.network.client` / `ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES`) for hosted provider and HTTPS OpenAI-compatible requests.
    - **Export compliance:** Confirm `ITSAppUsesNonExemptEncryption=false` is set in the app's `Info.plist` when encryption usage matches the existing App Store Connect declaration.
-3. Archive the **Inference Bridge** scheme for macOS:
+3. Archive the **Inference Bridge** scheme for macOS using `npm run archive:safari:macos`, which inspects existing archives in `build/safari-macos-xcode/testflight/` and `project.xcproj` to pick the next globally monotonic `CURRENT_PROJECT_VERSION` (or fails fast if an explicit `--build` is not strictly higher than the floor), archives with `MACOSX_DEPLOYMENT_TARGET=15.0`, and persists the new version/build into `project.xcproj`:
 
    ```bash
-   app_version='1.0'
-   build_number='1'
-   archive_dir='build/safari-macos-xcode/testflight'
-   archive_path="$archive_dir/InferenceBridge-macOS-$app_version-$build_number.xcarchive"
-   mkdir -p "$archive_dir"
-   xcodebuild -project 'build/safari-macos-xcode/Inference Bridge/Inference Bridge.xcodeproj' \
-     -scheme 'Inference Bridge' -destination 'generic/platform=macOS' \
-     -archivePath "$archive_path" -allowProvisioningUpdates \
-     MARKETING_VERSION="$app_version" CURRENT_PROJECT_VERSION="$build_number" \
-     MACOSX_DEPLOYMENT_TARGET=15.0 archive
+   # Pass --min-build <latest_asc_build> if App Store Connect has a higher build than local archives:
+   npm run archive:safari:macos -- --version 1.2.2 --skip-prepare
+   # Preview without building:
+   npm run archive:safari:macos -- --version 1.2.2 --dry-run
    ```
+
+   (`--build <N>` overrides the auto-incremented number while still enforcing `N > max(local, min-build)`.)
 
 4. Inspect the archive before upload. Under `Products/Applications/Inference Bridge.app`:
    - Check `Contents/Info.plist` (`CFBundleIdentifier`, `CFBundleShortVersionString`, `CFBundleVersion`, `LSMinimumSystemVersion = 15.0`, `ITSAppUsesNonExemptEncryption`) and the companion setup assets (`Contents/Resources/Base.lproj/Main.html`, `Script.js`, `Style.css`, `Icon.png`).
@@ -47,7 +43,7 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 
 ## Upload and verify TestFlight
 
-1. Upload the verified archive through Xcode Organizer (or `xcodebuild -exportArchive` with `method=app-store-connect`, `destination=upload`, `signingStyle=automatic`, the owning `teamID`, and `manageAppVersionAndBuildNumber=false`).
+1. Upload the verified archive through Xcode Organizer (or `xcodebuild -exportArchive` with `method=app-store-connect`, `destination=upload`, `signingStyle=automatic`, the owning `teamID`, and `manageAppVersionAndBuildNumber=false`). Save the CLI log to `build/safari-macos-xcode/testflight/upload-<version>-<build>.log` so local state records which builds were uploaded.
 2. Wait for Apple to process the macOS build in App Store Connect under the `Inference Bridge` universal app record.
 3. Add the processed build to your macOS TestFlight testing group and install it via TestFlight on macOS.
 4. Run the macOS verification checks in [docs/safari.md](../../../docs/safari.md):

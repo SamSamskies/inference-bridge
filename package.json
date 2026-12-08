@@ -12,6 +12,7 @@
     "package:safari": "node scripts/package.mjs safari",
     "prepare:safari:ios": "node scripts/prepare-safari-ios.mjs",
     "prepare:safari:macos": "node scripts/prepare-safari-macos.mjs",
+    "archive:safari:macos": "node scripts/archive-safari-macos.mjs",
     "dev:firefox": "npm run package:firefox && web-ext run --source-dir build/firefox --target firefox-desktop",
     "package:all": "node scripts/package.mjs all",
     "package:firefox-source": "node scripts/package-firefox-source.mjs",
