@@ -110,7 +110,8 @@ a {
   display: none !important;
 }
 
-.field > span {
+.field > span,
+.field > label {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--ink);

@@ -271,6 +271,30 @@
               </div>
             </form>
           </dialog>
+          <fieldset class="compat-presets" id="compatPresets">
+            <legend>Presets</legend>
+            <div class="compat-preset-groups">
+              <div class="compat-preset-group" id="compatCloudPresetsGroup">
+                <span class="compat-preset-group-label" id="compatCloudPresetsLabel">Cloud (HTTPS)</span>
+                <div
+                  class="compat-preset-chips"
+                  id="compatCloudPresets"
+                  role="group"
+                  aria-labelledby="compatCloudPresetsLabel"
+                ></div>
+              </div>
+              <div class="compat-preset-group" id="compatLocalPresetsGroup">
+                <span class="compat-preset-group-label" id="compatLocalPresetsLabel">Local (HTTP)</span>
+                <div
+                  class="compat-preset-chips"
+                  id="compatLocalPresets"
+                  role="group"
+                  aria-labelledby="compatLocalPresetsLabel"
+                ></div>
+              </div>
+            </div>
+            <p class="hint" id="compatPresetHint" role="status" aria-live="polite" hidden></p>
+          </fieldset>
           <label class="field">
             <span>Name</span>
             <input
@@ -292,7 +316,7 @@
             />
           </label>
           <div class="field">
-            <span>API key (optional)</span>
+            <label for="compatApiKey" id="compatApiKeyLabel">API key (optional)</label>
             <div class="secret-input">
               <input
                 id="compatApiKey"
