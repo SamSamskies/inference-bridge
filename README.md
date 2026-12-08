@@ -2,7 +2,7 @@
 
 Official reference implementation of the [Inference Provider API (IPA)](https://github.com/SamSamskies/inference-provider-api).
 
-Inference Bridge is a browser extension for Chrome, Firefox, and Safari (on iOS/iPadOS, with macOS Safari packaging/Xcode support) that lets websites request AI through `window.inference`. You choose the provider and model, then approve each website. API keys stay inside the extension; page scripts never see them.
+Inference Bridge is a browser extension for Chrome, Firefox, and Safari (macOS, iOS, and iPadOS) that lets websites request AI through `window.inference`. You choose the provider and model, then approve each website. API keys stay inside the extension; page scripts never see them.
 
 The [IPA specification](https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md) defines the portable API. Bridge implements stable chat, tools, hosted web search, images, request options, typed decisions, and bounded speech, plus an experimental DevTools tool-loop helper and a built-in side-panel chat.
 
@@ -29,13 +29,16 @@ Install from [Firefox Browser Add-ons](https://addons.mozilla.org/en-US/firefox/
 
 Firefox supports all cloud providers, local Ollama, custom OpenAI-compatible servers, decisions, and speech. Chrome's On-device provider is unavailable. Custom servers outside localhost/loopback must use HTTPS; Firefox host permissions cover a hostname across ports while requests still go only to the saved port.
 
-### Safari on iOS & iPadOS (App Store)
+### Safari on macOS, iOS & iPadOS (App Store)
 
-Install from the [App Store](https://apps.apple.com/us/app/inference-bridge/id6836825154) (iOS/iPadOS 18+).
+Install from the [App Store](https://apps.apple.com/us/app/inference-bridge/id6836825154) (macOS 15+ / Safari 18+, iOS/iPadOS 18+).
 
-After installing, open **Settings → Apps → Safari → Extensions → Inference Bridge** to enable the extension and grant Safari website access (per site or for all websites — each site still requires Bridge approval before making inference requests).
+After installing, enable the extension and grant Safari website access (per site or for all websites — each site still requires Bridge approval before making inference requests):
 
-Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typed decisions, speech, and built-in chat (opened in a Safari tab via **Open Chat** in Options). Approvals open in a Safari tab on iOS/iPadOS and in a popup window on macOS (falling back to a tab if popup creation fails). Local Ollama, HTTP/loopback custom servers, and Chrome's On-device provider are unavailable. See [docs/safari.md](docs/safari.md) for macOS build and install instructions (`npm run prepare:safari:macos`).
+- **macOS:** Open **Inference Bridge**, click **Quit and Open Safari Settings…** (or open **Safari → Settings → Extensions**), and enable **Inference Bridge**.
+- **iOS & iPadOS:** Open **Settings → Apps → Safari → Extensions → Inference Bridge** and enable it.
+
+Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typed decisions, speech, and built-in chat (opened in a Safari tab via **Open Chat** in Options). Approvals open in a popup window on macOS (falling back to a tab if popup creation fails) and in a Safari tab on iOS/iPadOS. Local Ollama, HTTP/loopback custom servers, and Chrome's On-device provider are unavailable.
 
 ### Local development
 
