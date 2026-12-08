@@ -662,19 +662,25 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   }
 });
 
-chrome.action.onClicked.addListener(() => {
+chrome.action?.onClicked?.addListener(() => {
   chrome.runtime.openOptionsPage();
 });
 
 chrome.runtime.onInstalled?.addListener(() => {
-  if (!chrome.contextMenus?.removeAll) return;
-  void chrome.contextMenus.removeAll().then(() => {
-    // Chrome already supplies Open Side Panel. Clear our earlier duplicate on
-    // update/reload; Firefox still needs an explicit sidebar menu entry.
-    if (isFirefoxBuild()) chrome.contextMenus.create({ id: "open-chat", title: "Open Chat", contexts: ["action"] });
-  }).catch((error) => console.warn("Could not create chat menu", error));
+  if (typeof chrome.contextMenus?.removeAll !== "function") return;
+  try {
+    void Promise.resolve(chrome.contextMenus.removeAll()).then(() => {
+      // Chrome already supplies Open Side Panel. Clear our earlier duplicate on
+      // update/reload; Firefox desktop still needs an explicit sidebar menu entry.
+      if (isFirefoxBuild() && typeof chrome.contextMenus?.create === "function") {
+        chrome.contextMenus.create({ id: "open-chat", title: "Open Chat", contexts: ["action"] });
+      }
+    }).catch((error) => console.warn("Could not create chat menu", error));
+  } catch (error) {
+    console.warn("Could not create chat menu", error);
+  }
 });
-chrome.contextMenus?.onClicked.addListener((info, tab) => {
+chrome.contextMenus?.onClicked?.addListener((info, tab) => {
   if (info.menuItemId === "open-chat") {
     void openChat(tab?.windowId).catch((error) => console.warn("Could not open chat", error));
   }

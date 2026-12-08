@@ -27,6 +27,7 @@ import {
   revokedHostAccessMessage,
 } from "./host-permissions.js";
 import {
+  isFirefoxAndroid,
   isFirefoxBuild,
   isSafariBuild,
   supportsApprovalPopupWindow,
@@ -120,6 +121,7 @@ const MAX_TOOL_EPISODES_PER_ORIGIN = 16;
  *   resolve: (result: { decision: ApprovalDecision, providerId: string, model: string, voice?: string, chatReasoningEffort?: import("./chat-options.js").SiteChatReasoningEffort, acknowledge?: (result: { ok: boolean, error?: string }) => void }) => void,
  *   windowId?: number,
  *   tabId?: number,
+ *   openerTabId?: number,
  *   timeout?: ReturnType<typeof setTimeout>,
  *   settling?: boolean,
  * }>} */
@@ -1110,6 +1112,20 @@ function closeApprovalTab(tabId) {
   }
 }
 
+/** @param {number} tabId */
+function focusApprovalOpenerTab(tabId) {
+  try {
+    const updating = chrome.tabs?.update?.(tabId, { active: true });
+    if (updating != null && typeof updating.then === "function") {
+      void updating.catch(() => {
+        // The opener tab may already be closed.
+      });
+    }
+  } catch {
+    // Tab APIs unavailable or the opener tab is already gone.
+  }
+}
+
 /** @param {number} windowId */
 function closeApprovalWindow(windowId) {
   try {
@@ -1138,7 +1154,22 @@ function promptUser(request, { signal, sourceTab }) {
     }
 
     const url = approvalPageUrl(request.requestId);
-    const entry = { request, resolve, tabId: undefined, windowId: undefined, timeout: undefined };
+    const openerTabId =
+      typeof sourceTab?.id === "number" && sourceTab.id >= 0
+        ? sourceTab.id
+        : undefined;
+    const openerWindowId =
+      typeof sourceTab?.windowId === "number" && sourceTab.windowId >= 0
+        ? sourceTab.windowId
+        : undefined;
+    const entry = {
+      request,
+      resolve,
+      tabId: undefined,
+      windowId: undefined,
+      openerTabId,
+      timeout: undefined,
+    };
     pendingApprovals.set(request.requestId, entry);
 
     function fail(message, code = "unavailable") {
@@ -1149,8 +1180,9 @@ function promptUser(request, { signal, sourceTab }) {
       reject(Object.assign(new Error(message), { name: "InferenceError", code }));
     }
 
-    // Same deny path as dismiss / navigate-away for Safari tabs and Chrome /
-    // Firefox / macOS Safari popups (including when tabId never binds after windows.create).
+    // Same deny path as dismiss / navigate-away for approval tabs (iOS Safari,
+    // Firefox for Android) and desktop popups (including when tabId never binds
+    // after windows.create).
     entry.timeout = setTimeout(() => {
       cancelApproval(request.requestId);
     }, APPROVAL_PROMPT_TIMEOUT_MS);
@@ -1158,17 +1190,20 @@ function promptUser(request, { signal, sourceTab }) {
     function openApprovalTab() {
       void Promise.resolve().then(async () => {
         if (pendingApprovals.get(request.requestId) !== entry) return;
+        // Firefox for Android rejects openerTabId in tabs.create schema validation;
+        // omit openerTabId/windowId there while still focusing openerTabId on resolve.
+        const includeOpener = !isFirefoxAndroid();
         const tab = await chrome.tabs.create({
           url,
           active: true,
-          ...(sourceTab?.id != null ? { openerTabId: sourceTab.id } : {}),
-          ...(sourceTab?.windowId != null ? { windowId: sourceTab.windowId } : {}),
+          ...(includeOpener && openerTabId != null ? { openerTabId } : {}),
+          ...(includeOpener && openerWindowId != null ? { windowId: openerWindowId } : {}),
         });
         if (tab?.id == null || tab.id < 0) {
-          throw new Error("Safari did not return an approval tab.");
+          throw new Error("Browser did not return an approval tab.");
         }
         if (pendingApprovals.get(request.requestId) !== entry) {
-          // The requesting page may have cancelled while Safari opened the tab.
+          // The requesting page may have cancelled while the browser opened the tab.
           closeApprovalTab(tab.id);
           return;
         }
@@ -1180,7 +1215,10 @@ function promptUser(request, { signal, sourceTab }) {
         } catch {
           handleApprovalTabClosed(tab.id);
         }
-      }).catch(() => fail("Could not open the Safari approval tab. Retry the request from the website."));
+      }).catch((error) => {
+        console.warn("Could not open approval tab", error);
+        fail("Could not open the approval tab. Retry the request from the website.");
+      });
     }
 
     if (!supportsApprovalPopupWindow()) {
@@ -1207,7 +1245,7 @@ function promptUser(request, { signal, sourceTab }) {
             return;
           }
           if (createError || !win?.id) {
-            if (isSafariBuild()) {
+            if (typeof chrome.tabs?.create === "function") {
               openApprovalTab();
               return;
             }
@@ -1253,7 +1291,7 @@ function promptUser(request, { signal, sourceTab }) {
         }
       );
     } catch (error) {
-      if (isSafariBuild()) {
+      if (typeof chrome.tabs?.create === "function") {
         openApprovalTab();
         return;
       }
@@ -1276,6 +1314,7 @@ export async function resolveApproval(requestId, result) {
   entry.settling = true;
   const approvalTabId = entry.tabId;
   const approvalWindowId = entry.windowId;
+  const approvalOpenerTabId = entry.openerTabId;
 
   try {
     let acknowledge;
@@ -1313,19 +1352,24 @@ export async function resolveApproval(requestId, result) {
     });
 
     // Wait for persistence before responding so the approval page can show save
-    // errors. Chrome/Firefox popups still close themselves (closing the popup
-    // window from here can race sendResponse). Safari closes the approval tab
-    // after ok on a macrotask so sendResponse can reach the page first; a sync
-    // remove can make sendMessage reject and flash a false terminal error.
+    // errors. Desktop popups (Chrome/Firefox) close themselves (closing the
+    // popup window from here can race sendResponse). Tab-based approvals (iOS
+    // Safari, Firefox for Android, or popup fallback) focus the opener tab and
+    // close the approval tab after ok on a macrotask so sendResponse can reach
+    // the page first; a sync remove can make sendMessage reject and flash a
+    // false terminal error.
     const response = await completion;
     if (response?.ok) {
       takePendingApproval(requestId);
-      if (isSafariBuild()) {
-        if (approvalWindowId != null && typeof chrome.windows?.remove === "function") {
-          setTimeout(() => closeApprovalWindow(approvalWindowId), 0);
-        } else if (approvalTabId != null) {
-          setTimeout(() => closeApprovalTab(approvalTabId), 0);
-        }
+      if (isSafariBuild() && approvalWindowId != null && typeof chrome.windows?.remove === "function") {
+        setTimeout(() => closeApprovalWindow(approvalWindowId), 0);
+      } else if (approvalWindowId == null && approvalTabId != null) {
+        setTimeout(() => {
+          if (approvalOpenerTabId != null) {
+            focusApprovalOpenerTab(approvalOpenerTabId);
+          }
+          closeApprovalTab(approvalTabId);
+        }, 0);
       }
     }
     return response;
@@ -1427,10 +1471,10 @@ export function isApprovalDocumentUrl(urlString, requestId) {
 
 /**
  * Trust get-approval / resolve-approval only from this request's approval
- * document. Approval tabs (Safari) and popup window tabs (Chrome/Firefox)
- * bind to the stored approval tabId so concurrent interim URLs (no
- * ?requestId=) cannot cross-read or cross-resolve. Until create assigns
- * tabId, senders are untrusted.
+ * document. Approval tabs (iOS Safari, Firefox for Android) and popup window
+ * tabs (Chrome/desktop Firefox/macOS Safari) bind to the stored approval tabId
+ * so concurrent interim URLs (no ?requestId=) cannot cross-read or
+ * cross-resolve. Until create assigns tabId, senders are untrusted.
  * @param {string} requestId
  * @param {{ url?: string, tab?: { id?: number } }} sender
  */
@@ -1485,7 +1529,7 @@ function denyApprovalTabsLeavingDocument(tabId, url) {
 }
 
 /**
- * Deny a Safari approval when its tab navigates away from the approval
+ * Deny a tab-based approval when its tab navigates away from the approval
  * document (back, address bar, link). Closes the tab like an explicit Deny.
  * WebKit sometimes omits changeInfo.url on loading/complete; fall back to
  * tabs.get for either status.
@@ -1518,11 +1562,7 @@ export function cancelApproval(requestId) {
   const entry = denyPendingApproval(requestId);
   if (!entry) return;
   if (entry.tabId != null) closeApprovalTab(entry.tabId);
-  if (entry.windowId != null) {
-    chrome.windows.remove(entry.windowId, () => {
-      void chrome.runtime.lastError;
-    });
-  }
+  if (entry.windowId != null) closeApprovalWindow(entry.windowId);
 }
 
 /** @param {string} requestId */

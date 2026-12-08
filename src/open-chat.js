@@ -1,4 +1,4 @@
-import { isSafariBuild } from "./runtime-browser.js";
+import { isFirefoxBuild, isSafariBuild } from "./runtime-browser.js";
 
 /** Invoke directly from a click; awaiting unrelated work loses Chrome's gesture. */
 export function openChat(windowId) {
@@ -10,6 +10,9 @@ export function openChat(windowId) {
     return chrome.sidePanel.open({ windowId });
   }
   const sidebar = globalThis.browser?.sidebarAction || chrome.sidebarAction;
-  if (sidebar?.open) return sidebar.open();
-  return Promise.reject(new Error("Chat requires Chrome 116+ or Firefox with sidebar support."));
+  if (typeof sidebar?.open === "function") return sidebar.open();
+  if (isFirefoxBuild() && typeof chrome.tabs?.create === "function") {
+    return chrome.tabs.create({ url: chrome.runtime.getURL("ui/chat.html"), active: true });
+  }
+  return Promise.reject(new Error("Chat requires Chrome 116+ or Firefox."));
 }

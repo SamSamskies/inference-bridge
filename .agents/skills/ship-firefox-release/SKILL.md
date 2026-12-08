@@ -44,7 +44,7 @@ npm run lint:firefox
 unzip -l dist/inference-bridge-firefox-<version>.zip
 ```
 
-`npm run lint:firefox` stages the Firefox root and runs Mozilla `web-ext lint` with warnings treated as errors, except the documented Android warning. The Firefox ZIP is `dist/inference-bridge-firefox-<version>.zip`; `build/firefox/` is its staged root. Check the Firefox allowlist and manifest against `docs/firefox-amo.md`, and ensure the Chrome package is also present if this is a combined release. Never include `dist/*.zip` in a source commit.
+`npm run lint:firefox` stages the Firefox root and runs Mozilla `web-ext lint` with warnings treated as errors (ignoring only the verified upstream DOMPurify sanitizer warning). The Firefox ZIP is `dist/inference-bridge-firefox-<version>.zip`; `build/firefox/` is its staged root. Check the Firefox allowlist and manifest against `docs/firefox-amo.md`, and ensure the Chrome package is also present if this is a combined release. Never include `dist/*.zip` in a source commit.
 
 AMO always requires a matching reviewer source archive for this project (Firefox packaging transforms the manifest and stages files). Prefer the CI artifact from the exact `v*` tag run. After the tag exists and CI succeeds, also keep a local copy:
 
@@ -56,7 +56,7 @@ npm run package:firefox-source
 
 The `v*` workflow also builds that archive (`git archive HEAD` plus `firefox-build-info.txt`) and uploads it as the `inference-bridge-firefox-source` Actions artifact. Download the Firefox ZIP and source ZIP from that exact run when preparing AMO; do not substitute the Chrome ZIP or a source archive from another commit.
 
-Before submission, compare the packaged manifest, Firefox install permission wording, privacy declaration, and listing claims with the actual Firefox build. Firefox targets desktop 140+; per project decision, pre-release QA covers the current Firefox release and skips installing an older Firefox 140 build. Address compatibility reports if users encounter them.
+Before submission, compare the packaged manifest, Firefox install permission wording, privacy declaration, and listing claims with the actual Firefox build. Firefox targets desktop 140+ and Android 142+; per project decision, pre-release QA covers the current Firefox release and skips installing an older Firefox 140 build. Address compatibility reports if users encounter them.
 
 ## Tag and GitHub Release
 

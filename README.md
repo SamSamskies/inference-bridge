@@ -25,9 +25,9 @@ Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/inf
 
 ### Firefox Add-ons (AMO)
 
-Install from [Firefox Browser Add-ons](https://addons.mozilla.org/en-US/firefox/addon/inference-bridge/) (Desktop Firefox 140+).
+Install from [Firefox Browser Add-ons](https://addons.mozilla.org/en-US/firefox/addon/inference-bridge/) (Desktop Firefox 140+ and Firefox for Android 142+).
 
-Firefox supports all cloud providers, local Ollama, custom OpenAI-compatible servers, decisions, and speech. Chrome's On-device provider is unavailable. Custom servers outside localhost/loopback must use HTTPS; Firefox host permissions cover a hostname across ports while requests still go only to the saved port.
+Firefox supports all cloud providers, local Ollama, custom OpenAI-compatible servers, decisions, and speech. Chrome's On-device provider is unavailable. Custom servers outside localhost/loopback must use HTTPS; Firefox host permissions cover a hostname across ports while requests still go only to the saved port. On Firefox for Android, approvals and built-in chat (**Open Chat** in Options) open in browser tabs, and local Ollama (`http://localhost:11434`) requires a local server running on the device (or use Ollama Cloud / another hosted provider).
 
 ### Safari on macOS, iOS & iPadOS (App Store)
 
@@ -78,7 +78,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 
 ## Side-panel chat
 
-Right-click the toolbar icon and choose **Open Side Panel** (Chrome) or **Open Chat** (Firefox), or click **Open Chat** in Options (on Safari, this opens chat in a tab). Left-clicking the toolbar icon always opens Options.
+Right-click the toolbar icon and choose **Open Side Panel** (Chrome) or **Open Chat** (desktop Firefox), or click **Open Chat** in Options (on Firefox for Android and Safari, this opens chat in a tab). Left-clicking the toolbar icon always opens Options.
 
 - **Local history:** Conversations, partial responses, and attached images are stored locally in IndexedDB (unencrypted, never synced, removed on uninstall). Search titles and use each row's menu to rename, pin, or delete chats.
 - **Attachments & search:** Attach, paste, or drop PNG, JPEG, WebP, or GIF images (up to 20 MiB per image) on vision-capable models. Toggle **Search** to enable provider-hosted web search where supported.

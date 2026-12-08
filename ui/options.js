@@ -40,7 +40,7 @@ import {
   probeLanguageModelAvailability,
 } from "../src/prompt-api-core.js";
 import { installDecisionModel } from "../src/decision-api-core.js";
-import { isFirefoxBuild, isSafariBuild } from "../src/runtime-browser.js";
+import { isFirefoxAndroid, isFirefoxBuild, isSafariBuild } from "../src/runtime-browser.js";
 import { geminiModelNote } from "../src/providers/gemini-capabilities.js";
 import { groupAllowedSites } from "./allowed-sites.js";
 import { isPPQCompatEndpoint, ppqTransferPreview } from "../src/ppq-transfer.js";
@@ -56,7 +56,7 @@ const openChatStatus = document.getElementById("openChatStatus");
 let chatWindowId;
 // Resolve before the user clicks so sidePanel.open runs synchronously within
 // the gesture, with an actual window id rather than the windows API sentinel.
-if (!isSafariBuild()) {
+if (!isSafariBuild() && !isFirefoxBuild() && typeof chrome.windows?.getCurrent === "function") {
   openChatButton.disabled = true;
   void chrome.windows.getCurrent().then((window) => {
     chatWindowId = window.id;
@@ -442,10 +442,15 @@ async function refreshOllamaStatus() {
   });
 
   if (!response?.ok) {
+    const androidHint =
+      !providersWithRevokedHostAccess.has("ollama") && isFirefoxAndroid()
+        ? "Local Ollama is unavailable at http://localhost:11434. On Android, this requires a local server (for example via Termux or port forwarding); otherwise choose Ollama Cloud or another hosted provider."
+        : "";
     ollamaStatus = {
       available: false,
       models: [],
       message:
+        androidHint ||
         response?.error?.message ||
         "Ollama is unavailable at http://localhost:11434, so this option is disabled. Install and start Ollama, then refresh these settings.",
     };

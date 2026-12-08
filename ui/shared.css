@@ -475,6 +475,21 @@ button.linkish:focus-visible {
   margin-top: 8px;
 }
 
+@media (max-width: 520px) {
+  body {
+    padding: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  button:not(.linkish),
+  select,
+  input[type="text"],
+  input[type="password"] {
+    min-block-size: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
