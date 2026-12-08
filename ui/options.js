@@ -2372,7 +2372,7 @@ function resetCompatPresetChrome() {
   selectedCompatPresetId = "";
   syncCompatPresetButtons();
   if (compatPresetHint) {
-    compatPresetHint.textContent = "";
+    compatPresetHint.replaceChildren();
     compatPresetHint.hidden = true;
   }
   if (compatApiKeyLabel) {
@@ -2415,9 +2415,22 @@ function applyCompatPreset(presetId) {
     : "Leave blank if the server does not need one";
 
   if (compatPresetHint) {
-    compatPresetHint.textContent = preset.hint
+    const text = preset.hint
       ? `Prefilled ${preset.name}. ${preset.hint}`
       : `Prefilled ${preset.name}.`;
+    compatPresetHint.replaceChildren(document.createTextNode(text));
+    if (preset.setupLink?.href && preset.setupLink?.label) {
+      const link = document.createElement("a");
+      link.href = preset.setupLink.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = preset.setupLink.label;
+      compatPresetHint.append(
+        document.createTextNode(" "),
+        link,
+        document.createTextNode("."),
+      );
+    }
     compatPresetHint.hidden = false;
   }
 

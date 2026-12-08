@@ -99,7 +99,6 @@ describe("compat-presets catalog", () => {
       "groq",
       "mistral",
       "venice-ai",
-      "routstr",
       "lm-studio",
       "llama-cpp",
       "vllm",
@@ -137,13 +136,6 @@ describe("compat-presets catalog", () => {
       requiresApiKey: true,
       webSearch: { mode: "responses" },
     });
-    expect(byId.routstr).toMatchObject({
-      name: "Routstr",
-      baseUrl: "https://api.routstr.com/v1",
-      category: "cloud",
-      requiresApiKey: true,
-    });
-    expect(byId.routstr.webSearch).toBeUndefined();
 
     expect(byId["lm-studio"]).toMatchObject({
       baseUrl: "http://127.0.0.1:1234",
@@ -174,6 +166,12 @@ describe("compat-presets catalog", () => {
       requiresApiKey: false,
     });
     expect(byId.routstrd.webSearch).toBeUndefined();
+
+    for (const preset of COMPAT_PRESETS) {
+      expect(preset.setupLink?.href).toMatch(/^https:\/\//);
+      expect(preset.setupLink?.label).toBeTruthy();
+      expect(Object.isFrozen(preset.setupLink)).toBe(true);
+    }
   });
 
   it("uses base URLs accepted by normalizeCompatBaseUrl and originPatternFromBaseUrl", () => {
@@ -196,10 +194,10 @@ describe("compat-presets catalog", () => {
 
   it("filters out local HTTP presets on Safari builds", () => {
     const all = getCompatPresets({ safari: false });
-    expect(all).toHaveLength(12);
+    expect(all).toHaveLength(11);
 
     const safariOnly = getCompatPresets({ safari: true });
-    expect(safariOnly).toHaveLength(7);
+    expect(safariOnly).toHaveLength(6);
     expect(safariOnly.every((preset) => preset.category === "cloud")).toBe(
       true,
     );
@@ -215,9 +213,6 @@ describe("compat-presets catalog", () => {
     expect(
       findCompatPreset("venice-ai", { safari: true })?.name,
     ).toBe("Venice AI");
-    expect(
-      findCompatPreset("routstr", { safari: true })?.name,
-    ).toBe("Routstr");
   });
 });
 
@@ -235,7 +230,7 @@ describe("Options OpenAI-compatible preset picker", () => {
     expect($("compatLocalPresetsGroup").hidden).toBe(false);
 
     const buttons = Array.from(fieldset.querySelectorAll("button[data-preset-id]"));
-    expect(buttons).toHaveLength(12);
+    expect(buttons).toHaveLength(11);
     for (const button of buttons) {
       expect(button.type).toBe("button");
       expect(button.getAttribute("aria-pressed")).toBe("false");
@@ -258,6 +253,13 @@ describe("Options OpenAI-compatible preset picker", () => {
     expect($("compatApiKeyLabel").textContent).toBe("API key");
     expect($("compatPresetHint").hidden).toBe(false);
     expect($("compatPresetHint").textContent).toContain("Vercel AI Gateway");
+    const vercelLink = $("compatPresetHint").querySelector("a");
+    expect(vercelLink?.href).toBe(
+      "https://vercel.com/docs/ai-gateway/authentication",
+    );
+    expect(vercelLink?.target).toBe("_blank");
+    expect(vercelLink?.rel).toBe("noopener noreferrer");
+    expect(vercelLink?.textContent).toBe("Get a Vercel AI Gateway API key");
     expect($("compatCancel").hidden).toBe(false);
     expect($("compatCancel").textContent).toBe("Clear");
     expect(document.activeElement).toBe($("compatApiKey"));
@@ -279,7 +281,6 @@ describe("Options OpenAI-compatible preset picker", () => {
       ["deepseek", "DeepSeek", "https://api.deepseek.com/v1"],
       ["groq", "Groq", "https://api.groq.com/openai/v1"],
       ["mistral", "Mistral", "https://api.mistral.ai/v1"],
-      ["routstr", "Routstr", "https://api.routstr.com/v1"],
     ]) {
       presetButton(id).click();
       expect($("compatName").value).toBe(name);
@@ -315,15 +316,24 @@ describe("Options OpenAI-compatible preset picker", () => {
     expect($("compatWebSearchToolTypeField").hidden).toBe(true);
     expect($("compatWebSearchToolTypeHint").hidden).toBe(true);
     expect($("compatApiKeyLabel").textContent).toBe("API key (optional)");
+    expect($("compatPresetHint").querySelector("a")?.href).toBe(
+      "https://lmstudio.ai/docs/developer/openai-compat",
+    );
     expect(document.activeElement).not.toBe($("compatApiKey"));
 
     presetButton("llama-cpp").click();
     expect($("compatName").value).toBe("llama.cpp");
     expect($("compatBaseUrl").value).toBe("http://127.0.0.1:8080");
+    expect($("compatPresetHint").querySelector("a")?.href).toBe(
+      "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+    );
 
     presetButton("vllm").click();
     expect($("compatName").value).toBe("vLLM");
     expect($("compatBaseUrl").value).toBe("http://127.0.0.1:8000");
+    expect($("compatPresetHint").querySelector("a")?.href).toBe(
+      "https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html",
+    );
 
     presetButton("maple-ai").click();
     expect($("compatName").value).toBe("Maple AI (Proxy)");
@@ -332,6 +342,9 @@ describe("Options OpenAI-compatible preset picker", () => {
     expect($("compatWebSearchToolTypeField").hidden).toBe(true);
     expect($("compatWebSearchToolTypeHint").hidden).toBe(true);
     expect($("compatApiKeyLabel").textContent).toBe("API key");
+    expect($("compatPresetHint").querySelector("a")?.href).toBe(
+      "https://trymaple.ai/",
+    );
     expect(document.activeElement).toBe($("compatApiKey"));
 
     const routstrdBtn = presetButton("routstrd");
@@ -341,6 +354,9 @@ describe("Options OpenAI-compatible preset picker", () => {
     expect($("compatBaseUrl").value).toBe("http://127.0.0.1:8009");
     expect($("compatWebSearchMode").value).toBe("off");
     expect($("compatApiKeyLabel").textContent).toBe("API key (optional)");
+    expect($("compatPresetHint").querySelector("a")?.href).toBe(
+      "https://github.com/Routstr/routstrd",
+    );
     expect(document.activeElement).not.toBe($("compatApiKey"));
   });
 
@@ -364,6 +380,8 @@ describe("Options OpenAI-compatible preset picker", () => {
     expect($("compatWebSearchToolTypeHint").hidden).toBe(true);
     expect(presetButton("xai-grok").getAttribute("aria-pressed")).toBe("false");
     expect($("compatPresetHint").hidden).toBe(true);
+    expect($("compatPresetHint").textContent).toBe("");
+    expect($("compatPresetHint").querySelector("a")).toBeNull();
     expect($("compatApiKeyLabel").textContent).toBe("API key (optional)");
     expect($("compatCancel").hidden).toBe(true);
     expect($("compatCancel").textContent).toBe("Cancel edit");
@@ -461,7 +479,6 @@ describe("Options OpenAI-compatible preset picker", () => {
       "groq",
       "mistral",
       "venice-ai",
-      "routstr",
     ]);
 
     presetButton("vercel-ai-gateway").click();
