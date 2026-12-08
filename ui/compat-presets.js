@@ -6,6 +6,11 @@
 
 /**
  * @typedef {{
+ *   href: string,
+ *   label: string,
+ * }} CompatPresetLink
+ *
+ * @typedef {{
  *   id: string,
  *   name: string,
  *   baseUrl: string,
@@ -13,6 +18,7 @@
  *   requiresApiKey: boolean,
  *   webSearch?: import("../src/providers/hosted-tools.js").CompatWebSearchConfig,
  *   hint?: string,
+ *   setupLink?: CompatPresetLink,
  * }} CompatPreset
  */
 
@@ -25,6 +31,9 @@ function freezePreset(preset) {
     ...preset,
     ...(preset.webSearch
       ? { webSearch: Object.freeze({ ...preset.webSearch }) }
+      : {}),
+    ...(preset.setupLink
+      ? { setupLink: Object.freeze({ ...preset.setupLink }) }
       : {}),
   });
 }
@@ -42,6 +51,10 @@ export const COMPAT_PRESETS = Object.freeze([
       toolType: "vercel:perplexity_search",
     },
     hint: "API key required. Hosted web search defaults to vercel:perplexity_search (editable, e.g. vercel:exa_search or vercel:parallel_search).",
+    setupLink: {
+      href: "https://vercel.com/docs/ai-gateway/authentication",
+      label: "Get a Vercel AI Gateway API key",
+    },
   }),
   freezePreset({
     id: "xai-grok",
@@ -51,6 +64,10 @@ export const COMPAT_PRESETS = Object.freeze([
     requiresApiKey: true,
     webSearch: { mode: "responses" },
     hint: "API key required. Hosted web search uses the Responses API (/responses).",
+    setupLink: {
+      href: "https://console.x.ai/",
+      label: "Get an xAI API key",
+    },
   }),
   freezePreset({
     id: "deepseek",
@@ -59,6 +76,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "cloud",
     requiresApiKey: true,
     hint: "API key required.",
+    setupLink: {
+      href: "https://platform.deepseek.com/api_keys",
+      label: "Get a DeepSeek API key",
+    },
   }),
   freezePreset({
     id: "groq",
@@ -67,6 +88,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "cloud",
     requiresApiKey: true,
     hint: "API key required.",
+    setupLink: {
+      href: "https://console.groq.com/keys",
+      label: "Get a Groq API key",
+    },
   }),
   freezePreset({
     id: "mistral",
@@ -75,6 +100,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "cloud",
     requiresApiKey: true,
     hint: "API key required.",
+    setupLink: {
+      href: "https://console.mistral.ai/api-keys",
+      label: "Get a Mistral API key",
+    },
   }),
   freezePreset({
     id: "venice-ai",
@@ -84,14 +113,10 @@ export const COMPAT_PRESETS = Object.freeze([
     requiresApiKey: true,
     webSearch: { mode: "responses" },
     hint: "API key required. Hosted web search uses the Responses API (/responses).",
-  }),
-  freezePreset({
-    id: "routstr",
-    name: "Routstr",
-    baseUrl: "https://api.routstr.com/v1",
-    category: "cloud",
-    requiresApiKey: true,
-    hint: "API key required (sk-... session key or Cashu token). You can also replace the Base URL with another Routstr node.",
+    setupLink: {
+      href: "https://venice.ai/settings/api",
+      label: "Get a Venice AI API key",
+    },
   }),
   freezePreset({
     id: "lm-studio",
@@ -100,6 +125,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "local",
     requiresApiKey: false,
     hint: "Local server — API key is optional.",
+    setupLink: {
+      href: "https://lmstudio.ai/docs/developer/openai-compat",
+      label: "LM Studio OpenAI-compatibility docs",
+    },
   }),
   freezePreset({
     id: "llama-cpp",
@@ -108,6 +137,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "local",
     requiresApiKey: false,
     hint: "Local server — API key is optional.",
+    setupLink: {
+      href: "https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md",
+      label: "llama.cpp server docs",
+    },
   }),
   freezePreset({
     id: "vllm",
@@ -116,6 +149,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "local",
     requiresApiKey: false,
     hint: "Local server — API key is optional.",
+    setupLink: {
+      href: "https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html",
+      label: "vLLM OpenAI-compatible server docs",
+    },
   }),
   freezePreset({
     id: "maple-ai",
@@ -124,6 +161,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "local",
     requiresApiKey: true,
     hint: "Requires the local Maple proxy running on port 8080 (Maple desktop app or maple-proxy) and a Maple API key.",
+    setupLink: {
+      href: "https://trymaple.ai/",
+      label: "Get a Maple API key",
+    },
   }),
   freezePreset({
     id: "routstrd",
@@ -132,6 +173,10 @@ export const COMPAT_PRESETS = Object.freeze([
     category: "local",
     requiresApiKey: false,
     hint: "Local Routstr daemon on port 8009 — no API key needed (use port 8008 with a key for routstrd-auth).",
+    setupLink: {
+      href: "https://github.com/Routstr/routstrd",
+      label: "routstrd docs",
+    },
   }),
 ]);
 
