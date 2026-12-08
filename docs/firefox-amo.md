@@ -79,6 +79,7 @@ Web AI API (window.inference)
 • Speech-to-text transcription and MP3/WAV text-to-speech (configured in Options)
 • Typed decisions over JSON state
 • Local loopback servers work without extra CORS configuration
+• On Android, local Ollama requires a local server on the device (e.g. Termux or port forwarding); otherwise use Ollama Cloud or an HTTPS server
 • Note: Firefox does not include Chrome's On-device Prompt API
 
 Open-source (MIT) reference implementation of the Inference Provider API:
