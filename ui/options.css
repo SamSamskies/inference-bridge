@@ -82,6 +82,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-elevated);
+  overflow-x: auto;
 }
 
 .settings-tab {
@@ -243,6 +244,12 @@
 }
 
 @media (pointer: coarse) {
+  .open-chat-button,
+  .settings-tab,
+  .allowed-site > summary {
+    min-block-size: 44px;
+  }
+
   .preset-chip {
     min-block-size: 44px;
     padding: 10px 14px;

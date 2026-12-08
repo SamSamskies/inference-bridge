@@ -7,7 +7,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const manifest = JSON.parse(readFileSync(join(root, "build/firefox/manifest.json"), "utf8"));
 const result = spawnSync(
   process.execPath,
   [
@@ -34,14 +33,6 @@ try {
   process.exit(result.status || 1);
 }
 
-// Mozilla web-ext #3561: the linter checks Android 140 even when gecko_android
-// is absent, which is exactly how a desktop-only add-on is declared.
-const desktopOnlyAndroidWarning = (warning) =>
-  warning.code === "KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION" &&
-  warning.file === "manifest.json" &&
-  manifest.browser_specific_settings?.gecko?.strict_min_version === "140.0" &&
-  !Object.hasOwn(manifest.browser_specific_settings, "gecko_android");
-
 // DOMPurify must parse untrusted markup inside its inert document to sanitize
 // it. web-ext flags the sanitizer's own innerHTML assignment. Only allow the
 // pinned, unmodified upstream library, never application innerHTML writes.
@@ -52,7 +43,7 @@ const sanitizerWarning = (warning) => sanitizerUnmodified &&
   warning.line === 1900;
 
 const unexpectedWarnings = report.warnings.filter(
-  (warning) => !desktopOnlyAndroidWarning(warning) && !sanitizerWarning(warning)
+  (warning) => !sanitizerWarning(warning)
 );
 if (report.errors.length || unexpectedWarnings.length || report.notices.length) {
   process.stderr.write(`${JSON.stringify(report, null, 2)}\n`);
@@ -64,5 +55,5 @@ if (result.status !== 0 && report.warnings.length === 0) {
 }
 console.log(
   `Firefox staged artifact: ${report.summary.errors} errors, ${unexpectedWarnings.length} actionable warnings` +
-    (report.warnings.length ? " (known Android and verified upstream sanitizer warnings ignored)" : "")
+    (report.warnings.length ? " (verified upstream sanitizer warning ignored)" : "")
 );

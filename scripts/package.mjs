@@ -79,6 +79,10 @@ function firefoxManifest() {
         ],
       },
     },
+    gecko_android: {
+      // Minimum Android version supporting Mozilla's data_collection_permissions.
+      strict_min_version: "142.0",
+    },
   };
   return manifest;
 }

@@ -46,3 +46,15 @@ input[list]::-webkit-calendar-picker-indicator {
   stroke-width: 1.7;
   stroke-linecap: round;
 }
+
+@media (pointer: coarse) {
+  .model-input-row input {
+    padding-inline-end: 42px;
+  }
+
+  .model-input-row .model-clear {
+    inline-size: 36px;
+    block-size: 36px;
+    min-block-size: 36px;
+  }
+}

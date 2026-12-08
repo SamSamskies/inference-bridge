@@ -15,10 +15,17 @@ export function isSafariBuild() {
 
 /**
  * Desktop browsers (including macOS Safari) open approval prompts in popup
- * windows when `chrome.windows.create` is available; iOS Safari falls back to
- * an approval tab.
+ * windows when `chrome.windows.create` is available; iOS Safari and Firefox
+ * for Android fall back to an approval tab.
  */
 export function supportsApprovalPopupWindow() {
-  if (!isSafariBuild()) return true;
   return typeof chrome !== "undefined" && typeof chrome.windows?.create === "function";
+}
+
+/**
+ * Firefox for Android runs the Firefox manifest without `chrome.windows.create`
+ * (or desktop sidebar).
+ */
+export function isFirefoxAndroid() {
+  return isFirefoxBuild() && !supportsApprovalPopupWindow();
 }

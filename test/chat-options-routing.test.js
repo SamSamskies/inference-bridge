@@ -481,7 +481,7 @@ describe("Safari website approval", () => {
     const port = start();
     await vi.waitFor(() => expect(port.messages.at(-1)?.error).toMatchObject({
       code: "unavailable",
-      message: expect.stringContaining("Could not open the Safari approval tab"),
+      message: expect.stringContaining("Could not open the approval tab"),
     }));
     expect(await sendApprovalMessage(port, { type: "get-approval" })).toEqual({ request: null });
     expect(fetch).not.toHaveBeenCalled();
@@ -1059,5 +1059,187 @@ describe("macOS Safari popup approval", () => {
     )).toEqual({ ok: true });
     await vi.waitFor(() => expect(chrome.tabs.remove).toHaveBeenCalledWith(301));
     await outcome(port);
+  });
+});
+
+describe("Firefox for Android website approval", () => {
+  async function setupFirefoxAndroid({ withContextMenus = false, withWindows = false } = {}) {
+    vi.resetModules();
+    mock = installChromeMock();
+    mock.setManifest({
+      browser_specific_settings: {
+        gecko: { strict_min_version: "140.0" },
+        gecko_android: { strict_min_version: "142.0" },
+      },
+    });
+    chrome.runtime.onConnect = event();
+    chrome.runtime.onMessage = event();
+    chrome.runtime.onInstalled = event();
+    if (!withContextMenus) {
+      delete chrome.contextMenus;
+    } else {
+      chrome.contextMenus = { removeAll: vi.fn(async () => {}), create: vi.fn(), onClicked: event() };
+    }
+    chrome.permissions = { contains: vi.fn(async () => true), onRemoved: event() };
+    if (!withWindows) {
+      delete chrome.windows;
+    } else {
+      chrome.windows.onRemoved = event();
+    }
+    chrome.tabs = {
+      onRemoved: event(),
+      onUpdated: event(),
+      create: vi.fn(async () => ({ id: 201 })),
+      get: vi.fn(async (id) => ({ id })),
+      update: vi.fn(async () => ({})),
+      remove: vi.fn(async () => {}),
+    };
+    chrome.action = { onClicked: event() };
+    ports = [];
+    storage = await import("../src/storage.js");
+    permissions = await import("../src/permissions.js");
+    await import("../background/service-worker.js");
+    await storage.saveSettings({
+      apiKeys: { openai: "test-key" },
+      defaultProviderId: route.providerId,
+      defaultModel: route.model,
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(
+      'data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n',
+      { headers: { "Content-Type": "text/event-stream" } }
+    )));
+  }
+
+  beforeEach(() => setupFirefoxAndroid());
+
+  it("opens an approval tab without openerTabId/windowId, enforces sender isolation, and returns focus on Allow", async () => {
+    const port = {
+      name: "ipa-inference",
+      sender: { tab: { id: 1, windowId: 7 } },
+      onMessage: event(),
+      onDisconnect: event(),
+      messages: [],
+      postMessage(message) {
+        this.messages.push(message);
+        if (message.type === "started") {
+          this.streamId = message.streamId;
+          this.onMessage.emit({ type: "started-ack", streamId: this.streamId });
+        }
+      },
+    };
+    ports.push(port);
+    chrome.runtime.onConnect.emit(port);
+    port.onMessage.emit({
+      type: "start",
+      origin,
+      pageUrl: `${origin}/`,
+      experimental: false,
+      request: { ...chat },
+    });
+    await pending(port);
+    const url = permissions.approvalPageUrl(port.streamId);
+    expect(chrome.tabs.create).toHaveBeenCalledWith({ url, active: true });
+    expect(chrome.tabs.create.mock.calls[0][0]).not.toHaveProperty("openerTabId");
+    expect(chrome.tabs.create.mock.calls[0][0]).not.toHaveProperty("windowId");
+    expect(await sendApprovalMessage(port, { type: "get-approval" }, origin))
+      .toEqual({ request: null });
+    expect(await sendApprovalMessage(port, {
+      type: "resolve-approval", decision: "allow_once", ...route,
+    }, origin)).toEqual({ ok: false });
+    expect(fetch).not.toHaveBeenCalled();
+
+    expect(await sendApprovalMessage(port, {
+      type: "resolve-approval", decision: "allow_once", ...route,
+    })).toEqual({ ok: true });
+    await vi.waitFor(() => {
+      expect(chrome.tabs.update).toHaveBeenCalledWith(1, { active: true });
+      expect(chrome.tabs.remove).toHaveBeenCalledWith(201);
+    });
+    await outcome(port);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("returns focus to opener tab and closes the approval tab on Deny", async () => {
+    const port = start();
+    await pending(port);
+    await vi.waitFor(() => expect(chrome.tabs.get).toHaveBeenCalledWith(201));
+    expect(await sendApprovalMessage(port, { type: "resolve-approval", decision: "deny" }))
+      .toEqual({ ok: true });
+    await vi.waitFor(() => {
+      expect(chrome.tabs.update).toHaveBeenCalledWith(1, { active: true });
+      expect(chrome.tabs.remove).toHaveBeenCalledWith(201);
+    });
+    await vi.waitFor(() => expect(port.messages.at(-1)?.error?.code).toBe("permission_denied"));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("does not focus opener tab when the approval times out", async () => {
+    vi.useFakeTimers();
+    const port = start();
+    await vi.waitFor(() => expect(chrome.tabs.get).toHaveBeenCalledWith(201));
+    await vi.advanceTimersByTimeAsync(permissions.APPROVAL_PROMPT_TIMEOUT_MS);
+    expect(chrome.tabs.remove).toHaveBeenCalledWith(201);
+    expect(chrome.tabs.update).not.toHaveBeenCalled();
+    expect(port.messages.at(-1)?.error?.code).toBe("permission_denied");
+  });
+
+  it("surfaces a generic error when Firefox for Android cannot open the approval tab", async () => {
+    chrome.tabs.create.mockRejectedValueOnce(new Error("Tab create error"));
+    const port = start();
+    await vi.waitFor(() => expect(port.messages.at(-1)?.error).toMatchObject({
+      code: "unavailable",
+      message: expect.stringContaining("Could not open the approval tab"),
+    }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("survives onInstalled when contextMenus.removeAll throws synchronously", async () => {
+    await setupFirefoxAndroid({ withContextMenus: true });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    chrome.contextMenus.removeAll.mockImplementationOnce(() => {
+      throw new Error("contextMenus unsupported");
+    });
+    expect(() => chrome.runtime.onInstalled.emit({ reason: "install" })).not.toThrow();
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("falls back to an approval tab on desktop Firefox when windows.create fails or throws", async () => {
+    await setupFirefoxAndroid({ withContextMenus: true, withWindows: true });
+    chrome.windows.create = vi.fn((_opts, cb) => {
+      chrome.runtime.lastError = { message: "Popup blocked" };
+      queueMicrotask(() => {
+        cb?.(undefined);
+        chrome.runtime.lastError = undefined;
+      });
+    });
+    const first = start();
+    await pending(first);
+    await vi.waitFor(() => expect(chrome.tabs.create).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(chrome.tabs.get).toHaveBeenCalledWith(201));
+    expect(await sendApprovalMessage(first, {
+      type: "resolve-approval", decision: "allow_once", ...route,
+    })).toEqual({ ok: true });
+    await vi.waitFor(() => {
+      expect(chrome.tabs.update).toHaveBeenCalledWith(1, { active: true });
+      expect(chrome.tabs.remove).toHaveBeenCalledWith(201);
+    });
+    await outcome(first);
+
+    chrome.tabs.create.mockResolvedValueOnce({ id: 202 });
+    chrome.windows.create = vi.fn(() => {
+      throw new Error("windows.create unavailable");
+    });
+    const second = start();
+    await pending(second);
+    await vi.waitFor(() => expect(chrome.tabs.create).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(chrome.tabs.get).toHaveBeenCalledWith(202));
+    expect(await sendApprovalMessage(
+      second,
+      { type: "resolve-approval", decision: "deny" },
+      permissions.approvalPageUrl(second.streamId),
+      202,
+    )).toEqual({ ok: true });
+    await vi.waitFor(() => expect(chrome.tabs.remove).toHaveBeenCalledWith(202));
+    await vi.waitFor(() => expect(second.messages.at(-1)?.error?.code).toBe("permission_denied"));
   });
 });

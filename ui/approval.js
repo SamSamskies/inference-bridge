@@ -41,12 +41,18 @@ import {
   fetchPendingApprovalRequest,
   resolveApprovalRequestId,
 } from "../src/approval-session.js";
-import { isFirefoxBuild, isSafariBuild } from "../src/runtime-browser.js";
+import {
+  isFirefoxAndroid,
+  isFirefoxBuild,
+  isSafariBuild,
+  supportsApprovalPopupWindow,
+} from "../src/runtime-browser.js";
 
-// Persist across reloads that drop ?requestId= so Safari tabs stay usable.
+// Persist across reloads that drop ?requestId= so tab approvals stay usable.
 const requestId = resolveApprovalRequestId(location.search);
 const safari = isSafariBuild();
 const firefox = isFirefoxBuild();
+const approvalTabFallback = !supportsApprovalPopupWindow();
 /** Set once the decision finished or a terminal error is shown, so keep-alive
  * disconnect from a worker tab close does not flash a false “expired” error. */
 let approvalSettled = false;
@@ -54,8 +60,8 @@ let approvalSettled = false;
 let terminalError = false;
 
 async function closeApproval() {
-  if (safari) {
-    const tab = await chrome.tabs.getCurrent();
+  if (safari || approvalTabFallback) {
+    const tab = await chrome.tabs?.getCurrent?.();
     if (tab?.id != null) {
       await chrome.tabs.remove(tab.id);
       return;
@@ -229,15 +235,16 @@ function showRetryableError(message) {
 }
 
 /**
- * Terminal failure: show copy, then close a Safari approval tab so it does
- * not linger after the pending request is gone or unusable. Chrome/Firefox
- * popups stay open so the user can read the message and dismiss the window.
+ * Terminal failure: show copy, then close a tab-based approval (iOS Safari or
+ * Firefox for Android) so it does not linger after the pending request is gone
+ * or unusable. Desktop popups stay open so the user can read the message and
+ * dismiss the window.
  * @param {string} message
  */
 async function showTerminalError(message) {
   terminalError = true;
   showError(message);
-  if (!safari) return;
+  if (!safari && !approvalTabFallback) return;
   approvalSettled = true;
   await new Promise((resolve) => setTimeout(resolve, 2000));
   await closeApproval().catch(() => {});
@@ -619,8 +626,9 @@ async function refreshOllamaStatus() {
     ollamaStatus = {
       available: false,
       models: [],
-      message:
-        "Ollama is unavailable at http://localhost:11434. Install and start Ollama (and pull a model) to use it.",
+      message: isFirefoxAndroid()
+        ? "Local Ollama is unavailable at http://localhost:11434. On Android, this requires a local server (for example via Termux or port forwarding); otherwise choose Ollama Cloud or another hosted provider."
+        : "Ollama is unavailable at http://localhost:11434. Install and start Ollama (and pull a model) to use it.",
     };
     return ollamaStatus;
   }
@@ -1191,10 +1199,11 @@ async function decide(action) {
       return;
     }
     approvalSettled = true;
-    // Safari: the worker already closes the approval tab after a successful
-    // resolve. Calling tabs.remove here races that close and can flash
-    // “decision was recorded” when getCurrent/remove fails on a gone tab.
-    if (safari) return;
+    // Tab-based approvals (iOS Safari, Firefox for Android) are closed by the
+    // worker after a successful resolve. Calling tabs.remove here races that
+    // close and can flash “decision was recorded” when getCurrent/remove fails
+    // on a gone tab.
+    if (safari || approvalTabFallback) return;
     await closeApproval().catch(() => {
       showError("The decision was recorded. Return to the requesting website.");
     });
