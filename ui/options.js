@@ -49,6 +49,7 @@ import {
   DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE,
   normalizeCompatWebSearch,
 } from "../src/providers/hosted-tools.js";
+import { findCompatPreset, getCompatPresets } from "./compat-presets.js";
 
 const openChatButton = document.getElementById("openChat");
 const openChatStatus = document.getElementById("openChatStatus");
@@ -128,8 +129,16 @@ const blockedEmpty = document.getElementById("blockedEmpty");
 const compatEndpointsEl = document.getElementById("compatEndpoints");
 const compatEndpointsEmpty = document.getElementById("compatEndpointsEmpty");
 const compatServersHint = document.getElementById("compatServersHint");
+const compatPresetsEl = document.getElementById("compatPresets");
+const compatCloudPresetsEl = document.getElementById("compatCloudPresets");
+const compatLocalPresetsGroup = document.getElementById(
+  "compatLocalPresetsGroup",
+);
+const compatLocalPresetsEl = document.getElementById("compatLocalPresets");
+const compatPresetHint = document.getElementById("compatPresetHint");
 const compatNameInput = document.getElementById("compatName");
 const compatBaseUrlInput = document.getElementById("compatBaseUrl");
+const compatApiKeyLabel = document.getElementById("compatApiKeyLabel");
 const compatApiKeyInput = document.getElementById("compatApiKey");
 const compatWebSearchModeSelect = document.getElementById("compatWebSearchMode");
 const compatWebSearchToolTypeField = document.getElementById(
@@ -166,6 +175,7 @@ if (isSafariBuild() && compatServersHint && compatBaseUrlInput) {
     ),
   );
   compatBaseUrlInput.placeholder = "https://llm.example.com";
+  if (compatNameInput) compatNameInput.placeholder = "Vercel AI Gateway";
 }
 const ppqTransferDialog = document.getElementById("ppqTransferDialog");
 const ppqTransferForm = document.getElementById("ppqTransferForm");
@@ -258,6 +268,9 @@ let compatEndpoints = [];
 
 /** Endpoint id being edited, or "" when adding. */
 let compatEditingId = "";
+
+/** Preset id currently selected in the custom server form, or "". */
+let selectedCompatPresetId = "";
 
 /** @type {Map<string, { models: Array<{ id: string, label?: string }>, error?: string }>} */
 const modelCache = new Map();
@@ -2345,6 +2358,114 @@ compatWebSearchToolTypeInput.addEventListener("input", () => {
 
 updateCompatWebSearchFields();
 
+function syncCompatPresetButtons() {
+  if (!compatPresetsEl) return;
+  for (const button of compatPresetsEl.querySelectorAll("button[data-preset-id]")) {
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.presetId === selectedCompatPresetId),
+    );
+  }
+}
+
+function resetCompatPresetChrome() {
+  selectedCompatPresetId = "";
+  syncCompatPresetButtons();
+  if (compatPresetHint) {
+    compatPresetHint.textContent = "";
+    compatPresetHint.hidden = true;
+  }
+  if (compatApiKeyLabel) {
+    compatApiKeyLabel.textContent = "API key (optional)";
+  }
+  compatApiKeyInput.placeholder = "Leave blank if the server does not need one";
+}
+
+/**
+ * Prefill the OpenAI-compatible server form from a static preset while keeping
+ * every field editable and preserving any already-entered API key.
+ * @param {string} presetId
+ */
+function applyCompatPreset(presetId) {
+  const preset = findCompatPreset(presetId, { safari: isSafariBuild() });
+  if (!preset) return;
+
+  selectedCompatPresetId = preset.id;
+  syncCompatPresetButtons();
+
+  compatNameInput.value = preset.name;
+  compatBaseUrlInput.value = preset.baseUrl;
+
+  const webSearch = normalizeCompatWebSearch(preset.webSearch);
+  compatWebSearchModeSelect.value = webSearch ? webSearch.mode : "off";
+  compatWebSearchToolTypeInput.value =
+    webSearch?.mode === "chat_completions"
+      ? webSearch.toolType
+      : DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE;
+  compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
+  updateCompatWebSearchFields();
+
+  if (compatApiKeyLabel) {
+    compatApiKeyLabel.textContent = preset.requiresApiKey
+      ? "API key"
+      : "API key (optional)";
+  }
+  compatApiKeyInput.placeholder = preset.requiresApiKey
+    ? "Paste your API key"
+    : "Leave blank if the server does not need one";
+
+  if (compatPresetHint) {
+    compatPresetHint.textContent = preset.hint
+      ? `Prefilled ${preset.name}. ${preset.hint}`
+      : `Prefilled ${preset.name}.`;
+    compatPresetHint.hidden = false;
+  }
+
+  if (!compatEditingId) {
+    compatCancelButton.textContent = "Clear";
+    compatCancelButton.hidden = false;
+  }
+
+  setCompatStatus("");
+  if (preset.requiresApiKey) {
+    compatApiKeyInput.focus();
+  }
+}
+
+function renderCompatPresets() {
+  if (!compatCloudPresetsEl || !compatLocalPresetsEl) return;
+  compatCloudPresetsEl.replaceChildren();
+  compatLocalPresetsEl.replaceChildren();
+
+  const presets = getCompatPresets({ safari: isSafariBuild() });
+  const cloudPresets = presets.filter((preset) => preset.category === "cloud");
+  const localPresets = presets.filter((preset) => preset.category === "local");
+
+  const makeButton = (preset) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "preset-chip";
+    button.dataset.presetId = preset.id;
+    button.setAttribute("aria-pressed", "false");
+    button.textContent = preset.name;
+    button.addEventListener("click", () => applyCompatPreset(preset.id));
+    return button;
+  };
+
+  for (const preset of cloudPresets) {
+    compatCloudPresetsEl.append(makeButton(preset));
+  }
+  for (const preset of localPresets) {
+    compatLocalPresetsEl.append(makeButton(preset));
+  }
+  if (compatLocalPresetsGroup) {
+    compatLocalPresetsGroup.hidden = localPresets.length === 0;
+  }
+  syncCompatPresetButtons();
+}
+
+renderCompatPresets();
+
 function resetCompatForm() {
   compatEditingId = "";
   compatNameInput.value = "";
@@ -2354,7 +2475,9 @@ function resetCompatForm() {
   compatWebSearchToolTypeInput.value = DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE;
   compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
   updateCompatWebSearchFields();
+  resetCompatPresetChrome();
   compatSaveButton.textContent = "Add server";
+  compatCancelButton.textContent = "Cancel edit";
   compatCancelButton.hidden = true;
 }
 
@@ -2519,7 +2642,9 @@ function renderCompatEndpoints() {
           : DEFAULT_COMPAT_WEB_SEARCH_TOOL_TYPE;
       compatWebSearchToolTypeInput.removeAttribute("aria-invalid");
       updateCompatWebSearchFields();
+      resetCompatPresetChrome();
       compatSaveButton.textContent = "Save changes";
+      compatCancelButton.textContent = "Cancel edit";
       compatCancelButton.hidden = false;
       setCompatStatus("");
       compatNameInput.focus();
