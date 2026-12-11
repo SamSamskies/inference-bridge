@@ -83,7 +83,7 @@ Web AI API (window.inference)
 • Note: Firefox does not include Chrome's On-device Prompt API
 
 Open-source (MIT) reference implementation of the Inference Provider API:
-https://github.com/SamSamskies/inference-provider-api
+https://inferenceproviderapi.com
 ```
 - **License:** MIT
 - **Privacy policy:** `https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md`

@@ -1,6 +1,6 @@
 # Inference Bridge
 
-Official reference implementation of the [Inference Provider API (IPA)](https://github.com/SamSamskies/inference-provider-api).
+Official reference implementation of the [Inference Provider API (IPA)](https://inferenceproviderapi.com).
 
 Inference Bridge is a browser extension for Chrome, Firefox, and Safari (macOS, iOS, and iPadOS) that lets websites request AI through `window.inference`. You choose the provider and model, then approve each website. API keys stay inside the extension; page scripts never see them.
 
