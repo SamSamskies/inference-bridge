@@ -87,7 +87,7 @@ WEB AI BRIDGE (window.inference)
 • Custom OpenAI-compatible servers request host access only when saved
 
 Open-source reference implementation of the Inference Provider API:
-https://github.com/SamSamskies/inference-provider-api
+https://inferenceproviderapi.com
 
 Privacy policy:
 https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md

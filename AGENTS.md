@@ -4,7 +4,7 @@ Canonical project context for AI coding agents (Codex, Cursor, Claude Code, Copi
 
 ## Project
 
-Manifest V3 Chrome and Firefox extension implementing the [Inference Provider API (IPA)](https://github.com/SamSamskies/inference-provider-api). Injects `window.inference` into secure pages and routes requests to user-chosen providers (OpenAI, Anthropic, OpenRouter, Ollama, Chrome On-device Prompt API, OpenAI-compatible servers). API keys stay in the extension; page scripts never see them.
+Manifest V3 Chrome and Firefox extension implementing the [Inference Provider API (IPA)](https://inferenceproviderapi.com). Injects `window.inference` into secure pages and routes requests to user-chosen providers (OpenAI, Anthropic, OpenRouter, Ollama, Chrome On-device Prompt API, OpenAI-compatible servers). API keys stay in the extension; page scripts never see them.
 
 - **Spec:** [SPEC.md](https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md)
 - **Stable API:** `window.inference.request()` (chat, optional typed decisions, and bounded transcription/MP3 synthesis), `window.inference.getFeatures()`

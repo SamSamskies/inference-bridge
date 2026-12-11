@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-03
 
-Inference Bridge is a browser extension that implements the experimental [Inference Provider API](https://github.com/SamSamskies/inference-provider-api). This policy describes what data the extension handles in Chrome, Firefox, and Safari (macOS and iOS/iPadOS).
+Inference Bridge is a browser extension that implements the experimental [Inference Provider API](https://inferenceproviderapi.com). This policy describes what data the extension handles in Chrome, Firefox, and Safari (macOS and iOS/iPadOS).
 
 ## Summary
 
