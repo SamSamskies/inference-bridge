@@ -44,7 +44,7 @@ describe("private Gemini function state", () => {
     expect(await cache.replay(scope, bundle.message)).toEqual(bundle.steps);
     for (const other of [
       { ...scope, origin: "https://other.example" },
-      { ...scope, model: "gemini-4-argon" },
+      { ...scope, model: "gemini-4-carbon" },
       { ...scope, apiKey: "other-key" },
     ])
       await expect(cache.replay(other, bundle.message)).rejects.toMatchObject({

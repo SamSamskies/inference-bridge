@@ -14,7 +14,11 @@ import {
   geminiJson,
 } from "./gemini-api.js";
 
-export const GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe";
+export const GEMINI_TRANSCRIBE_MODELS = Object.freeze([
+  "gemini-transcribe-1",
+  "gemini-3.5-transcribe",
+]);
+export const GEMINI_TRANSCRIBE_MODEL = GEMINI_TRANSCRIBE_MODELS[0];
 export const GEMINI_TTS_MODELS = Object.freeze([
   "gemini-3.8-flash-tts",
   "gemini-3.8-flash-lite-tts",
@@ -54,7 +58,7 @@ async function discoverAudioModels(ids, args) {
 export const geminiTranscription = Object.freeze({
   defaultModel: GEMINI_TRANSCRIBE_MODEL,
   listModels: (args = {}) =>
-    discoverAudioModels([GEMINI_TRANSCRIBE_MODEL], args),
+    discoverAudioModels(GEMINI_TRANSCRIBE_MODELS, args),
   acceptedMediaTypes: GEMINI_TRANSCRIPTION_TYPES,
   maxInputBytes: TRANSCRIPTION_INPUT_MAX_BYTES,
   validateLanguageHint(language) {
@@ -106,10 +110,10 @@ export async function geminiTranscribe({
   language,
   signal,
 }) {
-  if (model !== GEMINI_TRANSCRIBE_MODEL)
+  if (!GEMINI_TRANSCRIBE_MODELS.includes(model))
     throw geminiError(
       "unavailable",
-      "Select the dedicated Gemini transcription model"
+      "Select a dedicated Gemini transcription model"
     );
   if (
     !GEMINI_TRANSCRIPTION_TYPES.includes(audio?.mediaType) ||

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   GEMINI_TRANSCRIBE_MODEL,
+  GEMINI_TRANSCRIBE_MODELS,
   geminiTranscribe,
   geminiTranscription,
   geminiSynthesis,
@@ -91,8 +92,8 @@ beforeEach(() => {
       if (url.includes("/interactions")) {
         const body = JSON.parse(init.body);
         return Response.json(
-          body.model === GEMINI_TRANSCRIBE_MODEL
-            ? transcript
+          GEMINI_TRANSCRIBE_MODELS.includes(body.model)
+            ? { ...transcript, model: body.model }
             : {
                 status: "completed",
                 model: body.model,
@@ -242,10 +243,39 @@ describe("Gemini dedicated transcription", () => {
     });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it("only discovers the dedicated model and preserves denied-key errors", async () => {
-    expect(await geminiTranscription.listModels({ apiKey })).toEqual([
-      { id: GEMINI_TRANSCRIBE_MODEL },
+  it("exposes gemini-transcribe-1 as default while keeping gemini-3.5-transcribe supported", async () => {
+    expect(GEMINI_TRANSCRIBE_MODEL).toBe("gemini-transcribe-1");
+    expect(geminiTranscription.defaultModel).toBe("gemini-transcribe-1");
+    expect(GEMINI_TRANSCRIBE_MODELS).toEqual([
+      "gemini-transcribe-1",
+      "gemini-3.5-transcribe",
     ]);
+    for (const model of GEMINI_TRANSCRIBE_MODELS) {
+      const result = await transcribe({ model });
+      expect(result).toEqual({
+        model,
+        transcript: { text: "The sky is blue." },
+      });
+      const interactionsCall = fetch.mock.calls.findLast(([url]) =>
+        url.endsWith("/interactions")
+      );
+      expect(JSON.parse(interactionsCall[1].body).model).toBe(model);
+    }
+  });
+  it("only discovers dedicated transcription models and preserves denied-key errors", async () => {
+    expect(await geminiTranscription.listModels({ apiKey })).toEqual([
+      { id: "gemini-transcribe-1" },
+      { id: "gemini-3.5-transcribe" },
+    ]);
+    fetch.mockResolvedValueOnce(
+      Response.json({ error: { message: "Not found" } }, { status: 404 })
+    );
+    expect(await geminiTranscription.listModels({ apiKey })).toEqual([
+      { id: "gemini-3.5-transcribe" },
+    ]);
+    fetch.mockResolvedValueOnce(
+      Response.json({ error: { message: "Not found" } }, { status: 404 })
+    );
     fetch.mockResolvedValueOnce(
       Response.json({ error: { message: "Not found" } }, { status: 404 })
     );

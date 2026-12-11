@@ -29,16 +29,6 @@ const PROFILES = new Map([
     },
   ],
   [
-    "gemini-4-argon",
-    {
-      image: true,
-      functions: true,
-      search: true,
-      mixed: true,
-      thinking: ["low", "medium", "high"],
-    },
-  ],
-  [
     "gemini-4-neon",
     // https://aistudio.google.com/docs/whats-new-gemini-4-neon
     // https://aistudio.google.com/docs/function-calling#native-tools
