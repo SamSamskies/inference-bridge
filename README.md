@@ -59,7 +59,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **OpenAI** | API key | Curated list; vision passthrough | Responses (GPT-6) or Chat Completions | Responses API | GPT-4o / 4.1 / 5 / 6 / o3 | `gpt-6-luna` (yes) | Dedicated audio endpoints (MP3, WAV) |
 | **Anthropic** | API key | Curated Claude list; vision passthrough | Messages API | Messages server tool | — | — | — |
-| **Google Gemini** | AI Studio key | Curated list (default `gemini-3.8-flash`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-1` (yes) | `gemini-3.5-transcribe` / `gemini-3.8-flash-tts` (WAV) |
+| **Google Gemini** | AI Studio key | Curated list (default `gemini-3.8-flash`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-1` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
 | **OpenRouter** | API key | Live catalog (default `openrouter/auto`); catalog vision | Chat Completions | `openrouter:web_search` | Catalog-gated models | Live catalog (catalog vision) | Dedicated audio endpoints (MP3) |
 | **PayPerQ** | API key | Live catalog (default `auto`); catalog vision | Chat Completions | Auto server tool | — | Live catalog (no) | Live audio catalogs (MP3) |
 | **Ollama (local)** | Optional key (search only) | Local `/api/tags`; `/api/show` vision | `/api/chat` | Bridge loop via `ollama.com` (requires key) | — | Local `decision` models (if `vision`) | Local `audio`+`completion` (WAV; MP3 on `gemma4:e4b`) / `speech` (WAV) |
@@ -430,7 +430,7 @@ Configure speech defaults in **Options → Speech**. Transcription and synthesis
 | Provider | Transcription | Synthesis |
 | --- | --- | --- |
 | **OpenAI** | Dedicated endpoint (MP3, M4A/MP4, WAV, WebM) | Native MP3 and WAV |
-| **Google Gemini** | `gemini-3.5-transcribe` via Files API (MP3, M4A, WAV, audio WebM; deletes remote file on finish) | `gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts` (WAV, 24 kHz mono PCM; default voice `Kore`) |
+| **Google Gemini** | `gemini-transcribe-1` / `gemini-3.5-transcribe` via Files API (MP3, M4A, WAV, audio WebM; deletes remote file on finish) | `gemini-3.8-flash-tts` / `gemini-3.8-flash-lite-tts` (WAV, 24 kHz mono PCM; default voice `Kore`) |
 | **OpenRouter** | Dedicated transcription models | Live `supported_voices` (MP3) |
 | **PayPerQ** | `/v1/audio/transcriptions` (default `nova-3`) | `/v1/audio/speech` (default `deepgram_aura_2` / `aura-2-arcas-en`; MP3) |
 | **Ollama (local)** | Installed models with `audio` + `completion` (default `lfm3-audio:latest`; WAV, plus MP3 on `gemma4:e4b`) | Installed models with `speech` (e.g. `phonon` on Ollama 0.40.9+; WAV only) |

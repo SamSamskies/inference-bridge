@@ -95,7 +95,6 @@ describe("Gemini curated models and capability boundaries", () => {
       "gemini-3.5-flash-lite",
       model,
       "gemini-4-carbon",
-      "gemini-4-argon",
       neon,
       "gemini-4-hydrogen",
     ]);
@@ -105,7 +104,6 @@ describe("Gemini curated models and capability boundaries", () => {
       "Gemini 3.5 Flash Lite",
       "Gemini 3.8 Flash",
       "Gemini 4 Carbon",
-      "Gemini 4 Argon",
       "Gemini 4 Neon",
       "Gemini 4 Hydrogen",
     ]);
@@ -118,6 +116,12 @@ describe("Gemini curated models and capability boundaries", () => {
     await expect(
       geminiProvider.preflightChat({
         model: "gemini-3.1-pro-preview",
+        messages: [],
+      })
+    ).rejects.toMatchObject({ code: "unavailable" });
+    await expect(
+      geminiProvider.preflightChat({
+        model: "gemini-4-argon",
         messages: [],
       })
     ).rejects.toMatchObject({ code: "unavailable" });
@@ -141,9 +145,6 @@ describe("Gemini curated models and capability boundaries", () => {
       geminiRequestWarning("gemini-4-carbon", { tools: [search, fn] })
     ).toBe("");
     expect(
-      geminiRequestWarning("gemini-4-argon", { tools: [search, fn] })
-    ).toBe("");
-    expect(
       geminiRequestWarning("gemini-2.5-flash", { tools: [search, fn] })
     ).toContain("not verified");
     expect(
@@ -156,7 +157,6 @@ describe("Gemini curated models and capability boundaries", () => {
   it("maps none to the lowest documented thinking level, leaving unknown controls unset", async () => {
     expect(mapGeminiReasoningEffort(model, "none")).toBe("low");
     expect(mapGeminiReasoningEffort("gemini-4-carbon", "none")).toBe("low");
-    expect(mapGeminiReasoningEffort("gemini-4-argon", "none")).toBe("low");
     expect(mapGeminiReasoningEffort("gemini-4-hydrogen", "none")).toBe("low");
     expect(mapGeminiReasoningEffort("gemini-3.6-flash", "none")).toBe(
       "minimal"
@@ -868,7 +868,7 @@ describe("Gemini native chat", () => {
       JSON.parse(fetch.mock.calls.at(-1)[1].body).generation_config.tool_choice
     ).toEqual({ allowed_tools: { mode: "any", tools: ["weather"] } });
   });
-  it.each(["gemini-4-carbon", "gemini-4-argon", neon, "gemini-4-hydrogen"])(
+  it.each(["gemini-4-carbon", neon, "gemini-4-hydrogen"])(
     "supports mixed native search and functions on %s",
     async (mixedModel) => {
       await chat({ model: mixedModel, tools: [search, fn] });
