@@ -654,6 +654,10 @@ describe("isPlausibleModelForProvider", () => {
     expect(isPlausibleModelForProvider("on-device", "gemini-nano")).toBe(false);
     expect(isPlausibleModelForProvider("on-device", "")).toBe(false);
   });
+
+  it("rejects retired OpenAI model ids under ollama", () => {
+    expect(isPlausibleModelForProvider("ollama", "gpt-5-nano")).toBe(false);
+  });
 });
 
 describe("compatEndpoints", () => {

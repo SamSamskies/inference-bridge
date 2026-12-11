@@ -108,7 +108,6 @@ describe("provider registry", () => {
       { id: "gpt-6.1-sol" },
       { id: "gpt-6.1-terra" },
       { id: "gpt-6-luna" },
-      { id: "gpt-5-nano" },
     ]);
     expect(models).toEqual(openai.models.map((id) => ({ id })));
   });
