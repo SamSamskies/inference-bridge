@@ -60,6 +60,7 @@ describe("openaiProvider.streamChat", () => {
   });
 
   it.each([
+    ["gpt-6.3-astra", "low", 0.5],
     ["gpt-6.2-astra", "low", 0.5],
     ["gpt-6.2-sol", "low", 0.5],
     ["gpt-6-astra", "low", undefined],
@@ -123,6 +124,7 @@ describe("openaiProvider.streamChat", () => {
   );
 
   it.each([
+    ["gpt-6.3-astra", 0.5],
     ["gpt-6.2-astra", 0.5],
     ["gpt-6.2-sol", 0],
     ["gpt-6-astra", undefined],

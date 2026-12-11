@@ -19,6 +19,10 @@ describe("mapReasoningEffortForOpenAICompat", () => {
     "gpt-6.2-sol",
     "openai/gpt-6.2-astra",
     "openai/gpt-6.2-sol",
+    "gpt-6.3-astra",
+    "gpt-6.3-astra-2026-12-11",
+    "openai/gpt-6.3-astra",
+    "openai/gpt-6.3-astra-2026-12-11",
   ])("uses at least low reasoning effort for %s", (model) => {
     expect(mapReasoningEffortForOpenAICompat("none", model)).toBe("low");
     expect(mapReasoningEffortForOpenAICompat("auto", model)).toBeUndefined();

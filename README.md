@@ -150,7 +150,7 @@ Stable `request()` accepts `options.reasoningEffort` (`"auto" | "none" | "low" |
 | IPA `reasoningEffort` | OpenAI / OpenRouter / PayPerQ / OpenAI-compat | Anthropic | Google Gemini | Ollama (local & Cloud) | On-device |
 | --- | --- | --- | --- | --- | --- |
 | omitted / `"auto"` | omit `reasoning_effort` | omit `thinking` / `output_config` | omit `thinking_level` | omit `think` | ignored |
-| `"none"` | `"none"` (gpt-5.1+, GPT-6.1 Terra, GPT-6 Sol/Luna); `"minimal"` (gpt-5); `"low"` (GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Astra/Sol); omit on gpt-4.x | `disabled` where supported; `between_tools` on Sonnet 5.5; omit on Fable 5+ / Opus 5.5 | lowest verified level (e.g. `minimal` or `low`) | `think: false` when advertised, else lowest supported level | ignored |
+| `"none"` | `"none"` (gpt-5.1+, GPT-6.1 Terra, GPT-6 Sol/Luna); `"minimal"` (gpt-5); `"low"` (GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Astra/Sol, GPT-6.3 Astra); omit on gpt-4.x | `disabled` where supported; `between_tools` on Sonnet 5.5; omit on Fable 5+ / Opus 5.5 | lowest verified level (e.g. `minimal` or `low`) | `think: false` when advertised, else lowest supported level | ignored |
 | `"low"` / `"medium"` / `"high"` | matching `reasoning_effort` | `adaptive` + `output_config.effort` (Claude 4.6+); `enabled` + `budget_tokens` (Claude 4.5 & earlier) | matching `thinking_level` | matching supported level, or `true` on boolean models | ignored |
 | `"xhigh"` | `"xhigh"` (with fallback) | mapped to `"high"` | `"xhigh"` where supported (e.g. Gemini 4 Neon/Hydrogen) | `"xhigh"` if advertised, else `true` on boolean models | ignored |
 
@@ -161,7 +161,7 @@ Stable `request()` accepts `options.reasoningEffort` (`"auto" | "none" | "low" |
 | IPA `temperature` | OpenAI / OpenRouter / PayPerQ / OpenAI-compat | Anthropic | Google Gemini | Ollama (local & Cloud) | On-device |
 | --- | --- | --- | --- | --- | --- |
 | omitted | omit | omit | omit | omit | ignored |
-| `0`–`2` | top-level `temperature` (omitted on OpenAI GPT-6.2 Astra/Sol) | clamped to `[0, 1]` on Claude 4.6 & earlier; omitted on Claude 4.7+ | `generation_config.temperature` (omitted on `gemini-4-neon`) | `options.temperature` | ignored |
+| `0`–`2` | top-level `temperature` (omitted on OpenAI GPT-6.2 Astra/Sol and GPT-6.3 Astra) | clamped to `[0, 1]` on Claude 4.6 & earlier; omitted on Claude 4.7+ | `generation_config.temperature` (omitted on `gemini-4-neon`) | `options.temperature` | ignored |
 
 ### Tools and hosted `web_search`
 
