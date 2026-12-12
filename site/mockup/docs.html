@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try { document.currentScript.previousElementSibling.content = localStorage.getItem("bridge-theme") || "light dark"; } catch {}</script>
+  <title>Set up Ollama locally — Inference Bridge Docs · Mockup</title>
+  <link rel="icon" href="assets/bridge.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+  <script src="docs.js" defer></script>
+</head>
+<body data-page="Docs">
+  <main class="wrap docs">
+    <nav class="sidebar" aria-label="Documentation">
+      <button class="field" id="open-search" aria-keyshortcuts="Meta+k Control+k">
+        <i data-icon="search"></i> Search docs <kbd>⌘ K</kbd>
+      </button>
+      <details open>
+        <summary>Browse docs</summary>
+        <strong>Getting started</strong>
+        <button data-install><i data-icon="download"></i> Install Bridge</button>
+        <a href="providers.html"><i data-icon="grid"></i> Choose a provider</a>
+        <a href="index.html#privacy"><i data-icon="shield"></i> Privacy &amp; permissions</a>
+        <strong>Provider setup</strong>
+        <a href="#content" aria-current="page"><img class="mono" src="assets/ollama.svg" alt="" width="19" height="19"> Ollama (local)</a>
+        <a href="providers.html?find=Ollama+Cloud"><i data-icon="cloud"></i> Ollama Cloud</a>
+        <a href="providers.html?find=Gemini"><img src="assets/gemini-color.svg" alt="" width="18" height="18"> Google AI Studio</a>
+        <a href="providers.html?find=PPQ"><img src="assets/payperq.webp" alt="" width="18" height="18"> PayPerQ</a>
+        <a href="providers.html?find=compatible"><i data-icon="custom"></i> Custom servers</a>
+        <strong>Help</strong>
+        <a href="#troubleshooting"><i data-icon="tools"></i> Troubleshooting</a>
+        <a href="#faq"><i data-icon="help"></i> FAQ</a>
+      </details>
+    </nav>
+
+    <nav class="toc" aria-label="On this page">
+      <details open>
+        <summary>On this page</summary>
+        <a href="#install">Install Ollama</a>
+        <a href="#download">Download a model</a>
+        <a href="#connect">Connect to Bridge</a>
+        <a href="#access">API keys</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+        <a href="#faq">FAQ</a>
+      </details>
+    </nav>
+    <article>
+      <div class="crumbs"><a href="providers.html">Providers</a> / <span>Local setup</span></div>
+      <h1 id="content" tabindex="-1">Set up <em>Ollama</em> locally</h1>
+      <p class="lead">Connect a model running on your computer to Inference Bridge in Chrome or Firefox.</p>
+      <div class="guide-meta">
+        <i data-icon="local"></i> Local provider <span>·</span> <i data-icon="book"></i> Sample guide
+      </div>
+      <section id="install">
+        <h2><span>1</span> Install Ollama</h2>
+        <p><a href="https://ollama.com/download">Download Ollama <i data-icon="external"></i></a> for your operating system. Open the app and leave it running while you set up Bridge.</p>
+      </section>
+      <section id="download">
+        <h2><span>2</span> Download a model</h2>
+        <p>In your computer’s terminal, pull a model that fits your hardware. For example:</p>
+        <div class="snippet">
+          <pre><code>ollama pull gemma4</code></pre>
+          <button aria-label="Copy download command"><i data-icon="copy"></i></button>
+        </div>
+      </section>
+      <section id="connect">
+        <h2><span>3</span> Connect to Bridge</h2>
+        <p>Open <b>Options → Providers</b> and choose <b>Ollama (local)</b>. Select the model you downloaded, save, then try a message in Open Chat.</p>
+        <aside class="note">
+          <h3><i data-icon="local"></i> Local address &amp; CORS</h3>
+          <p>Bridge normally handles local origins automatically. Check that Ollama is listening here before changing any CORS settings.</p>
+          <div class="snippet">
+            <pre><code>http://localhost:11434</code></pre>
+            <button aria-label="Copy local address"><i data-icon="copy"></i></button>
+          </div>
+        </aside>
+      </section>
+      <aside class="note key-note" id="access">
+        <h2><i data-icon="key"></i> When do I need an API key?</h2>
+        <p>Local chat doesn’t need one. Hosted web search uses an Ollama account key and sends queries to Ollama. Add keys in the extension, never on the requesting site.</p>
+        <div class="snippet">
+          <pre><code>Options → Providers</code></pre>
+          <button aria-label="Copy API key settings path"><i data-icon="copy"></i></button>
+        </div>
+      </aside>
+      <section id="troubleshooting">
+        <h2>Troubleshooting</h2>
+        <details>
+          <summary>Bridge can’t reach Ollama</summary>
+          <p>Open the local address above on the same device. If it doesn’t respond, restart Ollama and check that you selected the local provider.</p>
+        </details>
+        <details>
+          <summary>The model list is empty</summary>
+          <p>Wait for the download to finish, then reopen Options and select Ollama again.</p>
+        </details>
+      </section>
+      <section id="faq">
+        <h2>FAQ</h2>
+        <details>
+          <summary>Can I use local Ollama in Safari?</summary>
+          <p>No. For Safari, choose a <a href="providers.html?find=Cloud">cloud provider</a> or a supported remote HTTPS server.</p>
+        </details>
+        <details>
+          <summary>Can a site switch me to the cloud?</summary>
+          <p>Local Ollama and Ollama Cloud use separate settings and permissions. Bridge doesn’t switch between them automatically.</p>
+        </details>
+      </section>
+      <span class="sr-only" id="copy-status" role="status"></span>
+    </article>
+  </main>
+  <dialog id="search-dialog" aria-label="Search docs" closedby="any">
+    <search>
+      <label for="term"><i data-icon="search"></i></label>
+      <input type="search" id="term" placeholder="Search docs" aria-label="Search docs" autofocus>
+      <form method="dialog"><button class="icon-button" aria-label="Close search"><i data-icon="close"></i></button></form>
+    </search>
+    <nav aria-label="Search results"></nav>
+    <p role="status"></p>
+  </dialog>
+</body>
+</html>
