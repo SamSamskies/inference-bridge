@@ -94,10 +94,13 @@ function setMenu(open) {
 }
 menu.addEventListener("click", () => setMenu(!nav.classList.contains("expanded")));
 document.addEventListener("click", event => {
+  // Dialogs restore focus to the invoker on close. Keep the mobile nav expanded
+  // while a modal is open so that invoker stays visible and focusable.
+  if (document.querySelector("dialog[open]")) return;
   if (nav.classList.contains("expanded") && !event.composedPath().includes(menu)) setMenu(false);
 });
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && nav.classList.contains("expanded")) {
+  if (event.key === "Escape" && nav.classList.contains("expanded") && !document.querySelector("dialog[open]")) {
     setMenu(false);
     menu.focus();
   }
