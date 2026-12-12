@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try { document.currentScript.previousElementSibling.content = localStorage.getItem("bridge-theme") || "light dark"; } catch {}</script>
+  <title>Providers — Inference Bridge · Mockup</title>
+  <link rel="icon" href="assets/bridge.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+  <script src="providers.js" defer></script>
+</head>
+<body data-page="Providers">
+  <main>
+    <div class="directory-heading landscape">
+      <div class="wrap">
+        <h1 id="content" tabindex="-1">AI <em>providers</em></h1>
+        <p>Run a model locally or bring a cloud API key.<br>Capabilities vary by model, browser, and account.</p>
+      </div>
+    </div>
+    <div class="wrap directory">
+      <search aria-label="Filter providers">
+        <div class="filters">
+          <button aria-pressed="true">All</button>
+          <button aria-pressed="false"><i data-icon="local"></i>Local</button>
+          <button aria-pressed="false"><i data-icon="cloud"></i>Cloud</button>
+          <button aria-pressed="false"><i data-icon="custom"></i>Custom</button>
+        </div>
+        <label class="field" for="filter">
+          <i data-icon="search"></i>
+          <input id="filter" type="search" aria-label="Find provider or capability" placeholder="Find provider or capability">
+        </label>
+      </search>
+      <ul class="cards" role="list"></ul>
+      <p class="caption" role="status" id="count"></p>
+    </div>
+  </main>
+  <dialog id="provider" aria-labelledby="provider-name" closedby="any">
+    <form method="dialog"><button class="icon-button" aria-label="Close"><i data-icon="close"></i></button></form>
+    <h1 id="provider-name"></h1>
+    <p></p>
+    <a class="text-link" href="docs.html#access">About API keys <i data-icon="arrow"></i></a>
+  </dialog>
+</body>
+</html>

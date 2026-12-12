@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try { document.currentScript.previousElementSibling.content = localStorage.getItem("bridge-theme") || "light dark"; } catch {}</script>
+  <title>Inference Bridge — Browser extension · Mockup</title>
+  <link rel="icon" href="assets/bridge.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="site.js" defer></script>
+</head>
+<body data-page="Overview">
+  <main>
+    <section class="hero landscape">
+      <div class="wrap">
+        <h1 id="content" tabindex="-1">Your AI,<br><em>on your terms.</em></h1>
+        <p>A browser extension that connects web apps to local or cloud AI. You choose the model, approve each site, and keep your API keys private.</p>
+        <div class="installs" data-install-links></div>
+      </div>
+    </section>
+    <section class="partners">
+      <div class="wrap">
+        <h2>Works with</h2>
+        <ul role="list">
+          <li><img class="mono" src="assets/openai.svg" alt="" width="27" height="27">OpenAI</li>
+          <li><img class="mono" src="assets/anthropic.svg" alt="" width="28" height="28">Anthropic</li>
+          <li><img src="assets/gemini-color.svg" alt="" width="25" height="25">Gemini</li>
+          <li><img class="mono" src="assets/ollama.svg" alt="" width="29" height="29">Ollama</li>
+          <li><img class="mono" src="assets/openrouter.svg" alt="" width="28" height="28">OpenRouter</li>
+        </ul>
+        <a class="text-link" href="providers.html">All providers <i data-icon="arrow"></i></a>
+      </div>
+    </section>
+
+    <section class="wrap block" id="how">
+      <div class="section-title">
+        <h2>How it works</h2>
+        <a class="text-link" href="docs.html">Read the setup guide <i data-icon="arrow"></i></a>
+      </div>
+      <ol class="steps" role="list">
+        <li>
+          <div class="sample">
+            <div class="widget">
+              <label for="model">Default provider</label>
+              <div class="select-row">
+                <img class="mono" id="model-icon" src="assets/ollama.svg" alt="" width="22" height="22">
+                <select id="model">
+                  <option value="ollama">Ollama</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="anthropic">Anthropic</option>
+                </select>
+                <i data-icon="chevron"></i>
+              </div>
+            </div>
+          </div>
+          <h3>Choose a provider</h3>
+          <p>Run a model on your device or connect a cloud provider with your own key.</p>
+        </li>
+        <li>
+          <div class="sample">
+            <div class="widget">
+              <strong><i data-icon="lock"></i> Allow notes.example to chat?</strong>
+              <div class="choices">
+                <button id="deny">Deny</button>
+                <button class="primary" id="allow">Allow once</button>
+              </div>
+            </div>
+          </div>
+          <h3>Approve the site</h3>
+          <p>Check what the app wants to do. Allow a single request, remember your choice, or say no.</p>
+        </li>
+        <li>
+          <div class="sample">
+            <div class="widget" role="status">
+              <strong><img src="assets/bridge.png" width="21" height="21" alt=""> <span id="route">Notes → Ollama</span></strong>
+              <span id="reply">Waiting for your permission…</span>
+            </div>
+          </div>
+          <h3>Get a response</h3>
+          <p>Bridge sends approved requests to your chosen provider. The app gets the reply, never your key.</p>
+        </li>
+      </ol>
+      <p class="caption">Interactive example · No requests are sent.</p>
+    </section>
+    <section class="privacy" id="privacy">
+      <div class="wrap block">
+        <h2>Privacy, <em>site by site.</em></h2>
+        <ul role="list">
+          <li><i data-icon="key"></i><div><h3>Your keys stay out of websites</h3><p>Add keys in the extension. Bridge uses them to talk to your provider directly.</p></div></li>
+          <li><i data-icon="shield"></i><div><h3>You can change your mind</h3><p>Review and revoke individual permissions in Options → Site access, even after you’ve said yes.</p></div></li>
+        </ul>
+      </div>
+    </section>
+    <section class="wrap block" id="apps">
+      <div class="section-title">
+        <h2>Compatible apps</h2>
+        <a class="text-link" href="https://inferenceproviderapi.com/ecosystem/">Explore the IPA ecosystem <i data-icon="external"></i></a>
+      </div>
+      <ul class="apps" role="list">
+        <li><i data-icon="note"></i><h3>Field Notes</h3><p>Turn a page of notes into a short brief.</p></li>
+        <li><i data-icon="audio"></i><h3>Soundpost</h3><p>Transcribe an audio clip with a speech model.</p></li>
+        <li><i data-icon="book"></i><h3>Margin</h3><p>Ask questions about a tricky passage.</p></li>
+      </ul>
+      <p class="caption">Placeholder apps for the design preview.</p>
+    </section>
+  </main>
+</body>
+</html>
