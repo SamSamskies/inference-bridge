@@ -174,7 +174,7 @@ describe("Gemini curated models and capability boundaries", () => {
   });
   it("advertises dedicated WAV synthesis and typed Decisions", () => {
     expect(geminiProvider.defaultModel).toBe("gemini-3.8-flash");
-    expect(geminiProvider.decisions.defaultModel).toBe("gemini-decision-1");
+    expect(geminiProvider.decisions.defaultModel).toBe("gemini-decision-2");
     expect(typeof geminiProvider.decide).toBe("function");
     expect(geminiProvider.synthesis.outputMediaTypes).toEqual(["audio/wav"]);
     expect(typeof geminiProvider.synthesize).toBe("function");

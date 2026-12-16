@@ -132,7 +132,7 @@ try {
 - [ ] OpenRouter completes the three-primitives console example through `/api/alpha/decisions`, including when Ollama is stopped.
 - [ ] Decision image requests preview ordered attachment types/sizes; chat and old decision grants prompt again, adding a MIME type prompts again, and Revoke decision images preserves text decisions.
 - [ ] Native decision JPEG/PNG/WebP reaches Gemini, OpenAI, a vision-capable Ollama local/Cloud model, and a vision-capable OpenRouter decision model without fetching URLs or converting bytes; corrupt/oversized input and unsupported routes fail before `accepted`.
-- [ ] Google Gemini offers `gemini-decision-1` in Decisions and completes the same console example using its saved AI Studio key and separate site approval; cancellation stops the request, and the model never appears in the chat picker.
+- [ ] Google Gemini offers `gemini-decision-2` (default) and `gemini-decision-1` in Decisions and completes the same console example using its saved AI Studio key and separate site approval; cancellation stops the request, and neither model ever appears in the chat picker.
 - [ ] OpenAI offers `gpt-6-luna` in Decisions and completes the same console example through `/v1/decisions`, using the saved key and separate site approval; refusals remain typed answers and cancellation stops the request.
 - [ ] Ollama 0.35+ with installed `nimble` or `tev1:0.8b`, or 0.35.1+ with Clef/Clef Flash, completes the same example through `/v1/systemone`; an older server returns the upgrade hint.
 - [ ] Decisions model pickers list only their separate catalogs; an empty local decision catalog disables Allow and explains `ollama pull nimble`.
