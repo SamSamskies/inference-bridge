@@ -59,7 +59,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **OpenAI** | API key | Curated list; vision passthrough | Responses (GPT-6) or Chat Completions | Responses API | GPT-4o / 4.1 / 5 / 6 / o3 | `gpt-6-luna` (yes) | Dedicated audio endpoints (MP3, WAV) |
 | **Anthropic** | API key | Curated Claude list; vision passthrough | Messages API | Messages server tool | — | — | — |
-| **Google Gemini** | AI Studio key | Curated list (default `gemini-3.8-flash`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-1` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
+| **Google Gemini** | AI Studio key | Curated list (default `gemini-3.8-flash`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-2` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
 | **OpenRouter** | API key | Live catalog (default `openrouter/auto`); catalog vision | Chat Completions | `openrouter:web_search` | Catalog-gated models | Live catalog (catalog vision) | Dedicated audio endpoints (MP3) |
 | **PayPerQ** | API key | Live catalog (default `auto`); catalog vision | Chat Completions | Auto server tool | — | Live catalog (no) | Live audio catalogs (MP3) |
 | **Ollama (local)** | Optional key (search only) | Local `/api/tags`; `/api/show` vision | `/api/chat` | Bridge loop via `ollama.com` (requires key) | — | Local `decision` models (if `vision`) | Local `audio`+`completion` (WAV; MP3 on `gemma4:e4b`) / `speech` (WAV) |
@@ -345,7 +345,7 @@ Implements the optional [IPA typed decisions contract](https://github.com/SamSam
 
 | Provider | Max questions | Text body limit | Native decision images (`attachments`) |
 | --- | --- | --- | --- |
-| **Google Gemini** (`gemini-decision-1`) | 1,000 | 1 MiB | Yes (inline image blocks) |
+| **Google Gemini** (`gemini-decision-2` / `gemini-decision-1`) | 1,000 | 1 MiB | Yes (inline image blocks) |
 | **OpenAI** (`gpt-6-luna`) | 400 | 1 MiB | Yes (`input_image` parts; boolean choice values unsupported) |
 | **Ollama (local)** (`nimble`, `tev1:0.8b`, `clef`, …; Ollama 0.35+) | 64 | 64 KiB | Yes, if `/api/show` advertises `vision` (32 MiB encoded body) |
 | **Ollama Cloud** | 64 | 1 MiB | Yes, if `/api/show` advertises `vision` (4 MiB / 16 MP per image, 8 MiB total, 13 MiB body) |

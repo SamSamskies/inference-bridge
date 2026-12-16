@@ -9,7 +9,7 @@ import catalog from "./fixtures/openrouter-decisions-models.json";
 import { sizedDecisionPng, decisionScreenshot } from "./helpers/decision-image.js";
 
 const cases = [
-  ["gemini", "gemini-decision-1"], ["openai", "gpt-6-luna"],
+  ["gemini", "gemini-decision-2"], ["openai", "gpt-6-luna"],
   ["openrouter", "typesafe/jev-1.13"], ["ollama", "clef:latest"], ["ollama-cloud", "clef:27b"],
 ];
 const attachments = () => Object.entries(images).map(([mediaType, data]) => ({ type: "image", mediaType, data }));

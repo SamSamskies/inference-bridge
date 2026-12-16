@@ -10,7 +10,7 @@ import ppqCatalog from "./fixtures/ppq-decisions-models.json";
 const origin = "https://app.example";
 const cloud = { providerId: "openrouter", model: "typesafe/jev-1.13" };
 const openai = { providerId: "openai", model: "gpt-6-luna" };
-const gemini = { providerId: "gemini", model: "gemini-decision-1" };
+const gemini = { providerId: "gemini", model: "gemini-decision-2" };
 const local = { providerId: "ollama", model: "nimble:latest" };
 const ppq = { providerId: "ppq", model: "morph/reflex" };
 const decide = { method: "decide", ...request };
@@ -611,7 +611,7 @@ describe.each([false, true])("decisions routing (Firefox: %s)", (firefox) => {
       ])
     ).toEqual([
       ["openai", "gpt-6-luna"],
-      ["gemini", "gemini-decision-1"],
+      ["gemini", "gemini-decision-2"],
       ["openrouter", cloud.model],
       ["ppq", "typesafe/jev-1.13"],
       ["ollama", "nimble"],
