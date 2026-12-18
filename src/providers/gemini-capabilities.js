@@ -55,6 +55,20 @@ const PROFILES = new Map([
     },
   ],
   [
+    "gemini-helium",
+    // https://aistudio.google.com/docs/models/gemini-helium
+    // https://aistudio.google.com/docs/function-calling#native-tools
+    // https://aistudio.google.com/docs/thinking#thinking-levels
+    {
+      image: true,
+      functions: true,
+      search: true,
+      mixed: true,
+      thinking: ["minimal", "low", "medium", "high", "xhigh"],
+      temperature: false,
+    },
+  ],
+  [
     "gemini-3.8-flash",
     {
       image: true,

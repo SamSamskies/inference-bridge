@@ -67,7 +67,7 @@ const DEFAULTS = Object.freeze({
   defaultModels: Object.freeze({
     openai: "gpt-6-luna",
     anthropic: "claude-sonnet-5-5",
-    gemini: "gemini-3.8-flash",
+    gemini: "gemini-helium",
     openrouter: "openrouter/auto",
     ppq: "auto",
   }),

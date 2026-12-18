@@ -15,6 +15,7 @@ import { resolveProviderModels } from "../src/providers/registry.js";
 const key = "private-test-gemini-key";
 const model = "gemini-3.8-flash";
 const neon = "gemini-4-neon";
+const helium = "gemini-helium";
 const metadata = (id = model) => ({
   name: `models/${id}`,
   displayName: id,
@@ -97,6 +98,7 @@ describe("Gemini curated models and capability boundaries", () => {
       "gemini-4-carbon",
       neon,
       "gemini-4-hydrogen",
+      helium,
     ]);
     expect(models.map((entry) => entry.label)).toEqual([
       "Gemma 4 26B A4B IT",
@@ -106,10 +108,11 @@ describe("Gemini curated models and capability boundaries", () => {
       "Gemini 4 Carbon",
       "Gemini 4 Neon",
       "Gemini 4 Hydrogen",
+      "Gemini Helium",
     ]);
     expect(models.every((entry) => entry.inputModalities.includes("image"))).toBe(true);
     expect(models.every((entry) => entry.outputModalities.join() === "text")).toBe(true);
-    expect(geminiProvider.defaultModel).toBe(model);
+    expect(geminiProvider.defaultModel).toBe(helium);
     expect(fetch).not.toHaveBeenCalled();
   });
   it("rejects removed saved routes before acceptance", async () => {
@@ -158,6 +161,7 @@ describe("Gemini curated models and capability boundaries", () => {
     expect(mapGeminiReasoningEffort(model, "none")).toBe("low");
     expect(mapGeminiReasoningEffort("gemini-4-carbon", "none")).toBe("low");
     expect(mapGeminiReasoningEffort("gemini-4-hydrogen", "none")).toBe("low");
+    expect(mapGeminiReasoningEffort(helium, "none")).toBe("minimal");
     expect(mapGeminiReasoningEffort("gemini-3.6-flash", "none")).toBe(
       "minimal"
     );
@@ -173,7 +177,7 @@ describe("Gemini curated models and capability boundaries", () => {
     ).toBe("low");
   });
   it("advertises dedicated WAV synthesis and typed Decisions", () => {
-    expect(geminiProvider.defaultModel).toBe("gemini-3.8-flash");
+    expect(geminiProvider.defaultModel).toBe(helium);
     expect(geminiProvider.decisions.defaultModel).toBe("gemini-decision-2");
     expect(typeof geminiProvider.decide).toBe("function");
     expect(geminiProvider.synthesis.outputMediaTypes).toEqual(["audio/wav"]);
@@ -241,6 +245,35 @@ describe("Gemini curated models and capability boundaries", () => {
     else expect(body.generation_config).not.toHaveProperty("thinking_level");
     expect(body.store).toBe(false);
     expect(geminiRequestWarning(hydrogen, { imageOutput: true })).toContain("not supported");
+  });
+  it.each([
+    [undefined, undefined],
+    ["auto", undefined],
+    ["none", "minimal"],
+    ["low", "low"],
+    ["medium", "medium"],
+    ["high", "high"],
+    ["xhigh", "xhigh"],
+  ])("supports Helium image input, reasoning preference %s, and omits temperature", async (reasoningEffort, thinkingLevel) => {
+    const messages = [{ role: "user", content: [
+      { type: "text", text: "Describe this image." },
+      { type: "image", mediaType: "image/png", data: "aW1hZ2U=" },
+    ] }];
+    const request = { model: helium, messages, options: { reasoningEffort, temperature: 0.2 } };
+    await expect(geminiProvider.preflightChat(request)).resolves.toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+    installStream([start(), delta("An image."), end({ model: helium })]);
+    const result = await chat(request);
+    expect(result).toMatchObject({ model: helium, message: { content: "An image." } });
+    expect(fetch.mock.calls[0][0]).toContain(`/v1beta/models/${helium}`);
+    const body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+    expect(body.model).toBe(helium);
+    expect(body.input[0].content[1]).toEqual({ type: "image", mime_type: "image/png", data: "aW1hZ2U=" });
+    if (thinkingLevel) expect(body.generation_config.thinking_level).toBe(thinkingLevel);
+    else expect(body.generation_config).not.toHaveProperty("thinking_level");
+    expect(body.generation_config).not.toHaveProperty("temperature");
+    expect(body.store).toBe(false);
+    expect(geminiRequestWarning(helium, { imageOutput: true })).toContain("not supported");
   });
 });
 
@@ -868,7 +901,7 @@ describe("Gemini native chat", () => {
       JSON.parse(fetch.mock.calls.at(-1)[1].body).generation_config.tool_choice
     ).toEqual({ allowed_tools: { mode: "any", tools: ["weather"] } });
   });
-  it.each(["gemini-4-carbon", neon, "gemini-4-hydrogen"])(
+  it.each(["gemini-4-carbon", neon, "gemini-4-hydrogen", helium])(
     "supports mixed native search and functions on %s",
     async (mixedModel) => {
       await chat({ model: mixedModel, tools: [search, fn] });

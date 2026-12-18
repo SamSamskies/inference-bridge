@@ -59,7 +59,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **OpenAI** | API key | Curated list; vision passthrough | Responses (GPT-6) or Chat Completions | Responses API | GPT-4o / 4.1 / 5 / 6 / o3 | `gpt-6-luna` (yes) | Dedicated audio endpoints (MP3, WAV) |
 | **Anthropic** | API key | Curated Claude list; vision passthrough | Messages API | Messages server tool | — | — | — |
-| **Google Gemini** | AI Studio key | Curated list (default `gemini-3.8-flash`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-2` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
+| **Google Gemini** | AI Studio key | Curated list (default `gemini-helium`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-2` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
 | **OpenRouter** | API key | Live catalog (default `openrouter/auto`); catalog vision | Chat Completions | `openrouter:web_search` | Catalog-gated models | Live catalog (catalog vision) | Dedicated audio endpoints (MP3) |
 | **PayPerQ** | API key | Live catalog (default `auto`); catalog vision | Chat Completions | Auto server tool | — | Live catalog (no) | Live audio catalogs (MP3) |
 | **Ollama (local)** | Optional key (search only) | Local `/api/tags`; `/api/show` vision | `/api/chat` | Bridge loop via `ollama.com` (requires key) | — | Local `decision` models (if `vision`) | Local `audio`+`completion` (WAV; MP3 on `gemma4:e4b`) / `speech` (WAV) |
@@ -152,7 +152,7 @@ Stable `request()` accepts `options.reasoningEffort` (`"auto" | "none" | "low" |
 | omitted / `"auto"` | omit `reasoning_effort` | omit `thinking` / `output_config` | omit `thinking_level` | omit `think` | ignored |
 | `"none"` | `"none"` (gpt-5.1+, GPT-6.1 Terra, GPT-6 Sol/Luna); `"minimal"` (gpt-5); `"low"` (GPT-6 Astra, GPT-6.1 Sol, GPT-6.2 Astra/Sol, GPT-6.3 Astra); omit on gpt-4.x | `disabled` where supported; `between_tools` on Sonnet 5.5; omit on Fable 5+ / Opus 5.5 | lowest verified level (e.g. `minimal` or `low`) | `think: false` when advertised, else lowest supported level | ignored |
 | `"low"` / `"medium"` / `"high"` | matching `reasoning_effort` | `adaptive` + `output_config.effort` (Claude 4.6+); `enabled` + `budget_tokens` (Claude 4.5 & earlier) | matching `thinking_level` | matching supported level, or `true` on boolean models | ignored |
-| `"xhigh"` | `"xhigh"` (with fallback) | mapped to `"high"` | `"xhigh"` where supported (e.g. Gemini 4 Neon/Hydrogen) | `"xhigh"` if advertised, else `true` on boolean models | ignored |
+| `"xhigh"` | `"xhigh"` (with fallback) | mapped to `"high"` | `"xhigh"` where supported (e.g. Gemini 4 Neon/Hydrogen, Gemini Helium) | `"xhigh"` if advertised, else `true` on boolean models | ignored |
 
 > **User overrides:** Users can set a global override in **Options → Providers → Chat reasoning effort** or a per-site override in the chat approval popup (**Advanced options**) and **Options → Site access**. **None** does not guarantee thinking is disabled on models with mandatory reasoning. See [`src/providers/reasoning-effort.js`](src/providers/reasoning-effort.js) for exact rules.
 
@@ -161,7 +161,7 @@ Stable `request()` accepts `options.reasoningEffort` (`"auto" | "none" | "low" |
 | IPA `temperature` | OpenAI / OpenRouter / PayPerQ / OpenAI-compat | Anthropic | Google Gemini | Ollama (local & Cloud) | On-device |
 | --- | --- | --- | --- | --- | --- |
 | omitted | omit | omit | omit | omit | ignored |
-| `0`–`2` | top-level `temperature` (omitted on OpenAI GPT-6.2 Astra/Sol and GPT-6.3 Astra) | clamped to `[0, 1]` on Claude 4.6 & earlier; omitted on Claude 4.7+ | `generation_config.temperature` (omitted on `gemini-4-neon`) | `options.temperature` | ignored |
+| `0`–`2` | top-level `temperature` (omitted on OpenAI GPT-6.2 Astra/Sol and GPT-6.3 Astra) | clamped to `[0, 1]` on Claude 4.6 & earlier; omitted on Claude 4.7+ | `generation_config.temperature` (omitted on `gemini-4-neon`, `gemini-helium`) | `options.temperature` | ignored |
 
 ### Tools and hosted `web_search`
 

@@ -24,7 +24,7 @@ import {
 import { geminiCallState } from "./gemini-call-state.js";
 import { geminiDecisions, decideGemini, preflightGeminiDecide } from "./gemini-decisions.js";
 
-export const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
+export const GEMINI_DEFAULT_MODEL = "gemini-helium";
 const MAX_FALLBACK_SOURCES = 5;
 
 // Curated chat picker, available before credentials are saved. Google checks
@@ -37,6 +37,7 @@ const CHAT_MODELS = new Map([
   ["gemini-4-carbon", "Gemini 4 Carbon"],
   ["gemini-4-neon", "Gemini 4 Neon"],
   ["gemini-4-hydrogen", "Gemini 4 Hydrogen"],
+  ["gemini-helium", "Gemini Helium"],
 ]);
 
 function isChatModel(model) {
