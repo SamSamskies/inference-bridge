@@ -163,15 +163,17 @@ describe("provider registry", () => {
     expect(anthropic).toBeDefined();
     expect(anthropic.requiresApiKey).toBe(true);
     expect(anthropic.label).toBe("Anthropic");
-    expect(anthropic.defaultModel).toBe("claude-sonnet-5-5");
+    expect(anthropic.defaultModel).toBe("claude-sonnet-5-6");
     expect(typeof anthropic.listModels).toBe("undefined");
     const models = await resolveProviderModels(anthropic);
     expect(models).toEqual([
       { id: "claude-fable-5-2" },
       { id: "claude-fable-5-1" },
       { id: "claude-fable-5" },
+      { id: "claude-opus-5-6" },
       { id: "claude-opus-5-5" },
       { id: "claude-opus-5" },
+      { id: "claude-sonnet-5-6" },
       { id: "claude-sonnet-5-5" },
       { id: "claude-sonnet-5" },
       { id: "claude-haiku-5-5" },

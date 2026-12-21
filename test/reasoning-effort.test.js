@@ -96,7 +96,16 @@ describe("mapReasoningEffortForAnthropic", () => {
       mapReasoningEffortForAnthropic("none", "claude-fable-5-2")
     ).toBeUndefined();
     expect(
+      mapReasoningEffortForAnthropic("none", "claude-opus-5-6")
+    ).toBeUndefined();
+    expect(
       mapReasoningEffortForAnthropic("none", "claude-opus-5-5")
+    ).toBeUndefined();
+    expect(
+      mapReasoningEffortForAnthropic("none", "claude-sonnet-5-6")
+    ).toBeUndefined();
+    expect(
+      mapReasoningEffortForAnthropic("none", "anthropic/claude-sonnet-5-6")
     ).toBeUndefined();
     expect(
       mapReasoningEffortForAnthropic("none", "claude-sonnet-5-5")
@@ -114,6 +123,22 @@ describe("mapReasoningEffortForAnthropic", () => {
     expect(mapReasoningEffortForAnthropic("low", "claude-sonnet-5-5")).toEqual({
       thinking: { type: "adaptive" },
       output_config: { effort: "low" },
+    });
+    expect(mapReasoningEffortForAnthropic("low", "claude-sonnet-5-6")).toEqual({
+      thinking: { type: "adaptive" },
+      output_config: { effort: "low" },
+    });
+    expect(mapReasoningEffortForAnthropic("high", "claude-sonnet-5-6")).toEqual({
+      thinking: { type: "adaptive" },
+      output_config: { effort: "high" },
+    });
+    expect(mapReasoningEffortForAnthropic("low", "claude-opus-5-6")).toEqual({
+      thinking: { type: "adaptive" },
+      output_config: { effort: "low" },
+    });
+    expect(mapReasoningEffortForAnthropic("high", "claude-opus-5-6")).toEqual({
+      thinking: { type: "adaptive" },
+      output_config: { effort: "high" },
     });
     expect(mapReasoningEffortForAnthropic("low", "claude-haiku-5-5")).toEqual({
       thinking: { type: "adaptive" },
@@ -161,6 +186,12 @@ describe("mapReasoningEffortForAnthropic", () => {
     expect(
       mapReasoningEffortForAnthropic("none", "claude-opus-5-5-20251001")
     ).toEqual(mapReasoningEffortForAnthropic("none", "claude-opus-5-5"));
+    expect(
+      mapReasoningEffortForAnthropic("none", "claude-sonnet-5-6-20261201")
+    ).toEqual(mapReasoningEffortForAnthropic("none", "claude-sonnet-5-6"));
+    expect(
+      mapReasoningEffortForAnthropic("none", "claude-opus-5-6-20261201")
+    ).toEqual(mapReasoningEffortForAnthropic("none", "claude-opus-5-6"));
   });
 
   it("disables thinking for none on Haiku 5.5", () => {

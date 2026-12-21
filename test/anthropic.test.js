@@ -346,13 +346,15 @@ describe("anthropicProvider", () => {
     expect(listProviders().map((p) => p.id)).toContain("anthropic");
     expect(anthropicProvider.requiresApiKey).toBe(true);
     expect(anthropicProvider.label).toBe("Anthropic");
-    expect(anthropicProvider.defaultModel).toBe("claude-sonnet-5-5");
+    expect(anthropicProvider.defaultModel).toBe("claude-sonnet-5-6");
     expect(anthropicProvider.models).toEqual([
       "claude-fable-5-2",
       "claude-fable-5-1",
       "claude-fable-5",
+      "claude-opus-5-6",
       "claude-opus-5-5",
       "claude-opus-5",
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-sonnet-5",
       "claude-haiku-5-5",
@@ -958,6 +960,30 @@ describe("anthropicProvider", () => {
     expect(JSON.parse(fetchMock.mock.calls[5][1].body).thinking).toEqual({
       type: "between_tools",
     });
+
+    await anthropicProvider.streamChat({
+      apiKey: "sk-ant-test",
+      model: "claude-sonnet-5-6",
+      messages: [{ role: "user", content: "hi" }],
+      options: { reasoningEffort: "none" },
+      signal: new AbortController().signal,
+      onDelta: () => {},
+    });
+    const sonnet56Body = JSON.parse(fetchMock.mock.calls[6][1].body);
+    expect(sonnet56Body).not.toHaveProperty("thinking");
+    expect(sonnet56Body).not.toHaveProperty("output_config");
+
+    await anthropicProvider.streamChat({
+      apiKey: "sk-ant-test",
+      model: "claude-opus-5-6",
+      messages: [{ role: "user", content: "hi" }],
+      options: { reasoningEffort: "none" },
+      signal: new AbortController().signal,
+      onDelta: () => {},
+    });
+    const opus56Body = JSON.parse(fetchMock.mock.calls[7][1].body);
+    expect(opus56Body).not.toHaveProperty("thinking");
+    expect(opus56Body).not.toHaveProperty("output_config");
   });
 
   it("retries without disabled thinking when a newer Claude model rejects it", async () => {
@@ -1033,15 +1059,17 @@ describe("anthropicProvider", () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).temperature).toBe(1);
   });
 
-  it("omits temperature on Sonnet 5.5, Haiku 5.5, and Opus 5.5", async () => {
+  it("omits temperature on Sonnet 5.5/5.6, Haiku 5.5, and Opus 5.5/5.6", async () => {
     const fetchMock = vi.fn(async () =>
       sseResponse('data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}\n')
     );
     vi.stubGlobal("fetch", fetchMock);
 
     for (const model of [
+      "claude-sonnet-5-6",
       "claude-sonnet-5-5",
       "claude-haiku-5-5",
+      "claude-opus-5-6",
       "claude-opus-5-5",
     ]) {
       await anthropicProvider.streamChat({
@@ -1053,7 +1081,7 @@ describe("anthropicProvider", () => {
         onDelta: () => {},
       });
     }
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     for (const [, init] of fetchMock.mock.calls) {
       expect(JSON.parse(init.body)).not.toHaveProperty("temperature");
     }
