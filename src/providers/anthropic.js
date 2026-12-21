@@ -28,8 +28,10 @@ export const ANTHROPIC_MODELS = Object.freeze([
   "claude-fable-5-2",
   "claude-fable-5-1",
   "claude-fable-5",
+  "claude-opus-5-6",
   "claude-opus-5-5",
   "claude-opus-5",
+  "claude-sonnet-5-6",
   "claude-sonnet-5-5",
   "claude-sonnet-5",
   "claude-haiku-5-5",
@@ -297,7 +299,7 @@ export const anthropicProvider = {
   label: "Anthropic",
   requiresApiKey: true,
   models: ANTHROPIC_MODELS,
-  defaultModel: "claude-sonnet-5-5",
+  defaultModel: "claude-sonnet-5-6",
   supportsFunctionTools: true,
   getModelCapabilities() {
     return {
