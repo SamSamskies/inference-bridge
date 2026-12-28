@@ -164,7 +164,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "/v1/models or manual model ID",
     imageInput: "Model-dependent (passthrough)",
     imageOutput: "No",
-    pills: ["Chat", "Vision", "Tools", "Presets"],
+    pills: ["Chat", "Vision", "Tools", "Web search (optional)", "Presets"],
   },
 });
 
@@ -468,6 +468,7 @@ export function renderProviderMetaBlockHtml(provider) {
   const methods = ["Chat"];
   if (provider.capabilities.functionTools) methods.push("Tools");
   if (provider.capabilities.webSearch) methods.push("Web search");
+  else if (provider.id === "openai-compatible") methods.push("Web search (optional)");
   if (provider.capabilities.decisions) methods.push("Decisions");
   if (provider.capabilities.transcribe) methods.push("Transcription");
   if (provider.capabilities.synthesize) methods.push("Synthesis");
