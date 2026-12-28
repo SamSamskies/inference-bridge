@@ -1,0 +1,30 @@
+<!--@meta { "title": "Providers", "description": "Compare built-in local, cloud, and OpenAI-compatible AI providers supported by Inference Bridge.", "nav": "/providers/", "group": "Providers", "icon": "grid", "extraScripts": "<script src=\"/assets/providers.js\" defer></script>" } -->
+<main>
+  <div class="directory-heading landscape">
+    <div class="wrap">
+      <h1 id="content" tabindex="-1">AI <em>providers</em></h1>
+      <p>Run a model locally or bring a cloud API key.<br>Capabilities vary by model, browser, and account.</p>
+    </div>
+  </div>
+  <div class="wrap directory">
+    <search aria-label="Filter providers">
+      <div class="filters">
+        <button type="button" data-kind-filter="All" aria-pressed="true">All</button>
+        <button type="button" data-kind-filter="Local" aria-pressed="false"><i data-icon="local"></i>Local</button>
+        <button type="button" data-kind-filter="Cloud" aria-pressed="false"><i data-icon="cloud"></i>Cloud</button>
+        <button type="button" data-kind-filter="Custom" aria-pressed="false"><i data-icon="custom"></i>Custom</button>
+      </div>
+      <!--@provider-search-field-->
+    </search>
+    <ul class="cards" role="list">
+      <!--@provider-cards-->
+    </ul>
+    <p class="caption" role="status" id="count">Showing <!--@provider-count--> providers · Capabilities vary by model and browser.</p>
+
+    <section class="capability-section" id="capabilities">
+      <h2>Capability overview</h2>
+      <p>Generated at build time from the extension provider registry. Open a provider guide for setup steps, model notes, and browser limits.</p>
+      <!--@capability-matrix-->
+    </section>
+  </div>
+</main>

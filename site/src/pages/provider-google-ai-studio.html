@@ -1,0 +1,42 @@
+<!--@meta { "title": "Google AI Studio (Gemini) setup", "description": "Set up Google Gemini in Inference Bridge with a Google AI Studio API key.", "nav": "/providers/", "group": "Provider setup", "icon": "cloud" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Google AI Studio</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>Google AI Studio</em></h1>
+    <p class="lead">Connect Google Gemini and Gemma models in Chrome, Firefox, and Safari using an API key from Google AI Studio.</p>
+    <div class="guide-meta">
+      <i data-icon="cloud"></i> Cloud provider <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+    <!--@provider-meta:gemini-->
+
+    <section id="api-key">
+      <h2><span>1</span> Create an AI Studio API key</h2>
+      <p>Sign in to <a href="https://aistudio.google.com/apikey">Google AI Studio <i data-icon="external"></i></a> and generate an API key. API billing and data-use terms are separate from the consumer Gemini app, though Google AI Studio offers a free tier and eligible Google AI Pro and Google AI Ultra subscriptions include monthly Google Cloud credits you can claim in AI Studio for paid API usage.</p>
+    </section>
+
+    <section id="connect">
+      <h2><span>2</span> Add your key in Inference Bridge</h2>
+      <p>Open <b>Options → Providers</b>, select <b>Google Gemini</b>, paste your API key, and choose a model. Click <b>Save</b>.</p>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> Capabilities &amp; privacy notes</h2>
+      <p>Gemini supports streaming chat, function tools, native Google Search grounding, typed decisions, and bounded audio transcription and WAV synthesis on verified models. Chat, transcription, and synthesis use Google’s Interactions API with <code>store: false</code>; see the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for Files API transcription cleanup details.</p>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Image input or Search fails on a model</summary>
+        <p>Inference Bridge verifies vision, function tools, and Google Search support per Gemini model ID. Switch to a verified model in Options if a requested capability is unavailable.</p>
+      </details>
+      <details>
+        <summary>API quota or billing errors</summary>
+        <p>Check your Google AI Studio project quota, rate limits, and billing tier in AI Studio.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

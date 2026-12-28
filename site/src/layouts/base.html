@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>try { document.currentScript.previousElementSibling.content = localStorage.getItem("bridge-theme") || "light dark"; } catch {}</script>
+  <title><!--@title--></title>
+  <meta name="description" content="<!--@description-->">
+  <link rel="icon" href="/assets/bridge.png">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/site.js" defer></script><!--@extraScripts-->
+</head>
+<body>
+  <a href="#content" class="skip sr-only">Skip to content</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/"><img width="38" height="38" alt="" src="/assets/bridge.png">Inference Bridge</a>
+      <nav id="navigation" aria-label="Primary">
+        <a href="/">Overview</a>
+        <a href="/quickstart/">Quickstart</a>
+        <a href="/providers/">Providers</a>
+        <a href="/apps/">Apps</a>
+        <a href="https://github.com/SamSamskies/inference-bridge">GitHub <i data-icon="external"></i></a>
+        <button type="button" class="primary" data-install>Get extension <i data-icon="download"></i></button>
+      </nav>
+      <div class="actions">
+        <button type="button" class="icon-button" id="header-search" aria-label="Search docs" aria-keyshortcuts="Meta+k Control+k"><i data-icon="search"></i></button>
+        <button type="button" class="icon-button" id="theme">
+          <span class="theme-to-dark"><i data-icon="moon"></i><span class="sr-only">Switch to dark theme</span></span>
+          <span class="theme-to-light"><i data-icon="sun"></i><span class="sr-only">Switch to light theme</span></span>
+        </button>
+        <button type="button" class="primary" data-install>Get extension <i data-icon="download"></i></button>
+        <button type="button" class="icon-button" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="navigation"><i data-icon="menu"></i></button>
+      </div>
+    </div>
+  </header>
+  <!--@content-->
+  <footer>
+    <div class="wrap">
+      <a class="brand" href="/"><img width="38" height="38" alt="" src="/assets/bridge.png">Inference Bridge</a>
+      <small>Inference Bridge v<!--@version--></small>
+      <div class="footer-links">
+        <a href="/quickstart/">Quickstart</a>
+        <a href="/providers/">Providers</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/faq/">FAQ</a>
+        <a href="https://inferenceproviderapi.com">IPA Spec <i data-icon="external"></i></a>
+        <a href="https://github.com/SamSamskies/inference-bridge">GitHub <i data-icon="external"></i></a>
+      </div>
+    </div>
+  </footer>
+  <dialog id="install-dialog" aria-labelledby="install-title" closedby="any">
+    <form method="dialog"><button class="icon-button" aria-label="Close"><i data-icon="close"></i></button></form>
+    <h1 id="install-title">Get Inference Bridge</h1>
+    <p>Choose your browser to open its extension store.</p>
+    <div data-install-links>
+      <!--@install-links-dialog-->
+    </div>
+  </dialog>
+  <dialog id="search-dialog" aria-label="Search docs" closedby="any">
+    <search>
+      <label for="term"><i data-icon="search"></i></label>
+      <input type="search" id="term" placeholder="Search docs" aria-label="Search docs" autofocus>
+      <form method="dialog"><button class="icon-button" aria-label="Close search"><i data-icon="close"></i></button></form>
+    </search>
+    <nav aria-label="Search results"></nav>
+    <p role="status"></p>
+  </dialog>
+</body>
+</html>

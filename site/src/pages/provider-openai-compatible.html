@@ -1,0 +1,43 @@
+<!--@meta { "title": "OpenAI-compatible servers setup", "description": "Configure custom local or hosted OpenAI-compatible servers and built-in presets in Inference Bridge.", "nav": "/providers/", "group": "Provider setup", "icon": "custom" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Custom servers</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>OpenAI-compatible</em> servers</h1>
+    <p class="lead">Connect LM Studio, llama.cpp, vLLM, Maple AI, or hosted OpenAI-compatible gateways using named endpoints.</p>
+    <div class="guide-meta">
+      <i data-icon="custom"></i> Custom endpoints <span>·</span> Presets &amp; manual URLs
+    </div>
+    <!--@provider-meta:openai-compatible-->
+
+    <section id="add-server">
+      <h2><span>1</span> Add a server in Options</h2>
+      <p>Open <b>Options → Providers → OpenAI-compatible servers</b>. Pick a one-click preset or enter a <b>Name</b>, <b>Base URL</b> (Bridge appends <code>/v1</code> if omitted), and an optional API key, then click <b>Save</b>.</p>
+    </section>
+
+    <section id="permissions">
+      <h2><span>2</span> Browser host permissions &amp; transport</h2>
+      <ul>
+        <li><b>Chrome:</b> Prompts for the server origin on save; supports both remote HTTPS and local HTTP/loopback servers (with automatic <code>Origin</code>/<code>Referer</code> stripping on loopback).</li>
+        <li><b>Firefox:</b> Requires HTTPS for non-loopback servers; HTTP is accepted only on localhost/loopback.</li>
+        <li><b>Safari:</b> Requires remote <code>https://</code> servers only; local HTTP/loopback endpoints are unavailable.</li>
+      </ul>
+    </section>
+
+    <section id="presets">
+      <h2><span>3</span> Built-in presets</h2>
+      <p>Options includes prefilled presets synchronized directly from the extension source:</p>
+      <!--@compat-presets-table-->
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Can’t fetch models from /v1/models</summary>
+        <p>Check that the server is running, reachable from your device, and serving an OpenAI-compatible <code>/v1/models</code> endpoint. You can also enter a model ID manually.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>
