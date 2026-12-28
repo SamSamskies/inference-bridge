@@ -41,7 +41,7 @@
     <section id="capabilities">
       <h2><span>4</span> Capabilities &amp; limits</h2>
       <ul>
-        <li><b>Chat, tools, vision &amp; optional web search:</b> Supports streaming <b>Chat</b>, <b>function tools</b>, passthrough <b>image input</b> (forwarded as Chat Completions <code>image_url</code>; Bridge cannot verify whether a model supports vision), and optional <b>hosted <code>web_search</code></b> when configured on the server.</li>
+        <li><b>Chat, tools, vision &amp; optional web search:</b> Supports streaming <b>Chat</b>, <b>function tools</b>, passthrough <b>image input</b> (forwarded as Chat Completions <code>image_url</code>, or Responses API <code>input_image</code> when active <code>web_search</code> routes through <code>/responses</code>; Bridge cannot verify whether a model supports vision), and optional <b>hosted <code>web_search</code></b> when configured on the server.</li>
         <li><b>Not supported on custom servers:</b> <b>Image output</b>, <b>typed Decisions</b>, and <b>Speech</b> (transcription and synthesis) are not supported on OpenAI-compatible servers.</li>
       </ul>
     </section>
