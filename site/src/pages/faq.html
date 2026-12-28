@@ -1,0 +1,46 @@
+<!--@meta { "title": "Troubleshooting & FAQ", "description": "Answers to common questions about API keys, local servers, browser compatibility, and site permissions in Inference Bridge.", "nav": "", "group": "Help", "icon": "help" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/">Overview</a> / <span>Troubleshooting &amp; FAQ</span></div>
+    <h1 id="content" tabindex="-1">Troubleshooting &amp; <em>FAQ</em></h1>
+    <p class="lead">Common questions about provider connections, browser differences, and site permissions.</p>
+    <div class="guide-meta">
+      <i data-icon="help"></i> Help <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+
+    <section id="permissions">
+      <h2>Permissions &amp; keys</h2>
+      <details>
+        <summary>Can websites read my API keys?</summary>
+        <p>No. Keys are stored in extension storage and read only inside the extension background worker. Websites receive responses, never credentials.</p>
+      </details>
+      <details>
+        <summary>How do I revoke a website’s permission?</summary>
+        <p>Open <b>Options → Site access</b> to inspect and revoke chat, decisions, transcription, or synthesis grants per website origin.</p>
+      </details>
+    </section>
+
+    <section id="browsers">
+      <h2>Browser compatibility</h2>
+      <details>
+        <summary>Why are Chrome On-device or local Ollama missing in Safari?</summary>
+        <p>Safari extensions on macOS, iOS, and iPadOS do not have Chrome’s Prompt API or loopback <code>Origin</code> header stripping, so Safari supports hosted cloud providers and remote <code>https://</code> OpenAI-compatible servers.</p>
+      </details>
+      <details>
+        <summary>Does Firefox support local Ollama?</summary>
+        <p>Yes. Desktop Firefox and Firefox for Android support local Ollama as well as cloud providers and HTTPS or loopback custom servers. Firefox extensions are unavailable in private windows.</p>
+      </details>
+    </section>
+
+    <section id="local-servers">
+      <h2>Local servers</h2>
+      <details>
+        <summary>Why does a site fail to connect to my local model?</summary>
+        <p>Check that your local server (such as Ollama on <code>http://localhost:11434</code>) is running on the same device and that the page is loaded over <code>https:</code> or loopback <code>http:</code>.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

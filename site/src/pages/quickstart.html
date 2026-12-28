@@ -1,0 +1,44 @@
+<!--@meta { "title": "Quickstart", "description": "Install Inference Bridge in Chrome, Firefox, or Safari, configure a provider, and approve your first compatible web app.", "nav": "/quickstart/", "group": "Getting started", "icon": "book" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/">Overview</a> / <span>Quickstart</span></div>
+    <h1 id="content" tabindex="-1">Quickstart</h1>
+    <p class="lead">Install Inference Bridge, connect an AI provider you control, and approve compatible websites request by request.</p>
+    <div class="guide-meta">
+      <i data-icon="book"></i> Getting started <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+
+    <section id="install">
+      <h2><span>1</span> Install the extension</h2>
+      <p>Install Inference Bridge for your browser from the <a href="https://chromewebstore.google.com/detail/inference-bridge/ekjldffogogadhfhgkibgkfdhhikfamd">Chrome Web Store <i data-icon="external"></i></a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/inference-bridge/">Firefox Add-ons <i data-icon="external"></i></a>, or the <a href="https://apps.apple.com/us/app/inference-bridge/id6836825154">App Store for Safari <i data-icon="external"></i></a>.</p>
+      <aside class="note">
+        <h3><i data-icon="shield"></i> Safari extension activation</h3>
+        <p>On macOS, open the Inference Bridge app and enable it in <b>Safari → Settings → Extensions</b>. On iOS and iPadOS, enable it under <b>Settings → Apps → Safari → Extensions → Inference Bridge</b>.</p>
+      </aside>
+    </section>
+
+    <section id="configure">
+      <h2><span>2</span> Configure a provider</h2>
+      <p>Click the Inference Bridge toolbar icon to open <b>Options → Providers</b>, pick a local or cloud provider, and save your default model.</p>
+      <ul>
+        <li><a href="/providers/google-ai-studio/">Google AI Studio</a> — free-tier API key option for Gemini models across Chrome, Firefox, and Safari.</li>
+        <li><a href="/providers/ollama/">Ollama (local)</a> — run local models on your machine in Chrome or Firefox with no API key.</li>
+        <li><a href="/providers/ollama-cloud/">Ollama Cloud</a> or <a href="/providers/payperq/">PayPerQ</a> — hosted catalogs with one key.</li>
+        <li><a href="/providers/openai-compatible/">Custom servers</a> — connect LM Studio, llama.cpp, vLLM, or hosted gateways.</li>
+      </ul>
+    </section>
+
+    <section id="approve">
+      <h2><span>3</span> Approve a website</h2>
+      <p>When a compatible web app calls <code>window.inference.request()</code>, Inference Bridge opens a prompt showing the site origin, requested capability, and selected provider. Choose <b>Allow once</b>, <b>Always allow</b>, or <b>Deny</b>. Review or revoke remembered grants anytime in <b>Options → Site access</b>.</p>
+    </section>
+
+    <section id="chat">
+      <h2><span>4</span> Built-in chat</h2>
+      <p>You can also use Inference Bridge directly without visiting an app: right-click the toolbar icon and choose <b>Open Side Panel</b> (Chrome) or <b>Open Chat</b> (Firefox), or click <b>Open Chat</b> in Options (on Safari and Firefox for Android, chat opens in a tab). History stays locally in your browser.</p>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

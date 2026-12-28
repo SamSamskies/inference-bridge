@@ -1,0 +1,42 @@
+<!--@meta { "title": "Ollama Cloud setup", "description": "Connect standalone Ollama Cloud models to Inference Bridge with an Ollama account API key.", "nav": "/providers/", "group": "Provider setup", "icon": "cloud" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Ollama Cloud</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>Ollama Cloud</em></h1>
+    <p class="lead">Run hosted Ollama models directly over HTTPS across Chrome, Firefox, and Safari—no local Ollama installation needed.</p>
+    <div class="guide-meta">
+      <i data-icon="cloud"></i> Cloud provider <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+    <!--@provider-meta:ollama-cloud-->
+
+    <section id="api-key">
+      <h2><span>1</span> Create an Ollama account API key</h2>
+      <p>Sign in to <a href="https://ollama.com/settings/keys">Ollama Settings → Keys <i data-icon="external"></i></a> and generate an API key.</p>
+    </section>
+
+    <section id="connect">
+      <h2><span>2</span> Connect in Inference Bridge</h2>
+      <p>Open <b>Options → Providers</b>, select <b>Ollama Cloud</b> (not Ollama local server), paste your Ollama account key, and choose an exact model ID from the catalog.</p>
+      <aside class="note">
+        <h3><i data-icon="cloud"></i> Use exact cloud model IDs</h3>
+        <p>Ollama Cloud uses exact catalog IDs from <code>ollama.com/api/tags</code> rather than local <code>:cloud</code> aliases.</p>
+      </aside>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> Capabilities &amp; isolation</h2>
+      <p>Ollama Cloud stores its own key, default model, and site permissions independently from local Ollama. Depending on model metadata from <code>/api/show</code>, it supports chat, function tools, hosted web search, typed decisions, and WAV speech operations.</p>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Authentication or plan limit error</summary>
+        <p>Verify your key at <a href="https://ollama.com/settings/keys">ollama.com/settings/keys <i data-icon="external"></i></a> and check your Ollama account plan or usage credits.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

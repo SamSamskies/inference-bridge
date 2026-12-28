@@ -53,6 +53,9 @@ run("git", [
   `--add-file=${infoPath}`,
   `--output=${outZip}`,
   "HEAD",
+  "--",
+  ".",
+  ":(exclude)site",
 ]);
 
 console.log(`Created ${outZip}`);

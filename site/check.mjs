@@ -1,0 +1,231 @@
+// Build and verification script for the Inference Bridge static site.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { listProviders } from "../src/providers/registry.js";
+import { COMPAT_PRESETS } from "../ui/compat-presets.js";
+import { buildSite, ROUTES } from "./build.mjs";
+import { createHighlighterInstance, renderMarkdown } from "./lib/markdown.mjs";
+
+const SITE_DIR = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = dirname(SITE_DIR);
+const DIST_DIR = join(SITE_DIR, "dist");
+
+const EXPECTED_ASSETS = [
+  "assets/styles.css",
+  "assets/site.js",
+  "assets/providers.js",
+  "assets/bridge.png",
+  "assets/chrome.png",
+  "assets/firefox.png",
+  "assets/safari.png",
+  "assets/day.png",
+  "assets/night.png",
+  "assets/ridge-day.png",
+  "assets/ridge-night.png",
+  "assets/dm-sans.woff2",
+  "assets/fraunces.woff2",
+  "assets/openai.svg",
+  "assets/anthropic.svg",
+  "assets/gemini-color.svg",
+  "assets/ollama.svg",
+  "assets/openrouter.svg",
+  "assets/payperq.webp",
+  "search-index.json",
+];
+
+const PLACEHOLDER_RE =
+  /·\s*mockup|design mockup|placeholder copy|placeholder apps|sample guide|lorem ipsum/i;
+
+const buildResult = await buildSite();
+assert.equal(buildResult.routes, 11, "Expected 11 built routes");
+
+for (const entry of ROUTES) {
+  const outPath = join(DIST_DIR, entry.out);
+  assert.ok(existsSync(outPath), `Missing built route file: ${entry.out}`);
+  assert.ok(statSync(outPath).size > 0, `Empty built route file: ${entry.out}`);
+}
+
+for (const rel of EXPECTED_ASSETS) {
+  const fullPath = join(DIST_DIR, rel);
+  assert.ok(existsSync(fullPath), `Missing built asset: ${rel}`);
+  assert.ok(statSync(fullPath).size > 0, `Empty built asset: ${rel}`);
+}
+
+const searchIndex = JSON.parse(readFileSync(join(DIST_DIR, "search-index.json"), "utf8"));
+assert.ok(Array.isArray(searchIndex) && searchIndex.length >= ROUTES.length, "Expected search index entries");
+for (const entry of ROUTES) {
+  assert.ok(
+    searchIndex.some((item) => item.url === entry.route || item.url.startsWith(`${entry.route}#`)),
+    `Missing search-index entry for route ${entry.route}`
+  );
+}
+assert.ok(
+  searchIndex.some((item) => item.url === "/privacy/#permissions"),
+  "Expected /privacy/#permissions in search-index.json"
+);
+assert.ok(
+  searchIndex.some((item) => item.url === "/providers/ollama/#connect"),
+  "Expected /providers/ollama/#connect in search-index.json"
+);
+
+const routeToFile = new Map(ROUTES.map((entry) => [entry.route, entry.out]));
+const pageIds = new Map();
+const pageHtml = new Map();
+
+for (const entry of ROUTES) {
+  const html = readFileSync(join(DIST_DIR, entry.out), "utf8");
+  pageHtml.set(entry.route, html);
+  const ids = new Set();
+  for (const match of html.matchAll(/\bid="([^"]+)"/g)) {
+    assert.equal(ids.has(match[1]), false, `${entry.out}: duplicate id="${match[1]}"`);
+    ids.add(match[1]);
+  }
+  pageIds.set(entry.route, ids);
+
+  assert.equal(/<!--@[a-zA-Z0-9_:-]+-->/.test(html), false, `${entry.out}: unresolved template token`);
+  assert.equal(/data-icon="/.test(html), false, `${entry.out}: unresolved data-icon slot`);
+  assert.equal(/data-lang="[^"]+"/.test(html), false, `${entry.out}: unresolved data-lang attribute`);
+  assert.equal(/href="#"/.test(html), false, `${entry.out}: dead href="#"`);
+  assert.equal(PLACEHOLDER_RE.test(html), false, `${entry.out}: leftover mockup/placeholder text`);
+  assert.match(html, /<title>[^<]+<\/title>/, `${entry.out}: missing non-empty title`);
+  assert.match(html, /<meta name="description" content="[^"]+">/, `${entry.out}: missing meta description`);
+}
+
+for (const [route, html] of pageHtml) {
+  for (const match of html.matchAll(/\b(?:href|src)="(\/[^"]*)"/g)) {
+    const rawTarget = match[1];
+    const [pathname, hash] = rawTarget.split("#");
+    if (pathname.startsWith("/assets/") || pathname.endsWith(".json")) {
+      const assetPath = join(DIST_DIR, pathname.slice(1));
+      assert.ok(existsSync(assetPath), `${route}: missing asset ${rawTarget}`);
+      assert.ok(statSync(assetPath).size > 0, `${route}: empty asset ${rawTarget}`);
+      continue;
+    }
+    const targetRoute = pathname.endsWith("/") ? pathname : `${pathname}/`;
+    assert.ok(routeToFile.has(targetRoute), `${route}: unknown internal route ${rawTarget}`);
+    if (hash) {
+      assert.ok(pageIds.get(targetRoute).has(hash), `${route}: broken fragment ${rawTarget}`);
+    }
+  }
+
+  for (const match of html.matchAll(/\bhref="#([^"]+)"/g)) {
+    const hash = match[1];
+    assert.ok(pageIds.get(route).has(hash), `${route}: broken local fragment #${hash}`);
+  }
+}
+
+// Verify Shiki syntax highlighting ran on the Ollama guide code block.
+assert.match(
+  pageHtml.get("/providers/ollama/"),
+  /<div class="snippet">\s*<pre><code[^>]*><span style="color:#/i,
+  "Ollama guide bash snippet should be Shiki-highlighted"
+);
+
+// Verify extension metadata sync against manifest.json, registry.js, compat-presets.js, and PRIVACY.md.
+const manifest = JSON.parse(readFileSync(join(REPO_ROOT, "manifest.json"), "utf8"));
+assert.ok(
+  pageHtml.get("/").includes(`Inference Bridge v${manifest.version}`),
+  `Landing footer should reflect manifest.json version v${manifest.version}`
+);
+
+const providersHtml = pageHtml.get("/providers/");
+for (const provider of listProviders()) {
+  assert.ok(
+    providersHtml.includes(provider.label),
+    `/providers/ missing built-in provider label "${provider.label}"`
+  );
+}
+assert.ok(providersHtml.includes("OpenAI-compatible"), "/providers/ missing OpenAI-compatible card");
+assert.equal(
+  [...providersHtml.matchAll(/data-provider-id="/g)].length,
+  9,
+  "Expected 9 provider cards on /providers/"
+);
+
+const compatHtml = pageHtml.get("/providers/openai-compatible/");
+for (const preset of COMPAT_PRESETS) {
+  assert.ok(
+    compatHtml.includes(preset.name),
+    `/providers/openai-compatible/ missing preset "${preset.name}"`
+  );
+}
+
+const privacyMd = readFileSync(join(REPO_ROOT, "PRIVACY.md"), "utf8");
+const privacyUpdated = privacyMd.match(/^\*\*Last updated:\*\*\s*(.+)$/m)?.[1]?.trim();
+const privacyHtml = pageHtml.get("/privacy/");
+assert.ok(privacyUpdated && privacyHtml.includes(privacyUpdated), "/privacy/ missing PRIVACY.md Last updated date");
+assert.ok(pageIds.get("/privacy/").has("permissions"), "/privacy/ missing #permissions section");
+
+// Verify extension packaging isolation.
+const packageScript = readFileSync(join(REPO_ROOT, "scripts", "package.mjs"), "utf8");
+const runtimeDirsMatch = packageScript.match(/const RUNTIME_DIRS = \[([^\]]+)\]/);
+assert.ok(runtimeDirsMatch, "Could not locate RUNTIME_DIRS in scripts/package.mjs");
+assert.equal(runtimeDirsMatch[1].includes('"site"'), false, "scripts/package.mjs must not include site in RUNTIME_DIRS");
+
+const firefoxSourceScript = readFileSync(
+  join(REPO_ROOT, "scripts", "package-firefox-source.mjs"),
+  "utf8"
+);
+assert.ok(
+  firefoxSourceScript.includes(":(exclude)site"),
+  "scripts/package-firefox-source.mjs must exclude site/"
+);
+
+const archiveResult = spawnSync(
+  "git",
+  ["archive", "--format=tar", "HEAD", "--", ".", ":(exclude)site"],
+  { cwd: REPO_ROOT, encoding: null, maxBuffer: 64 * 1024 * 1024 }
+);
+assert.equal(archiveResult.status, 0, "git archive with :(exclude)site failed");
+const tarList = spawnSync("tar", ["-tf", "-"], {
+  input: archiveResult.stdout,
+  encoding: "utf8",
+});
+assert.equal(tarList.status, 0, "tar -tf failed on git archive output");
+const archivedFiles = tarList.stdout.split(/\r?\n/).filter(Boolean);
+assert.ok(archivedFiles.includes("manifest.json"), "git archive must still include manifest.json");
+assert.equal(
+  archivedFiles.some((file) => file === "site" || file.startsWith("site/")),
+  false,
+  "git archive output must not include site/"
+);
+
+// Verify zero client-side framework dependencies in site/package.json.
+const sitePkg = JSON.parse(readFileSync(join(SITE_DIR, "package.json"), "utf8"));
+assert.equal(sitePkg.dependencies, undefined, "site/package.json must not declare runtime dependencies");
+assert.deepEqual(
+  Object.keys(sitePkg.devDependencies || {}).sort(),
+  ["marked", "shiki"],
+  "site/package.json devDependencies should contain only build-only packages (marked, shiki)"
+);
+
+// Direct self-test of renderMarkdown + Shiki.
+const highlighter = await createHighlighterInstance();
+try {
+  const sample = [
+    "## Sample Section",
+    "",
+    "| Col A | Col B |",
+    "| --- | --- |",
+    "| `foo` | bar |",
+    "",
+    "```ts",
+    "const x: string = 'ok';",
+    "```",
+  ].join("\n");
+  const { html, headings } = renderMarkdown(sample, { highlighter });
+  assert.equal(headings.length, 1);
+  assert.equal(headings[0].id, "sample-section");
+  assert.match(html, /<h2 id="sample-section"/);
+  assert.match(html, /<div class="table-wrap"/);
+  assert.match(html, /<span style="color:#/);
+} finally {
+  highlighter.dispose();
+}
+
+console.log(
+  `site check passed: ${buildResult.routes} routes, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), and packaging isolation verified.`
+);
