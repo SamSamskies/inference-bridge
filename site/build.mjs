@@ -188,11 +188,11 @@ function extractSearchEntries(fullHtml, meta, route) {
       icon: meta.icon ?? "book",
       url,
       excerpt: excerpt || meta.description || meta.title,
-      text: `${meta.title} ${title} ${text}`.slice(0, 2500),
+      text: `${meta.title} ${title} ${text}`,
     });
   }
 
-  const pageText = stripTags(pageHtml).slice(0, 1800);
+  const pageText = stripTags(pageHtml);
   entries.unshift({
     title: meta.title,
     page: meta.title,
@@ -200,7 +200,7 @@ function extractSearchEntries(fullHtml, meta, route) {
     icon: meta.icon ?? "book",
     url: route,
     excerpt: meta.description ?? meta.title,
-    text: `${meta.title} ${meta.description ?? ""} ${pageText}`.slice(0, 2000),
+    text: `${meta.title} ${meta.description ?? ""} ${pageText}`,
   });
 
   return entries;

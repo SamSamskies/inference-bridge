@@ -79,6 +79,32 @@ assert.equal(
   "FAQ page-level search text must not include shared docs sidebar labels"
 );
 
+const privacySummaryEntry = searchIndex.find((item) => item.url === "/privacy/#summary");
+assert.ok(privacySummaryEntry, "Expected /privacy/#summary in search-index.json");
+assert.match(
+  privacySummaryEntry.text,
+  /biometric/i,
+  "Privacy summary search text must include later section content such as biometric voice data"
+);
+
+const privacyThirdPartiesEntry = searchIndex.find(
+  (item) => item.url === "/privacy/#data-sent-to-third-parties"
+);
+assert.ok(privacyThirdPartiesEntry, "Expected /privacy/#data-sent-to-third-parties in search-index.json");
+assert.match(
+  privacyThirdPartiesEntry.text,
+  /PayPerQ/,
+  "Privacy third-party search text must include later provider details such as PayPerQ"
+);
+
+const providersPageEntry = searchIndex.find((item) => item.url === "/providers/");
+assert.ok(providersPageEntry, "Expected /providers/ page-level search entry");
+assert.match(
+  providersPageEntry.text,
+  /Capability overview/,
+  "Providers page-level search text must include the capability overview"
+);
+
 const routeToFile = new Map(ROUTES.map((entry) => [entry.route, entry.out]));
 const pageIds = new Map();
 const pageHtml = new Map();
