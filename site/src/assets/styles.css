@@ -160,6 +160,14 @@ footer small { color: var(--muted); }
   max-width: min(36vw, 515px);
   margin: 24px 0 30px;
 }
+.hero .hero-compat {
+  margin: 14px 0 0;
+  font-size: .88rem;
+  line-height: 1.5;
+  letter-spacing: 0;
+  max-width: min(40vw, 520px);
+  color: var(--muted);
+}
 .installs { display: flex; gap: 10px; }
 .installs a, dialog [data-install-links] a {
   display: flex;
@@ -195,8 +203,8 @@ footer small { color: var(--muted); }
   padding: 14px;
 }
 .sample, .apps li > .icon, .note { background-color: var(--wash); }
-.steps li:nth-child(2) .sample, .apps li:nth-child(2) > .icon, .key-note { background-color: light-dark(#fbefd6, #3b3426); }
-.steps li:last-child .sample, .apps li:last-child > .icon { background-color: light-dark(#e5eff3, #243d4b); }
+.steps li:nth-child(2) .sample, .apps li:nth-child(3n + 2) > .icon, .key-note { background-color: light-dark(#fbefd6, #3b3426); }
+.steps li:last-child .sample, .apps li:nth-child(3n) > .icon { background-color: light-dark(#e5eff3, #243d4b); }
 .widget {
   width: min(100%, 260px);
   background: var(--card);
@@ -483,6 +491,7 @@ dialog small { margin-left: auto; color: var(--muted); font-weight: 450; }
   .wrap { width: 90%; }
   .hero { padding-bottom: 13vw; }
   .hero p { max-width: 39vw; }
+  .hero .hero-compat { max-width: 44vw; }
   .installs a { padding: 12px 14px; font-size: .94rem; }
   .partners .wrap { gap: 3%; }
   .partners li { font-size: 1rem; }
@@ -502,6 +511,7 @@ dialog small { margin-left: auto; color: var(--muted); font-weight: 450; }
   .bar nav { gap: 16px; }
   .actions { gap: 6px; }
   .hero p { max-width: 42vw; }
+  .hero .hero-compat { max-width: 46vw; }
   .installs .add { display: none; }
   .directory-heading::before { background-size: 50% auto; }
 }
@@ -529,6 +539,7 @@ dialog small { margin-left: auto; color: var(--muted); font-weight: 450; }
   .hero::before { right: 0; background-size: 166% auto; background-position: 100% bottom; }
   .hero h1 { font-size: clamp(2.95rem, 13.4vw, 4.3rem); }
   .hero p { font-size: 1rem; margin: 18px auto 24px; max-width: 410px; }
+  .hero .hero-compat { font-size: .86rem; margin: 14px auto 0; max-width: 410px; }
   .installs { justify-content: center; }
   .installs a { font-size: .89rem; }
   .partners .wrap { padding-block: 26px; }

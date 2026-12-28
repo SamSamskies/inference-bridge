@@ -11,32 +11,41 @@
 
     <section id="install">
       <h2><span>1</span> Install the extension</h2>
-      <p>Install Inference Bridge for your browser from the <a href="https://chromewebstore.google.com/detail/inference-bridge/ekjldffogogadhfhgkibgkfdhhikfamd">Chrome Web Store <i data-icon="external"></i></a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/inference-bridge/">Firefox Add-ons <i data-icon="external"></i></a>, or the <a href="https://apps.apple.com/us/app/inference-bridge/id6836825154">App Store for Safari <i data-icon="external"></i></a>.</p>
+      <p>Install Inference Bridge for your browser from the <a href="https://chromewebstore.google.com/detail/inference-bridge/ekjldffogogadhfhgkibgkfdhhikfamd">Chrome Web Store <i data-icon="external"></i></a> (desktop), <a href="https://addons.mozilla.org/en-US/firefox/addon/inference-bridge/">Firefox Add-ons <i data-icon="external"></i></a> (desktop Firefox 140+ and Firefox for Android 142+), or the <a href="https://apps.apple.com/us/app/inference-bridge/id6836825154">App Store for Safari <i data-icon="external"></i></a> (macOS 15+ / Safari 18+ and iOS/iPadOS 18+).</p>
       <aside class="note">
-        <h3><i data-icon="shield"></i> Safari extension activation</h3>
-        <p>On macOS, open the Inference Bridge app and enable it in <b>Safari → Settings → Extensions</b>. On iOS and iPadOS, enable it under <b>Settings → Apps → Safari → Extensions → Inference Bridge</b>.</p>
+        <h3><i data-icon="shield"></i> Browser activation &amp; platform notes</h3>
+        <p><b>Safari on macOS:</b> Open <b>Inference Bridge</b>, click <b>Quit and Open Safari Settings…</b> (or open <b>Safari → Settings → Extensions</b>), enable <b>Inference Bridge</b>, and grant Safari website access (per site or for all websites — each site still requires Bridge approval).</p>
+        <p><b>Safari on iOS &amp; iPadOS:</b> Enable the extension and website access under <b>Settings → Apps → Safari → Extensions → Inference Bridge</b>. Across Safari, only hosted cloud providers and <code>https://</code> custom servers are available.</p>
+        <p><b>Firefox:</b> Extensions are unavailable in private windows. On Firefox for Android, approval prompts and built-in chat open in browser tabs.</p>
       </aside>
     </section>
 
     <section id="configure">
       <h2><span>2</span> Configure a provider</h2>
-      <p>Click the Inference Bridge toolbar icon to open <b>Options → Providers</b>, pick a local or cloud provider, and save your default model.</p>
+      <p>Click the Inference Bridge toolbar icon to open <b>Options → Providers</b>, pick a <b>Default provider</b> and <b>Default model</b>, paste an API key if needed, and click <b>Save</b>. You can also configure separate defaults under <b>Options → Speech</b> and <b>Options → Decisions</b>, or override <b>Chat reasoning effort</b>.</p>
       <ul>
         <li><a href="/providers/google-ai-studio/">Google AI Studio</a> — free-tier API key option for Gemini models across Chrome, Firefox, and Safari.</li>
         <li><a href="/providers/ollama/">Ollama (local)</a> — run local models on your machine in Chrome or Firefox with no API key.</li>
         <li><a href="/providers/ollama-cloud/">Ollama Cloud</a> or <a href="/providers/payperq/">PayPerQ</a> — hosted catalogs with one key.</li>
-        <li><a href="/providers/openai-compatible/">Custom servers</a> — connect LM Studio, llama.cpp, vLLM, or hosted gateways.</li>
+        <li><a href="/providers/openai-compatible/">Custom servers</a> — connect LM Studio, llama.cpp, vLLM, or hosted <code>https://</code> gateways.</li>
+        <li><a href="/providers/">OpenAI, Anthropic, OpenRouter &amp; Chrome On-device</a> — add cloud API keys or click <b>Install</b> for Chrome’s built-in Prompt API model.</li>
       </ul>
     </section>
 
+    <section id="try-app">
+      <h2><span>3</span> Try a compatible web app</h2>
+      <p>Open any compatible web app over <code>https://</code> or loopback <code>http://</code> — no GitHub account required. Launch a live chat, vision, tool, decision, or speech demo from the <a href="https://samsamskies.github.io/inference-provider-api/">IPA examples gallery <i data-icon="external"></i></a> or browse <a href="/apps/">Compatible apps</a>.</p>
+    </section>
+
     <section id="approve">
-      <h2><span>3</span> Approve a website</h2>
-      <p>When a compatible web app calls <code>window.inference.request()</code>, Inference Bridge opens a prompt showing the site origin, requested capability, and selected provider. Choose <b>Allow once</b>, <b>Always allow</b>, or <b>Deny</b>. Review or revoke remembered grants anytime in <b>Options → Site access</b>.</p>
+      <h2><span>4</span> Approve the site</h2>
+      <p>When a page calls <code>window.inference.request()</code>, Inference Bridge opens a prompt showing <b>Permission request for</b> that exact origin alongside a <b>Request preview</b> and any requested <b>Tools</b> or <b>Images</b>. You can switch <b>Provider</b>, <b>Model</b>, <b>Voice</b>, or <b>Advanced options → Reasoning effort for this site</b>, then choose <b>Allow</b> or <b>Deny</b>. Check <b>Remember for this site</b> before clicking to always allow that capability or never allow the site again.</p>
+      <p>Approvals open in a popup window on Chrome, desktop Firefox, and macOS Safari, and in a tab on iOS/iPadOS Safari and Firefox for Android. Plain-chat grants never authorize tools, hosted search, images, decisions, or speech — and <b>Allow</b> stays disabled if the chosen provider lacks an API key or requested capability. Review, edit, revoke, or unblock origins anytime in <b>Options → Site access</b>.</p>
     </section>
 
     <section id="chat">
-      <h2><span>4</span> Built-in chat</h2>
-      <p>You can also use Inference Bridge directly without visiting an app: right-click the toolbar icon and choose <b>Open Side Panel</b> (Chrome) or <b>Open Chat</b> (Firefox), or click <b>Open Chat</b> in Options (on Safari and Firefox for Android, chat opens in a tab). History stays locally in your browser.</p>
+      <h2><span>5</span> Optional: Built-in chat</h2>
+      <p>You can also use Inference Bridge directly without visiting a website: right-click the toolbar icon and choose <b>Open Side Panel</b> (Chrome) or <b>Open Chat</b> (desktop Firefox), or click <b>Open Chat</b> in Options (on Safari and Firefox for Android, chat opens in a browser tab). Conversations and image attachments stay in your browser’s local IndexedDB, never read the active webpage, and never grant websites access.</p>
     </section>
 
     <span class="sr-only" id="copy-status" role="status"></span>

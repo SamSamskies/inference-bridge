@@ -1,43 +1,105 @@
-<!--@meta { "title": "Troubleshooting & FAQ", "description": "Answers to common questions about API keys, local servers, browser compatibility, and site permissions in Inference Bridge.", "nav": "", "group": "Help", "icon": "help" } -->
+<!--@meta { "title": "Troubleshooting & FAQ", "description": "Practical answers for connectivity, API keys, provider errors, local servers and CORS, and browser compatibility in Inference Bridge.", "nav": "", "group": "Help", "icon": "help" } -->
 <main class="wrap docs">
   <!--@sidebar-->
+  <nav class="toc" aria-label="On this page">
+    <details open>
+      <summary>On this page</summary>
+      <a href="#connectivity">Connectivity</a>
+      <a href="#api-keys">API keys</a>
+      <a href="#provider-errors">Provider errors</a>
+      <a href="#local-servers">Local servers &amp; CORS</a>
+      <a href="#browsers">Browser compatibility</a>
+    </details>
+  </nav>
   <article>
     <div class="crumbs"><a href="/">Overview</a> / <span>Troubleshooting &amp; FAQ</span></div>
     <h1 id="content" tabindex="-1">Troubleshooting &amp; <em>FAQ</em></h1>
-    <p class="lead">Common questions about provider connections, browser differences, and site permissions.</p>
+    <p class="lead">Practical answers for connectivity, API keys, provider errors, local servers, and browser compatibility.</p>
     <div class="guide-meta">
       <i data-icon="help"></i> Help <span>·</span> Chrome, Firefox &amp; Safari
     </div>
 
-    <section id="permissions">
-      <h2>Permissions &amp; keys</h2>
+    <section id="connectivity">
+      <h2>Connectivity &amp; site detection</h2>
       <details>
-        <summary>Can websites read my API keys?</summary>
-        <p>No. Keys are stored in extension storage and read only inside the extension background worker. Websites receive responses, never credentials.</p>
+        <summary>Why doesn’t a website detect <code>window.inference</code>?</summary>
+        <p>Inference Bridge injects <code>window.inference</code> only into top-level secure contexts (<code>https:</code> or loopback <code>http:</code>), never <code>file:</code> URLs, non-loopback <code>http:</code> pages, or embedded iframes. On Safari, also verify you enabled the extension and granted Safari website access in Safari Settings (macOS) or iOS/iPadOS Settings.</p>
       </details>
       <details>
-        <summary>How do I revoke a website’s permission?</summary>
-        <p>Open <b>Options → Site access</b> to inspect and revoke chat, decisions, transcription, or synthesis grants per website origin.</p>
+        <summary>Why does Options show “Grant host access” or prompt for permission?</summary>
+        <p>Custom <a href="/providers/openai-compatible/">OpenAI-compatible servers</a> request optional host permission when saved, and Safari or Firefox may also require confirming host access for built-in cloud providers. Clicking <b>Grant host access</b> restores access; revoking a host permission in browser settings aborts active streams.</p>
+      </details>
+      <details>
+        <summary>Why do image or audio URLs fail with <code>invalid_request</code>?</summary>
+        <p>When a website passes an image or transcription media <code>url</code>, the page itself fetches that URL under the page’s CORS rules before sending bytes to the extension. If the remote host blocks cross-origin requests, switch to an uploaded file or <code>Blob</code>.</p>
       </details>
     </section>
 
-    <section id="browsers">
-      <h2>Browser compatibility</h2>
+    <section id="api-keys">
+      <h2>API keys &amp; accounts</h2>
       <details>
-        <summary>Why are Chrome On-device or local Ollama missing in Safari?</summary>
-        <p>Safari extensions on macOS, iOS, and iPadOS do not have Chrome’s Prompt API or loopback <code>Origin</code> header stripping, so Safari supports hosted cloud providers and remote <code>https://</code> OpenAI-compatible servers.</p>
+        <summary>Can websites read my API keys?</summary>
+        <p>No. Keys are stored in local extension storage (unencrypted by Bridge) and read only inside the extension background worker. In Chrome, Bridge restricts storage to <code>TRUSTED_CONTEXTS</code> so content scripts cannot read settings either. Websites receive responses, never credentials.</p>
       </details>
       <details>
-        <summary>Does Firefox support local Ollama?</summary>
-        <p>Yes. Desktop Firefox and Firefox for Android support local Ollama as well as cloud providers and HTTPS or loopback custom servers. Firefox extensions are unavailable in private windows.</p>
+        <summary>Do I need an Inference Bridge account?</summary>
+        <p>No. Inference Bridge has no account system or backend server. You configure your own local model or bring keys for providers such as <a href="/providers/google-ai-studio/">Google AI Studio</a>, OpenAI, Anthropic, OpenRouter, <a href="/providers/ollama-cloud/">Ollama Cloud</a>, or <a href="/providers/payperq/">PayPerQ</a> under <b>Options → Providers</b>.</p>
+      </details>
+      <details>
+        <summary>Why does a provider return an authentication, quota, or billing error?</summary>
+        <p>Confirm the key under <b>Options → Providers</b> is valid and active for API usage. Consumer subscriptions (such as consumer Google AI plans) are separate from API billing, and Ollama Cloud typed decisions require a paid plan or usage credits. Also note that local <a href="/providers/ollama/">Ollama</a> and <a href="/providers/ollama-cloud/">Ollama Cloud</a> use separate keys.</p>
+      </details>
+    </section>
+
+    <section id="provider-errors">
+      <h2>Provider errors &amp; approvals</h2>
+      <details>
+        <summary>Why is the Allow button disabled in the approval prompt?</summary>
+        <p>Bridge fails closed when the selected provider is missing an API key or cannot satisfy the request — for example, when an app asks for hosted <code>web_search</code>, image output, native decision images, or an audio format the provider does not support. Choose a capable provider in the prompt or add the missing key in Options.</p>
+      </details>
+      <details>
+        <summary>Why did a remembered site ask for permission again?</summary>
+        <p>Grants are scoped by exact origin and capability. Plain-chat approval does not cover function tools, hosted <code>web_search</code>, images, typed decisions, transcription, or synthesis, and adding new tools to a page also triggers fresh approval. Review or revoke grants anytime in <b>Options → Site access</b>.</p>
+      </details>
+      <details>
+        <summary>Why did my PayPerQ <code>:online</code> model or expired Firefox prompt fail?</summary>
+        <p>PayPerQ rejects <code>:online</code> model suffixes so hosted <code>web_search</code> stays behind the tool approval boundary. In Firefox, if an event page unloads while an approval popup is open, close the orphaned prompt and trigger the request again from the page.</p>
       </details>
     </section>
 
     <section id="local-servers">
-      <h2>Local servers</h2>
+      <h2>Local servers &amp; CORS</h2>
+      <details>
+        <summary>Do I need to configure <code>OLLAMA_ORIGINS</code> for local Ollama?</summary>
+        <p>Usually no in Chrome or Firefox. Inference Bridge strips extension <code>Origin</code> and <code>Referer</code> headers on loopback requests automatically so local servers like <a href="/providers/ollama/">Ollama</a> (<code>http://localhost:11434</code>) and local <a href="/providers/openai-compatible/">custom servers</a> accept requests without widening CORS. Remote HTTPS servers never receive header stripping.</p>
+      </details>
       <details>
         <summary>Why does a site fail to connect to my local model?</summary>
-        <p>Check that your local server (such as Ollama on <code>http://localhost:11434</code>) is running on the same device and that the page is loaded over <code>https:</code> or loopback <code>http:</code>.</p>
+        <p>Confirm the local server is running on the same device, check that its address matches (<code>http://localhost:11434</code> for Ollama or the URL saved under <b>Options → Providers → OpenAI-compatible servers</b>), and verify the page is loaded over <code>https:</code> or loopback <code>http:</code>.</p>
+      </details>
+      <details>
+        <summary>Why is my HTTP custom server rejected in Firefox or Safari?</summary>
+        <p>Firefox allows plain <code>http://</code> only for localhost/loopback addresses and requires <code>https://</code> for all other custom servers. Safari accepts <code>https://</code> custom servers only. On Firefox for Android, local Ollama works only when an Ollama server is running on the Android device itself; otherwise use <a href="/providers/ollama-cloud/">Ollama Cloud</a> or another hosted provider.</p>
+      </details>
+    </section>
+
+    <section id="browsers">
+      <h2>Browser &amp; platform compatibility</h2>
+      <details>
+        <summary>Which browser versions are supported?</summary>
+        <p>Inference Bridge supports Chrome (desktop), Firefox 140+ (desktop) and Firefox for Android 142+, and Safari 18+ on macOS 15+ and iOS/iPadOS 18+. See the <a href="/quickstart/#install">Quickstart install guide</a> for activation steps on each platform.</p>
+      </details>
+      <details>
+        <summary>Why are Chrome On-device and local Ollama missing in Safari?</summary>
+        <p>Safari extensions on macOS, iOS, and iPadOS do not provide Chrome’s Prompt API, and WebKit does not strip <code>Origin</code> headers on loopback extension fetches. Safari therefore supports hosted cloud providers and remote <code>https://</code> OpenAI-compatible servers only.</p>
+      </details>
+      <details>
+        <summary>How do I use Chrome On-device chat, tools, and decisions?</summary>
+        <p>In supported Chrome installations, choose <b>On-device</b> under <b>Options → Providers</b> and click <b>Install</b> to download the browser’s model (status appears at <code>chrome://on-device-internals</code>). Function tools require enabling <code>chrome://flags/#prompt-api-tool-use</code>. On-device typed decisions use a separate model installed under <b>Options → Decisions → Install decision model</b>.</p>
+      </details>
+      <details>
+        <summary>Where do approvals and built-in chat open on mobile and Safari?</summary>
+        <p>Built-in chat opens in Chrome’s Side Panel, desktop Firefox’s sidebar (<b>Open Chat</b>), or a browser tab on Safari and Firefox for Android (via <b>Open Chat</b> in Options). Approvals open in a popup on Chrome, desktop Firefox, and macOS Safari, and in a tab on iOS/iPadOS Safari and Firefox for Android. Firefox extensions are unavailable in private windows.</p>
       </details>
     </section>
 
