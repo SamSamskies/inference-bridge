@@ -174,6 +174,30 @@ assert.equal(
   "Expected static setup-note disclosures for providers without a guide page"
 );
 
+for (const provider of listProviders()) {
+  const cardMatch = providersHtml.match(
+    new RegExp(
+      `data-provider-id="${provider.id}"[\\s\\S]*?<div class="pills">([\\s\\S]*?)</div>`
+    )
+  );
+  assert.ok(cardMatch, `/providers/ missing card pills for "${provider.id}"`);
+  const pillsHtml = cardMatch[1];
+  if (provider.supportsFunctionTools) {
+    assert.match(
+      pillsHtml,
+      /<span>Tools(?: \(flag\))?<\/span>/,
+      `/providers/ card for "${provider.id}" should list Tools`
+    );
+  }
+  if (Array.isArray(provider.hostedTools) && provider.hostedTools.includes("web_search")) {
+    assert.match(
+      pillsHtml,
+      /<span>Web search<\/span>/,
+      `/providers/ card for "${provider.id}" should list Web search`
+    );
+  }
+}
+
 const compatHtml = pageHtml.get("/providers/openai-compatible/");
 for (const preset of COMPAT_PRESETS) {
   assert.ok(

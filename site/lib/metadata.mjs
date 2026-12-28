@@ -64,7 +64,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Curated Gemini & Gemma models",
     imageInput: "Verified models",
     imageOutput: "No",
-    pills: ["Chat", "Vision", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Vision", "Tools", "Web search", "Decisions", "Speech"],
   },
   openai: {
     name: "OpenAI",
@@ -76,7 +76,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Curated GPT models",
     imageInput: "Model-dependent (passthrough)",
     imageOutput: "GPT-4o / 4.1 / 5 / 6 / o3",
-    pills: ["Chat", "Image output", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Tools", "Image output", "Web search", "Decisions", "Speech"],
     setupNote:
       "Add your OpenAI API key in Options → Providers, pick a GPT model, and save. Audio transcription and synthesis use dedicated OpenAI models configured under Options → Speech.",
     setupLinkHref: "/privacy/#data-sent-to-third-parties",
@@ -124,7 +124,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Live /api/v1/models catalog",
     imageInput: "Catalog-gated",
     imageOutput: "Catalog-gated",
-    pills: ["Chat", "Tools", "Image output", "Decisions", "Speech"],
+    pills: ["Chat", "Tools", "Image output", "Web search", "Decisions", "Speech"],
     setupNote:
       "Enter an OpenRouter API key in Options → Providers, then pick any model from the live catalog or keep openrouter/auto.",
     setupLinkHref: "/privacy/#data-sent-to-third-parties",
@@ -152,7 +152,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Live /v1/models catalog",
     imageInput: "Catalog-gated",
     imageOutput: "No",
-    pills: ["Chat", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Tools", "Web search", "Decisions", "Speech"],
   },
   "openai-compatible": {
     name: "OpenAI-compatible",
