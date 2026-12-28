@@ -74,7 +74,7 @@ assert.ok(
 const faqPageEntry = searchIndex.find((item) => item.url === "/faq/");
 assert.ok(faqPageEntry, "Expected /faq/ page-level search entry");
 assert.equal(
-  /PayPerQ|Custom servers|Google AI Studio|Install Bridge|Choose a provider/.test(faqPageEntry.text),
+  /Browse docs|Provider setup|Choose a provider|Install Bridge/.test(faqPageEntry.text),
   false,
   "FAQ page-level search text must not include shared docs sidebar labels"
 );
@@ -237,6 +237,63 @@ const privacyUpdated = privacyMd.match(/^\*\*Last updated:\*\*\s*(.+)$/m)?.[1]?.
 const privacyHtml = pageHtml.get("/privacy/");
 assert.ok(privacyUpdated && privacyHtml.includes(privacyUpdated), "/privacy/ missing PRIVACY.md Last updated date");
 assert.ok(pageIds.get("/privacy/").has("permissions"), "/privacy/ missing #permissions section");
+assert.ok(pageIds.get("/privacy/").has("approval-flow"), "/privacy/ missing #approval-flow section");
+assert.ok(pageIds.get("/privacy/").has("security-model"), "/privacy/ missing #security-model section");
+assert.ok(pageIds.get("/privacy/").has("summary"), "/privacy/ missing #summary section");
+assert.ok(
+  pageIds.get("/privacy/").has("data-sent-to-third-parties"),
+  "/privacy/ missing #data-sent-to-third-parties section"
+);
+
+// Verify #182 launch copy requirements across core pages.
+const homeHtml = pageHtml.get("/");
+assert.match(homeHtml, /Firefox 140\+/, "Landing page should include Firefox platform version note");
+assert.match(homeHtml, /Safari/, "Landing page should include Safari platform compatibility note");
+assert.match(
+  homeHtml,
+  /Capabilities vary by provider, model, and browser/,
+  "Landing page should note provider capability differences"
+);
+
+const quickstartHtml = pageHtml.get("/quickstart/");
+assert.match(
+  quickstartHtml,
+  /Remember for this site/,
+  "Quickstart should match the approval UI's Remember for this site checkbox"
+);
+assert.ok(quickstartHtml.includes('href="/apps/"'), "Quickstart should link to /apps/");
+assert.ok(
+  quickstartHtml.includes("https://samsamskies.github.io/inference-provider-api/"),
+  "Quickstart should link to the IPA examples gallery"
+);
+
+for (const sectionId of ["connectivity", "api-keys", "provider-errors", "local-servers", "browsers"]) {
+  assert.ok(pageIds.get("/faq/").has(sectionId), `/faq/ missing #${sectionId} section`);
+}
+
+const appsHtml = pageHtml.get("/apps/");
+assert.ok(appsHtml.includes("https://inferenceproviderapi.com/"), "/apps/ should link to inferenceproviderapi.com");
+assert.ok(appsHtml.includes('href="/quickstart/"'), "/apps/ should link to /quickstart/");
+assert.ok(appsHtml.includes('href="/providers/"'), "/apps/ should link to /providers/");
+
+assert.match(providersHtml, /Synthesize \(MP3, WAV\)/, "/providers/ matrix should surface OpenAI MP3/WAV speech");
+assert.match(providersHtml, /Synthesize \(WAV\)/, "/providers/ matrix should surface WAV speech");
+assert.equal(
+  [...providersHtml.matchAll(/Transcribe \+ Synthesize \(WAV\) — model-dependent/g)].length,
+  2,
+  "/providers/ matrix should mark both local Ollama and Ollama Cloud speech as model-dependent"
+);
+assert.match(
+  privacyHtml,
+  /generated MP3 or WAV bytes/,
+  "/privacy/ should reflect OpenAI MP3 or WAV synthesis"
+);
+for (const id of ["openai", "openrouter", "ollama-cloud", "ppq"]) {
+  const cardMatch = providersHtml.match(
+    new RegExp(`data-provider-id="${id}"[\\s\\S]*?<div class="pills">([\\s\\S]*?)</div>`)
+  );
+  assert.ok(cardMatch && /<span>Vision<\/span>/.test(cardMatch[1]), `/providers/ card for "${id}" should list Vision`);
+}
 
 // Verify extension packaging isolation.
 const packageScript = readFileSync(join(REPO_ROOT, "scripts", "package.mjs"), "utf8");

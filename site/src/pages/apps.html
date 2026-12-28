@@ -1,38 +1,44 @@
-<!--@meta { "title": "Compatible apps", "description": "Explore web apps and patterns built on the Inference Provider API (IPA) that work with Inference Bridge.", "nav": "/apps/", "group": "Getting started", "icon": "note" } -->
+<!--@meta { "title": "Compatible apps", "description": "Try web apps built on the Inference Provider API (IPA) and explore the IPA ecosystem with Inference Bridge.", "nav": "/apps/", "group": "Getting started", "icon": "note" } -->
 <main class="wrap docs">
   <!--@sidebar-->
   <article>
     <div class="crumbs"><a href="/">Overview</a> / <span>Compatible apps</span></div>
     <h1 id="content" tabindex="-1">Compatible apps</h1>
-    <p class="lead">Web applications using the open Inference Provider API (IPA) work automatically with Inference Bridge once you approve each site.</p>
+    <p class="lead">Web applications built on the open Inference Provider API (IPA) connect to your local or cloud models through Inference Bridge once you approve each site.</p>
     <div class="guide-meta">
-      <i data-icon="note"></i> IPA Ecosystem <span>·</span> Zero app-side API keys
+      <i data-icon="note"></i> IPA Ecosystem <span>·</span> Bring your own provider
     </div>
 
-    <section id="how-apps-connect">
-      <h2><span>1</span> How apps connect</h2>
-      <p>Compatible pages detect <code>window.inference</code> in top-level secure contexts (<code>https:</code> or loopback <code>http:</code>). You choose which provider and model handles the request—an app cannot read your API keys or switch providers silently.</p>
-    </section>
-
-    <section id="capabilities">
-      <h2><span>2</span> Supported capabilities</h2>
-      <p>Depending on the provider and model you select, compatible apps can request:</p>
+    <section id="try-apps">
+      <h2><span>1</span> Try compatible web apps</h2>
+      <p>Once you have installed the extension and configured at least one provider (<a href="/quickstart/">Quickstart</a> · <a href="/providers/">Providers</a>), you can try compatible apps right away:</p>
       <ul>
-        <li><b>Streaming chat &amp; vision:</b> Multi-turn text, reasoning summaries, and image inputs.</li>
-        <li><b>Tools &amp; hosted web search:</b> Page-executed function tools and provider-executed web search where supported.</li>
-        <li><b>Typed decisions:</b> Structured boolean, choice, or numeric answers (<code>method: "decide"</code>) behind separate site approval.</li>
-        <li><b>Bounded speech:</b> Audio transcription and speech synthesis (<code>method: "transcribe"</code> / <code>"synthesize"</code>) behind operation-specific approval.</li>
+        <li><b><a href="https://samsamskies.github.io/inference-provider-api/">IPA examples gallery <i data-icon="external"></i></a>:</b> Live reference demos for streaming chat, vision inputs, page-executed tools, hosted <code>web_search</code>, typed decisions, and speech.</li>
+        <li><b><a href="https://inferenceproviderapi.com/ecosystem/">IPA Ecosystem directory <i data-icon="external"></i></a>:</b> Discover web apps and projects integrating <code>window.inference</code>.</li>
+        <li><b>Built-in private chat:</b> Use Inference Bridge directly without visiting a third-party site via <b>Open Side Panel</b> (Chrome) or <b>Open Chat</b> (Firefox and Safari).</li>
       </ul>
     </section>
 
-    <section id="ecosystem">
-      <h2><span>3</span> Explore the IPA ecosystem</h2>
-      <p>Try live reference examples and discover compatible projects on the <a href="https://inferenceproviderapi.com/ecosystem/">IPA Ecosystem directory <i data-icon="external"></i></a> or launch demos in the <a href="https://samsamskies.github.io/inference-provider-api/">IPA examples gallery <i data-icon="external"></i></a>.</p>
+    <section id="how-apps-connect">
+      <h2><span>2</span> How compatible apps connect</h2>
+      <p>Compatible apps detect <code>window.inference</code> on top-level HTTP(S) pages and can call <code>window.inference.getFeatures()</code> synchronously without prompting; <code>window.inference.request()</code> runs only in secure contexts (<code>https:</code> or loopback <code>http:</code>). When an app requests a capability that isn’t already remembered for that site, you choose the provider and model in the <a href="/privacy/#approval-flow">approval prompt</a> (remembered grants reuse your saved choice without prompting again) — websites never see your API keys or switch providers silently.</p>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> What apps can request</h2>
+      <p>Capabilities depend on the provider, model, and browser you pick (<a href="/providers/#capabilities">compare provider support</a>):</p>
+      <ul>
+        <li><b>Streaming chat &amp; vision:</b> Multi-turn text, reasoning summaries, and image attachments on vision-capable models.</li>
+        <li><b>Tools &amp; hosted web search:</b> Page-executed function tools and provider-executed <code>web_search</code>, listed separately during approval.</li>
+        <li><b>Image generation:</b> Image outputs requested via <code>output: { images: true }</code> on supported OpenAI and OpenRouter models.</li>
+        <li><b>Typed decisions:</b> Structured yes/no, choice, and numeric score questions (<code>method: "decide"</code>) with optional image attachments and separate defaults.</li>
+        <li><b>Bounded speech:</b> Audio transcription (<code>method: "transcribe"</code>) and MP3/WAV speech synthesis (<code>method: "synthesize"</code>) behind operation-specific approval.</li>
+      </ul>
     </section>
 
     <section id="developers">
-      <h2><span>4</span> For app developers</h2>
-      <p>If you are building a web app on <code>window.inference</code>, consult the vendor-neutral <a href="https://inferenceproviderapi.com/">Inference Provider API website <i data-icon="external"></i></a> and <a href="https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md">SPEC.md <i data-icon="external"></i></a> for API contracts, TypeScript helpers (<code>ipa-tools</code>), and capability discovery.</p>
+      <h2><span>4</span> Building an IPA-compatible app</h2>
+      <p>Building a web app on <code>window.inference</code>? See the vendor-neutral <a href="https://inferenceproviderapi.com/">Inference Provider API website <i data-icon="external"></i></a> and <a href="https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md">SPEC.md <i data-icon="external"></i></a> for normative API contracts, capability discovery, and the <a href="https://www.npmjs.com/package/ipa-tools"><code>ipa-tools</code> <i data-icon="external"></i></a> TypeScript helper package.</p>
     </section>
 
     <span class="sr-only" id="copy-status" role="status"></span>

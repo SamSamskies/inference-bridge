@@ -24,6 +24,10 @@
     <section class="capability-section" id="capabilities">
       <h2>Capability overview</h2>
       <p>Generated at build time from the extension provider registry. Open a provider guide for setup steps, model notes, and browser limits.</p>
+      <aside class="note">
+        <h3><i data-icon="shield"></i> No universal feature parity</h3>
+        <p>Providers and models support different capabilities: image output is limited to supported OpenAI and catalog-gated OpenRouter models, Anthropic does not support typed decisions or speech, and speech synthesis returns MP3 or WAV depending on the provider. <b>Options → Speech</b> and <b>Options → Decisions</b> use their own provider defaults and catalogs with no silent fallback to chat. Browser rules also apply: Chrome On-device runs in Chrome only, local Ollama and HTTP loopback servers run in Chrome and Firefox only, and Safari supports hosted cloud providers and <code>https://</code> custom servers.</p>
+      </aside>
       <!--@capability-matrix-->
     </section>
   </div>

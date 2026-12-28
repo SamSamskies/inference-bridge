@@ -21,13 +21,13 @@ export const STORES = Object.freeze([
   },
   {
     browser: "Firefox",
-    platforms: "Desktop & Android",
+    platforms: "Desktop 140+ & Android 142+",
     url: "https://addons.mozilla.org/en-US/firefox/addon/inference-bridge/",
     icon: "firefox.png",
   },
   {
     browser: "Safari",
-    platforms: "macOS, iOS & iPadOS",
+    platforms: "macOS 15+, iOS & iPadOS 18+",
     url: "https://apps.apple.com/us/app/inference-bridge/id6836825154",
     icon: "safari.png",
   },
@@ -76,7 +76,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Curated GPT models",
     imageInput: "Model-dependent (passthrough)",
     imageOutput: "GPT-4o / 4.1 / 5 / 6 / o3",
-    pills: ["Chat", "Tools", "Image output", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
     setupNote:
       "Add your OpenAI API key in Options → Providers, pick a GPT model, and save. Audio transcription and synthesis use dedicated OpenAI models configured under Options → Speech.",
     setupLinkHref: "/privacy/#data-sent-to-third-parties",
@@ -124,7 +124,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Live /api/v1/models catalog",
     imageInput: "Catalog-gated",
     imageOutput: "Catalog-gated",
-    pills: ["Chat", "Tools", "Image output", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
     setupNote:
       "Enter an OpenRouter API key in Options → Providers, then pick any model from the live catalog or keep openrouter/auto.",
     setupLinkHref: "/privacy/#data-sent-to-third-parties",
@@ -140,7 +140,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Live Ollama Cloud /api/tags catalog",
     imageInput: "Model-dependent (/api/show vision)",
     imageOutput: "No",
-    pills: ["Chat", "Tools", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Vision", "Tools", "Web search", "Decisions", "Speech"],
   },
   ppq: {
     name: "PayPerQ",
@@ -152,7 +152,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     catalogNote: "Live /v1/models catalog",
     imageInput: "Catalog-gated",
     imageOutput: "No",
-    pills: ["Chat", "Tools", "Web search", "Decisions", "Speech"],
+    pills: ["Chat", "Vision", "Tools", "Web search", "Decisions", "Speech"],
   },
   "openai-compatible": {
     name: "OpenAI-compatible",
@@ -357,16 +357,48 @@ function yesNo(value) {
   return value ? "Yes" : "—";
 }
 
+const DECISION_SUPPORT_LABELS = Object.freeze({
+  gemini: "Yes (with images)",
+  openai: "Yes (with images)",
+  ollama: "Yes (vision models)",
+  "ollama-cloud": "Yes (vision models)",
+  openrouter: "Yes (catalog vision)",
+  ppq: "Yes (text only)",
+  "on-device": "Experimental (text only)",
+});
+
+const SYNTHESIS_MEDIA_LABELS = Object.freeze({
+  "audio/mpeg": "MP3",
+  "audio/wav": "WAV",
+});
+
+function formatSpeechCell(provider) {
+  const { transcribe, synthesize, synthesisMediaTypes } = provider.capabilities;
+  if (!transcribe && !synthesize) return "—";
+  const parts = [];
+  if (transcribe) parts.push("Transcribe");
+  if (synthesize) {
+    const formats = synthesisMediaTypes
+      .map((type) => SYNTHESIS_MEDIA_LABELS[type] || type)
+      .filter(Boolean);
+    parts.push(formats.length ? `Synthesize (${formats.join(", ")})` : "Synthesize");
+  }
+  const summary = parts.join(" + ");
+  return provider.id === "ollama" || provider.id === "ollama-cloud"
+    ? `${summary} — model-dependent`
+    : summary;
+}
+
 export function renderCapabilityMatrixHtml(providers) {
   const rows = providers
     .map((p) => {
       const nameCell = p.guideRoute
         ? `<a href="${escapeHtml(p.guideRoute)}">${escapeHtml(p.name)}</a>`
         : escapeHtml(p.name);
-      const speechParts = [];
-      if (p.capabilities.transcribe) speechParts.push("Transcribe");
-      if (p.capabilities.synthesize) speechParts.push("Synthesize");
-      const speech = speechParts.length ? speechParts.join(" + ") : "—";
+      const speech = formatSpeechCell(p);
+      const decisions = p.capabilities.decisions
+        ? DECISION_SUPPORT_LABELS[p.id] || "Yes"
+        : "—";
       const searchVal =
         p.id === "openai-compatible" ? "Preset / server config" : yesNo(p.capabilities.webSearch);
       return [
@@ -377,7 +409,7 @@ export function renderCapabilityMatrixHtml(providers) {
         `  <td data-label="Chat &amp; tools">${p.capabilities.chat && p.capabilities.functionTools ? "Chat + tools" : yesNo(p.capabilities.chat)}</td>`,
         `  <td data-label="Web search">${escapeHtml(searchVal)}</td>`,
         `  <td data-label="Images">${escapeHtml(p.capabilities.imageOutput !== "No" ? `${p.capabilities.imageInput} / Out: ${p.capabilities.imageOutput}` : p.capabilities.imageInput)}</td>`,
-        `  <td data-label="Decisions">${yesNo(p.capabilities.decisions)}</td>`,
+        `  <td data-label="Decisions">${escapeHtml(decisions)}</td>`,
         `  <td data-label="Speech">${escapeHtml(speech)}</td>`,
         `  <td data-label="Browsers">${escapeHtml(p.browsers)}</td>`,
         `</tr>`,
