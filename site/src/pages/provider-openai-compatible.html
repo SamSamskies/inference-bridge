@@ -18,7 +18,7 @@
         <li>Enter an <b>API key (optional)</b> if the server requires one.</li>
         <li>Optionally choose a <b>Hosted web search</b> mode (<code>Off</code>, <code>Responses API (/responses)</code>, or <code>Chat Completions tool</code> with a <b>Tool type</b> such as <code>web_search</code> or <code>vercel:perplexity_search</code>). Enable this only if your server handles web search server-side, since Bridge cannot verify custom-server search support.</li>
         <li>Click <b>Add server</b> and accept the browser’s host-access prompt for that origin.</li>
-        <li>Select the saved server under <b>Default provider</b>, choose a model under <b>Default model</b> (Options shows a dropdown when <code>/v1/models</code> returns 1–20 models, and switches to a free-text model field when the list is empty or has more than 20 models), and click <b>Save</b> — or select the server per site in the approval prompt.</li>
+        <li>Select the saved server under <b>Default provider</b>, choose a model under <b>Default model</b> (Options shows a dropdown for 1–20 models, a searchable model input with suggestions when <code>/v1/models</code> returns more than 20 models, or a free-text model field when <code>/v1/models</code> is empty), and click <b>Save</b> — or select the server per site in the approval prompt.</li>
       </ol>
       <p>Built-in <a href="/providers/ollama/">Ollama (local server)</a> stays separate — you only need to add Ollama as a custom server if you run it on a non-default port or a remote HTTPS host.</p>
     </section>
