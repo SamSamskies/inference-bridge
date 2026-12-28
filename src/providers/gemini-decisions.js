@@ -9,19 +9,26 @@ import {
 } from "../decisions.js";
 import { checkGeminiAbort, geminiError, geminiJson } from "./gemini-api.js";
 
-export const GEMINI_DECISION_MODEL = "gemini-decision-1";
+export const GEMINI_DECISION_MODELS = Object.freeze([
+  Object.freeze({ id: "gemini-decision-2", label: "Gemini Decision 2" }),
+  Object.freeze({ id: "gemini-decision-1", label: "Gemini Decision 1" }),
+]);
+export const GEMINI_DECISION_MODEL = GEMINI_DECISION_MODELS[0].id;
+const GEMINI_DECISION_MODEL_IDS = new Set(
+  GEMINI_DECISION_MODELS.map(({ id }) => id)
+);
 export const geminiDecisions = {
   ...DECISION_LIMITS.gemini,
   defaultModel: GEMINI_DECISION_MODEL,
-  models: [{ id: GEMINI_DECISION_MODEL, label: "Gemini Decision 1" }],
+  models: GEMINI_DECISION_MODELS,
 };
 
 function prepare({ model, state, questions, attachments, signal }) {
   checkGeminiAbort(signal);
-  if (model !== GEMINI_DECISION_MODEL)
+  if (!GEMINI_DECISION_MODEL_IDS.has(model))
     throw geminiError(
       "unavailable",
-      "Choose Gemini Decision 1 in Options → Decisions."
+      "Choose a supported Gemini Decision model in Options → Decisions."
     );
   const validated = validateDecideRequest({ method: "decide", state, questions, ...(attachments !== undefined ? { attachments } : {}) });
   if (!validated.ok) throw geminiError("invalid_request", validated.message);

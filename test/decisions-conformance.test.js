@@ -17,7 +17,7 @@ const request = { method: "decide", ...payload };
 const routes = {
   openrouter: { providerId: "openrouter", model: "typesafe/jev-1.13" },
   openai: { providerId: "openai", model: "gpt-6-luna" },
-  gemini: { providerId: "gemini", model: "gemini-decision-1" },
+  gemini: { providerId: "gemini", model: "gemini-decision-2" },
   ollama: { providerId: "ollama", model: "nimble:latest" },
   ppq: { providerId: "ppq", model: "typesafe/jev-1.13" },
 };

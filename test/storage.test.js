@@ -137,7 +137,8 @@ describe("getSettings", () => {
       defaultModel: "gpt-6-luna",
       defaultModels: {
         openai: "gpt-6-luna",
-        anthropic: "claude-sonnet-5-5",
+        anthropic: "claude-sonnet-5-6",
+        gemini: "gemini-helium",
         openrouter: "openrouter/auto",
       },
       compatEndpoints: [],
@@ -574,8 +575,8 @@ describe("saveSettings apiKeys and defaultModels", () => {
     expect(settings.defaultModel).toBe("openrouter/free");
     expect(settings.defaultModels).toEqual({
       openai: "gpt-4.1-nano",
-      anthropic: "claude-sonnet-5-5",
-      gemini: "gemini-3.8-flash",
+      anthropic: "claude-sonnet-5-6",
+      gemini: "gemini-helium",
       openrouter: "openrouter/free",
       ppq: "auto",
     });

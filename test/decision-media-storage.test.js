@@ -3,7 +3,7 @@ import { installChromeMock } from "./helpers/chrome-mock.js";
 import { getOriginOperationGrant, grantOriginOperationAlways, setOriginOperationRoute, getSettings } from "../src/storage.js";
 const mock = installChromeMock();
 const origin = "https://media.example";
-const route = { providerId: "gemini", model: "gemini-decision-1" };
+const route = { providerId: "gemini", model: "gemini-decision-2" };
 beforeEach(() => mock.reset());
 it("leaves existing decision and chat image grants text-only for decisions", async () => {
   await chrome.storage.local.set({ allowedOrigins: { [origin]: { ...route, imageInput: true } }, operationGrants: { [origin]: { decide: { ...route, allowedAt: 1 } } } });

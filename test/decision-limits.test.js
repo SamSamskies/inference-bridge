@@ -9,7 +9,7 @@ import ppqCatalog from "./fixtures/ppq-decisions-models.json";
 const question = { type: "noul", instructions: "Is the input ready?" };
 const questions = (count) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`question_${i}`, question]));
 const cases = [
-  ["gemini", "gemini-decision-1", 1000],
+  ["gemini", "gemini-decision-2", 1000],
   ["openai", "gpt-6-luna", 400],
   ["openrouter", "typesafe/jev-1.13", 1000],
   ["ppq", "typesafe/jev-1.13", 1000],

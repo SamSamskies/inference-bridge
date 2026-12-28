@@ -52,6 +52,8 @@ const cases = [
   ["Gemini Neon image input", "gemini", "gemini-4-neon", { imageInput: true }, false],
   ["Gemini Hydrogen image input", "gemini", "gemini-4-hydrogen", { imageInput: true }, false],
   ["Gemini Hydrogen image output", "gemini", "gemini-4-hydrogen", { imageOutput: true }, true],
+  ["Gemini Helium image input", "gemini", "gemini-helium", { imageInput: true }, false],
+  ["Gemini Helium image output", "gemini", "gemini-helium", { imageOutput: true }, true],
   ["Gemini unknown model", "gemini", "gemini-unverified", { imageInput: true }, true],
   ["Gemini native output restriction", "gemini", "gemini-3.8-flash", { imageOutput: true }, true],
 ];

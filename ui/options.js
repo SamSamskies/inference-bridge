@@ -2080,7 +2080,7 @@ async function loadDecisionModels(providerId, preferredModel) {
           : providerId === "ollama-cloud"
             ? "Uses your saved Ollama Cloud API key. Cloud decisions require a paid plan or usage credits; no local server needed."
           : providerId === "gemini"
-            ? "Uses your saved Google Gemini API key and the Decisions API with gemini-decision-1."
+            ? "Uses your saved Google Gemini API key and the Gemini Decisions API."
           : "Uses installed local decision models on Ollama 0.35+ (Clef: 0.35.1+; MLX: 0.40+)."
     : response?.error?.message ||
       (providerId === "openai"

@@ -66,8 +66,8 @@ const DEFAULTS = Object.freeze({
   /** @type {Readonly<Record<string, string>>} */
   defaultModels: Object.freeze({
     openai: "gpt-6-luna",
-    anthropic: "claude-sonnet-5-5",
-    gemini: "gemini-3.8-flash",
+    anthropic: "claude-sonnet-5-6",
+    gemini: "gemini-helium",
     openrouter: "openrouter/auto",
     ppq: "auto",
   }),

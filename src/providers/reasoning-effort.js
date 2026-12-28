@@ -227,7 +227,8 @@ export function anthropicThinkingMode(model) {
 }
 
 /**
- * Fable 5+, Mythos 5, and Opus 5.5 reject `thinking.type: "disabled"`.
+ * Fable 5+, Mythos 5, Opus 5.5+, and Sonnet 5.6+ reject `thinking.type: "disabled"`
+ * (and Sonnet 5.6+ also rejects `between_tools`).
  * @param {string | undefined} model
  * @returns {boolean}
  */
@@ -238,7 +239,9 @@ export function anthropicRejectsDisabledThinking(model) {
       ((parsed.family === "fable" && parsed.major >= 5) ||
         (parsed.family === "opus" &&
           parsed.major >= 5 &&
-          (parsed.major > 5 || parsed.minor >= 5)))
+          (parsed.major > 5 || parsed.minor >= 5)) ||
+        (parsed.family === "sonnet" &&
+          (parsed.major > 5 || (parsed.major === 5 && parsed.minor >= 6))))
   );
 }
 
@@ -257,7 +260,7 @@ function anthropicUsesBetweenToolsForNone(model) {
  * Anthropic Messages API: adaptive thinking + `output_config.effort` on
  * Claude 4.6+, or extended thinking (`enabled` + `budget_tokens`) on
  * Claude 4.5 and earlier. Sonnet 5.5 uses `between_tools` for IPA `"none"`;
- * Fable 5+ and Opus 5.5 cannot disable thinking, so omit the field.
+ * Fable 5+, Opus 5.5+, and Sonnet 5.6+ cannot disable thinking, so omit the field.
  * For `"xhigh"`, use the highest effort this adapter maps (`"high"`).
  *
  * @param {ReasoningEffort | undefined} effort

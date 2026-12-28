@@ -10,23 +10,27 @@ const url = "https://generativelanguage.googleapis.com/v1beta/decisions";
 const args = () => ({
   ...structuredClone(request),
   apiKey: "stored-key",
-  model: "gemini-decision-1",
+  model: "gemini-decision-2",
   signal: new AbortController().signal,
 });
 beforeEach(() => vi.stubGlobal("fetch", vi.fn(async () => Response.json(fixture))));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Gemini Decisions", () => {
-  it("offers the independent decision model without credentials or discovery I/O", async () => {
+  it("offers the independent decision models without credentials or discovery I/O", async () => {
     expect(await resolveProviderModels(geminiProvider, { method: "decide" }))
-      .toEqual([{ id: "gemini-decision-1", label: "Gemini Decision 1" }]);
-    expect(geminiProvider.decisions.defaultModel).toBe("gemini-decision-1");
-    expect((await resolveProviderModels(geminiProvider)).map(({ id }) => id))
-      .not.toContain("gemini-decision-1");
+      .toEqual([
+        { id: "gemini-decision-2", label: "Gemini Decision 2" },
+        { id: "gemini-decision-1", label: "Gemini Decision 1" },
+      ]);
+    expect(geminiProvider.decisions.defaultModel).toBe("gemini-decision-2");
+    const chatModels = (await resolveProviderModels(geminiProvider)).map(({ id }) => id);
+    expect(chatModels).not.toContain("gemini-decision-2");
+    expect(chatModels).not.toContain("gemini-decision-1");
     expect(fetch).not.toHaveBeenCalled();
   });
-  it("translates all three types and usage with header-only authentication", async () => {
-    const input = args();
+  it.each(["gemini-decision-2", "gemini-decision-1"])("translates all three types and usage with header-only authentication for %s", async (model) => {
+    const input = { ...args(), model };
     input.questions.is_bug.criteria = { true: "Broken", false: "Working" };
     expect(await geminiProvider.decide(input)).toEqual({
       model: input.model, answers: systemOne.answers,
