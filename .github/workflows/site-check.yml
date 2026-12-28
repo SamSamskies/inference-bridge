@@ -11,6 +11,7 @@ on:
       - "ui/compat-presets.js"
       - "scripts/package.mjs"
       - "scripts/package-firefox-source.mjs"
+      - ".github/workflows/release.yml"
       - ".github/workflows/site-check.yml"
   pull_request:
     paths:
@@ -21,6 +22,7 @@ on:
       - "ui/compat-presets.js"
       - "scripts/package.mjs"
       - "scripts/package-firefox-source.mjs"
+      - ".github/workflows/release.yml"
       - ".github/workflows/site-check.yml"
   workflow_dispatch:
 

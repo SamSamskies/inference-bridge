@@ -203,6 +203,15 @@ assert.ok(
   "scripts/package-firefox-source.mjs must exclude site/"
 );
 
+const releaseWorkflow = readFileSync(
+  join(REPO_ROOT, ".github", "workflows", "release.yml"),
+  "utf8"
+);
+assert.ok(
+  releaseWorkflow.includes(":(exclude)site"),
+  ".github/workflows/release.yml must exclude site/ from the Firefox reviewer source archive"
+);
+
 const archiveResult = spawnSync(
   "git",
   ["archive", "--format=tar", "HEAD", "--", ".", ":(exclude)site"],

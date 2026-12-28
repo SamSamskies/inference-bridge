@@ -27,7 +27,7 @@ jobs:
             uname -srm
           } > dist/firefox-build-info.txt
       - name: Archive reviewer source
-        run: git archive --format=zip --add-file=dist/firefox-build-info.txt --output "dist/inference-bridge-firefox-source-${GITHUB_REF_NAME}.zip" HEAD
+        run: git archive --format=zip --add-file=dist/firefox-build-info.txt --output "dist/inference-bridge-firefox-source-${GITHUB_REF_NAME}.zip" HEAD -- . ":(exclude)site"
       - name: Upload Chrome ZIP
         uses: actions/upload-artifact@v4
         with:
