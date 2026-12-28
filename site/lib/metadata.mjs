@@ -315,13 +315,21 @@ export function renderProviderCardsHtml(providers) {
         provider.kind,
         provider.intro,
         provider.browsers,
+        provider.setupNote,
         ...provider.pills,
       ]
+        .filter(Boolean)
         .join(" ")
         .toLowerCase();
       const action = provider.guideRoute
         ? `<a class="text-link" href="${escapeHtml(provider.guideRoute)}">Setup guide ${renderIcon("arrow")}</a>`
-        : `<button type="button" class="text-link" data-setup-trigger aria-label="Setup notes for ${escapeHtml(provider.name)}">Setup notes ${renderIcon("arrow")}</button>`;
+        : [
+            `<details class="setup-notes">`,
+            `  <summary>Setup notes</summary>`,
+            `  <p>${escapeHtml(provider.setupNote || "")}</p>`,
+            `  <a class="text-link" href="${escapeHtml(provider.setupLinkHref || "/privacy/")}">${escapeHtml(provider.setupLinkLabel || "Privacy details")} ${renderIcon("arrow")}</a>`,
+            `</details>`,
+          ].join("\n        ");
       const dataAttrs = [
         `data-provider-id="${escapeHtml(provider.id)}"`,
         `data-registry-label="${escapeHtml(provider.registryLabel)}"`,
@@ -329,11 +337,6 @@ export function renderProviderCardsHtml(providers) {
         `data-search-text="${escapeHtml(searchText)}"`,
         `data-provider-name="${escapeHtml(provider.name)}"`,
       ];
-      if (!provider.guideRoute && provider.setupNote) {
-        dataAttrs.push(`data-setup-note="${escapeHtml(provider.setupNote)}"`);
-        dataAttrs.push(`data-setup-link-href="${escapeHtml(provider.setupLinkHref || "/privacy/")}"`);
-        dataAttrs.push(`data-setup-link-label="${escapeHtml(provider.setupLinkLabel || "Privacy details")}"`);
-      }
       return [
         `<li ${dataAttrs.join(" ")}>`,
         `  <div class="card-top">`,

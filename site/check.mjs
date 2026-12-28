@@ -152,6 +152,27 @@ assert.equal(
   9,
   "Expected 9 provider cards on /providers/"
 );
+assert.equal(
+  /data-setup-note=/.test(providersHtml),
+  false,
+  "/providers/ must not hide setup notes in data attributes"
+);
+for (const [name, snippet] of [
+  ["OpenAI", "Add your OpenAI API key in Options"],
+  ["Anthropic", "Select Anthropic under Options"],
+  ["Chrome On-device", "choose On-device under Options"],
+  ["OpenRouter", "Enter an OpenRouter API key in Options"],
+]) {
+  assert.ok(
+    providersHtml.includes(snippet),
+    `/providers/ missing static setup notes for ${name}`
+  );
+}
+assert.equal(
+  [...providersHtml.matchAll(/<details class="setup-notes">/g)].length,
+  4,
+  "Expected static setup-note disclosures for providers without a guide page"
+);
 
 const compatHtml = pageHtml.get("/providers/openai-compatible/");
 for (const preset of COMPAT_PRESETS) {

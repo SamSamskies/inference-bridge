@@ -250,6 +250,17 @@ input::placeholder { color: var(--muted); }
 .mark { display: flex; align-items: center; height: 38px; font-size: 1.9rem; font-weight: 750; }
 .cards h2 { margin: 18px 0 10px; font-size: 1.45rem; }
 .cards p { flex: 1; font-size: .96rem; }
+.cards .setup-notes { width: 100%; }
+.cards .setup-notes summary {
+  display: inline-flex;
+  align-items: center;
+  color: var(--green);
+  font-size: .95rem;
+  font-weight: 620;
+  padding-block: 0;
+}
+.cards .setup-notes p { flex: none; margin-top: 10px; }
+.cards .setup-notes .text-link { margin-top: 8px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0; }
 .pills span { font-size: .77rem; font-weight: 570; background: var(--wash); color: var(--green); padding: 4px 10px; border-radius: 18px; }
 .capability-section { margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line); }
