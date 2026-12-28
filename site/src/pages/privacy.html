@@ -35,7 +35,7 @@
       <ul>
         <li><b>Direct to your chosen provider:</b> Inference Bridge runs no backend or relay server. Approved requests go straight from the extension background worker to the provider endpoint you selected.</li>
         <li><b>Local key isolation:</b> API keys are stored in local extension storage (unencrypted by Bridge) and never exposed to page scripts. In Chrome, Bridge restricts <code>storage.local</code> to <code>TRUSTED_CONTEXTS</code> via <code>setAccessLevel()</code> so content scripts cannot read settings either.</li>
-        <li><b>Top-level secure contexts only:</b> <code>window.inference</code> injects only into top-level <code>https:</code> or loopback <code>http:</code> frames — never <code>file:</code> URLs or embedded iframes.</li>
+        <li><b>Top-level secure contexts for requests:</b> <code>window.inference</code> injects only into top-level HTTP(S) frames — never <code>file:</code> URLs or embedded iframes — and <code>request()</code> runs only in secure contexts (<code>https:</code> or loopback <code>http:</code>).</li>
         <li><b>Independent defaults &amp; grants:</b> Chat, tools, images, typed decisions, decision images, transcription, and synthesis are authorized separately and never silently fall back to another capability’s settings.</li>
       </ul>
     </section>

@@ -381,11 +381,12 @@ function formatSpeechCell(provider) {
     const formats = synthesisMediaTypes
       .map((type) => SYNTHESIS_MEDIA_LABELS[type] || type)
       .filter(Boolean);
-    const details = [...formats];
-    if (provider.id === "ollama-cloud") details.push("model-dependent");
-    parts.push(details.length ? `Synthesize (${details.join(", ")})` : "Synthesize");
+    parts.push(formats.length ? `Synthesize (${formats.join(", ")})` : "Synthesize");
   }
-  return parts.join(" + ");
+  const summary = parts.join(" + ");
+  return provider.id === "ollama" || provider.id === "ollama-cloud"
+    ? `${summary} — model-dependent`
+    : summary;
 }
 
 export function renderCapabilityMatrixHtml(providers) {

@@ -278,6 +278,16 @@ assert.ok(appsHtml.includes('href="/providers/"'), "/apps/ should link to /provi
 
 assert.match(providersHtml, /Synthesize \(MP3, WAV\)/, "/providers/ matrix should surface OpenAI MP3/WAV speech");
 assert.match(providersHtml, /Synthesize \(WAV\)/, "/providers/ matrix should surface WAV speech");
+assert.equal(
+  [...providersHtml.matchAll(/Transcribe \+ Synthesize \(WAV\) — model-dependent/g)].length,
+  2,
+  "/providers/ matrix should mark both local Ollama and Ollama Cloud speech as model-dependent"
+);
+assert.match(
+  privacyHtml,
+  /generated MP3 or WAV bytes/,
+  "/privacy/ should reflect OpenAI MP3 or WAV synthesis"
+);
 for (const id of ["openai", "openrouter", "ollama-cloud", "ppq"]) {
   const cardMatch = providersHtml.match(
     new RegExp(`data-provider-id="${id}"[\\s\\S]*?<div class="pills">([\\s\\S]*?)</div>`)

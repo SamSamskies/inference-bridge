@@ -22,12 +22,12 @@
     <section id="connectivity">
       <h2>Connectivity &amp; site detection</h2>
       <details>
-        <summary>Why doesn’t a website detect <code>window.inference</code>?</summary>
-        <p>Inference Bridge injects <code>window.inference</code> only into top-level secure contexts (<code>https:</code> or loopback <code>http:</code>), never <code>file:</code> URLs, non-loopback <code>http:</code> pages, or embedded iframes. On Safari, also verify you enabled the extension and granted Safari website access in Safari Settings (macOS) or iOS/iPadOS Settings.</p>
+        <summary>Why doesn’t a website detect <code>window.inference</code> or fail with <code>unavailable</code>?</summary>
+        <p>Inference Bridge injects <code>window.inference</code> into top-level HTTP(S) pages (never <code>file:</code> URLs, browser internal pages, or embedded iframes). On non-loopback <code>http:</code> pages, <code>window.inference</code> and <code>getFeatures()</code> are still present, but <code>request()</code> rejects with <code>unavailable</code> because inference requires a secure context (<code>https:</code> or loopback <code>http:</code>). On Safari, also verify you enabled the extension and granted Safari website access in Safari Settings (macOS) or iOS/iPadOS Settings.</p>
       </details>
       <details>
         <summary>Why does Options show “Grant host access” or prompt for permission?</summary>
-        <p>Custom <a href="/providers/openai-compatible/">OpenAI-compatible servers</a> request optional host permission when saved, and Safari or Firefox may also require confirming host access for built-in cloud providers. Clicking <b>Grant host access</b> restores access; revoking a host permission in browser settings aborts active streams.</p>
+        <p>Custom <a href="/providers/openai-compatible/">OpenAI-compatible servers</a> request optional host permission when saved, and Safari or Firefox may also require confirming host access for built-in cloud providers. Clicking <b>Grant host access</b> restores access; in Firefox and Safari, revoking an optional host permission in browser settings aborts active streams.</p>
       </details>
       <details>
         <summary>Why do image or audio URLs fail with <code>invalid_request</code>?</summary>
@@ -39,7 +39,7 @@
       <h2>API keys &amp; accounts</h2>
       <details>
         <summary>Can websites read my API keys?</summary>
-        <p>No. Keys are stored in local extension storage (unencrypted by Bridge) and read only inside the extension background worker. In Chrome, Bridge restricts storage to <code>TRUSTED_CONTEXTS</code> so content scripts cannot read settings either. Websites receive responses, never credentials.</p>
+        <p>No. Keys are stored in local extension storage (unencrypted by Bridge) and are accessible only to trusted extension contexts (the extension’s Options page and background worker). In Chrome, Bridge restricts storage to <code>TRUSTED_CONTEXTS</code> so content scripts cannot read settings either. Websites receive responses, never credentials.</p>
       </details>
       <details>
         <summary>Do I need an Inference Bridge account?</summary>
