@@ -8,6 +8,7 @@ import { listProviders } from "../src/providers/registry.js";
 import { COMPAT_PRESETS } from "../ui/compat-presets.js";
 import { buildSite, ROUTES } from "./build.mjs";
 import { createHighlighterInstance, renderMarkdown } from "./lib/markdown.mjs";
+import { PRIORITY_PROVIDER_GUIDES } from "./lib/metadata.mjs";
 
 const SITE_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(SITE_DIR);
@@ -34,6 +35,7 @@ const EXPECTED_ASSETS = [
   "assets/openrouter.svg",
   "assets/payperq.webp",
   "search-index.json",
+  "sitemap.xml",
 ];
 
 const PLACEHOLDER_RE =
@@ -294,6 +296,99 @@ for (const id of ["openai", "openrouter", "ollama-cloud", "ppq"]) {
   );
   assert.ok(cardMatch && /<span>Vision<\/span>/.test(cardMatch[1]), `/providers/ card for "${id}" should list Vision`);
 }
+
+// Verify sitemap.xml includes all built routes (including the 5 priority guides).
+const sitemapXml = readFileSync(join(DIST_DIR, "sitemap.xml"), "utf8");
+assert.ok(sitemapXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), "sitemap.xml must start with XML declaration");
+assert.ok(sitemapXml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), "sitemap.xml must declare sitemap schema");
+for (const entry of ROUTES) {
+  assert.ok(
+    sitemapXml.includes(`${entry.route}</loc>`),
+    `sitemap.xml missing <loc> for route ${entry.route}`
+  );
+}
+
+// Verify #183 priority provider guide wiring, Options accuracy, and capability grounding.
+for (const route of Object.values(PRIORITY_PROVIDER_GUIDES)) {
+  const html = pageHtml.get(route);
+  assert.ok(html, `Missing built HTML for priority guide ${route}`);
+  assert.ok(
+    providersHtml.includes(`href="${route}"`),
+    `/providers/ should link to priority guide ${route}`
+  );
+  assert.ok(
+    html.includes(`<a href="${route}" aria-current="page">`),
+    `${route} sidebar should link and mark current route`
+  );
+  assert.ok(
+    searchIndex.some((item) => item.url === route),
+    `search-index.json missing page-level entry for ${route}`
+  );
+  assert.ok(
+    searchIndex.some((item) => item.url.startsWith(`${route}#`)),
+    `search-index.json missing section entries for ${route}`
+  );
+  assert.match(
+    html,
+    /<dl class="provider-meta-grid">[\s\S]*?<dt>Images<\/dt><dd>[^<]*Output: Not supported<\/dd>/,
+    `${route} should render provider metadata grid with grounded image boundaries`
+  );
+}
+
+const geminiGuide = pageHtml.get("/providers/google-ai-studio/");
+for (const snippet of ["Google Gemini", "Options → Decisions", "Options → Speech", "store: false"]) {
+  assert.ok(geminiGuide.includes(snippet), `/providers/google-ai-studio/ missing "${snippet}"`);
+}
+
+const ollamaGuide = pageHtml.get("/providers/ollama/");
+const ollamaText = ollamaGuide.replace(/<[^>]+>/g, "");
+for (const snippet of [
+  "Ollama (local server)",
+  "http://localhost:11434",
+  "OLLAMA_ORIGINS",
+  "ollama pull gemma4",
+  "Options → Decisions",
+]) {
+  assert.ok(ollamaText.includes(snippet), `/providers/ollama/ missing "${snippet}"`);
+}
+
+const ollamaCloudGuide = pageHtml.get("/providers/ollama-cloud/");
+for (const snippet of [
+  "Ollama Cloud",
+  "ollama.com/api/tags",
+  "<b>Save</b>",
+  "paid Ollama plan or usage credits",
+]) {
+  assert.ok(ollamaCloudGuide.includes(snippet), `/providers/ollama-cloud/ missing "${snippet}"`);
+}
+
+const ppqGuide = pageHtml.get("/providers/payperq/");
+for (const snippet of [
+  "PayPerQ",
+  ":online",
+  "Transfer settings",
+  "Options → Decisions",
+  "Options → Speech",
+]) {
+  assert.ok(ppqGuide.includes(snippet), `/providers/payperq/ missing "${snippet}"`);
+}
+assert.ok(pageIds.get("/providers/payperq/").has("troubleshooting"), "/providers/payperq/ missing #troubleshooting section");
+
+const compatGuide = pageHtml.get("/providers/openai-compatible/");
+for (const snippet of [
+  "<b>Add server</b>",
+  "Hosted web search",
+  "Responses API (/responses)",
+  "Safari:",
+  "not supported on OpenAI-compatible servers",
+]) {
+  assert.ok(compatGuide.includes(snippet), `/providers/openai-compatible/ missing "${snippet}"`);
+}
+assert.equal(
+  /click <b>Save<\/b> to add/i.test(compatGuide),
+  false,
+  "/providers/openai-compatible/ must not say to click Save to add a custom server"
+);
 
 // Verify extension packaging isolation.
 const packageScript = readFileSync(join(REPO_ROOT, "scripts", "package.mjs"), "utf8");

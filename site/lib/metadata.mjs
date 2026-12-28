@@ -505,10 +505,16 @@ export function renderProviderMetaBlockHtml(provider) {
   if (provider.capabilities.transcribe) methods.push("Transcription");
   if (provider.capabilities.synthesize) methods.push("Synthesis");
 
+  const imagesSummary =
+    provider.capabilities.imageOutput === "No"
+      ? `Input: ${provider.capabilities.imageInput} · Output: Not supported`
+      : `Input: ${provider.capabilities.imageInput} · Output: ${provider.capabilities.imageOutput}`;
+
   return [
     `<dl class="provider-meta-grid">`,
     `  <div><dt>Authentication</dt><dd>${escapeHtml(provider.auth)}</dd></div>`,
     `  <div><dt>Supported methods</dt><dd>${escapeHtml(methods.join(" · "))}</dd></div>`,
+    `  <div><dt>Images</dt><dd>${escapeHtml(imagesSummary)}</dd></div>`,
     `  <div><dt>Browsers</dt><dd>${escapeHtml(provider.browsers)}</dd></div>`,
     `</dl>`,
   ].join("\n");

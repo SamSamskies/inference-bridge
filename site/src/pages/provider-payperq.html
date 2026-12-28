@@ -12,22 +12,53 @@
 
     <section id="api-key">
       <h2><span>1</span> Create a PayPerQ API key</h2>
-      <p>Generate an API key from <a href="https://ppq.ai/api-keys">ppq.ai/api-keys <i data-icon="external"></i></a> and ensure your account balance or key spending limit covers usage.</p>
+      <p>Generate an API key from <a href="https://ppq.ai/api-keys">ppq.ai/api-keys <i data-icon="external"></i></a> and make sure your PayPerQ account balance and any key spending limit cover usage.</p>
     </section>
 
     <section id="connect">
       <h2><span>2</span> Add PayPerQ in Inference Bridge</h2>
-      <p>Open <b>Options → Providers</b>, select <b>PayPerQ</b>, paste your PPQ key, and pick a model from the live catalog (or keep <code>auto</code>).</p>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>PayPerQ</b>.</li>
+        <li>Paste your PayPerQ API key.</li>
+        <li>Pick a chat model under <b>Default model</b> from the live <code>/v1/models</code> catalog (or keep <code>auto</code>, or type a chat model ID manually) and click <b>Save</b>.</li>
+        <li>Test with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
     </section>
 
     <section id="capabilities">
-      <h2><span>3</span> Capabilities &amp; search boundary</h2>
-      <p>PayPerQ supports live-catalog chat, catalog-gated image input, function tools, server-side hosted <code>web_search</code>, typed decisions, and MP3 speech endpoints. Bridge rejects <code>:online</code> model suffixes so web search always remains gated by explicit tool requests and user approval.</p>
+      <h2><span>3</span> Capabilities, separate catalogs &amp; search boundary</h2>
+      <ul>
+        <li><b>Chat, vision, tools &amp; hosted search:</b> Sends approved requests to <code>https://api.ppq.ai/chat/completions</code> with function tools, catalog-gated image input (<b>image output is not supported</b>), and server-side hosted <code>web_search</code>. Bridge rejects <code>:online</code> model suffixes so web search always stays behind explicit tool approval, and rejects undeclared client tool calls.</li>
+        <li><b>Typed decisions:</b> Configured separately under <b>Options → Decisions</b> using the live public <code>/v1/decisions/models</code> catalog (default <code>typesafe/jev-1.13</code>) and the same saved PayPerQ key. PayPerQ decisions are <b>text only</b> (image attachments are not supported).</li>
+        <li><b>Speech:</b> Configured separately under <b>Options → Speech</b> using live public <code>/v1/audio/models</code> and <code>/v1/audio/voices</code> catalogs and the same saved key. Transcription (default <code>nova-3</code>) accepts bounded audio/video containers and two-letter ISO 639-1 or <code>multi</code> language hints; synthesis (default <code>deepgram_aura_2</code>) returns MP3 with model-specific voices.</li>
+      </ul>
+      <p>Public catalog fetches send no API key; see the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for upstream model and speech provider details.</p>
     </section>
 
     <section id="transfer">
       <h2><span>4</span> Migrating from an OpenAI-compatible server</h2>
-      <p>If you previously configured <code>https://api.ppq.ai/v1</code> as a custom OpenAI-compatible endpoint, use <b>Transfer settings</b> under <b>Options → Providers → OpenAI-compatible servers</b> to move your key and chat model to the built-in PayPerQ provider cleanly.</p>
+      <p>If you previously configured <code>https://api.ppq.ai/v1</code> as a custom OpenAI-compatible endpoint, find it under <b>Options → Providers → OpenAI-compatible servers</b>, click <b>Transfer settings</b>, review the confirmation dialog, and click <b>Transfer and remove server</b>.</p>
+      <p>Transferring moves your saved API key and chat model to the built-in PayPerQ provider (stripping any <code>:online</code> suffix), removes the custom server, makes PayPerQ your default if that custom server was your default, and requires affected sites to re-approve (with their previous chat models prefilled).</p>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Authentication, balance, or spending-limit errors (401, 402, 403)</summary>
+        <p>Check your PayPerQ API key in <b>Options → Providers</b> and confirm your account balance and per-key spending limit at <a href="https://ppq.ai/api-keys">ppq.ai/api-keys <i data-icon="external"></i></a>.</p>
+      </details>
+      <details>
+        <summary>A <code>:online</code> model is rejected or <code>web_search</code> fails</summary>
+        <p>Remove the <code>:online</code> suffix from the model ID and let the site request the approved <code>web_search</code> tool explicitly. If PayPerQ returns an undeclared function call during hosted search, choose another model from the live catalog.</p>
+      </details>
+      <details>
+        <summary>A decision or speech model is rejected in chat</summary>
+        <p>PayPerQ keeps chat, decision, and speech catalogs separate. Select decision models under <b>Options → Decisions</b> and audio models under <b>Options → Speech</b>.</p>
+      </details>
+      <details>
+        <summary>Could not load PayPerQ models</summary>
+        <p>Retry loading Options or type a valid PayPerQ chat model ID manually in the <b>Default model</b> field.</p>
+      </details>
     </section>
 
     <span class="sr-only" id="copy-status" role="status"></span>

@@ -12,28 +12,46 @@
 
     <section id="api-key">
       <h2><span>1</span> Create an Ollama account API key</h2>
-      <p>Sign in to <a href="https://ollama.com/settings/keys">Ollama Settings → Keys <i data-icon="external"></i></a> and generate an API key.</p>
+      <p>Sign in to <a href="https://ollama.com/settings/keys">Ollama Settings → Keys <i data-icon="external"></i></a> and generate an API key. Ollama account usage limits, billing, and data-use terms apply; typed decisions require a paid Ollama plan or usage credits.</p>
     </section>
 
     <section id="connect">
       <h2><span>2</span> Connect in Inference Bridge</h2>
-      <p>Open <b>Options → Providers</b>, select <b>Ollama Cloud</b> (not Ollama local server), paste your Ollama account key, and choose an exact model ID from the catalog.</p>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>Ollama Cloud</b> (separate from <b>Ollama (local server)</b>).</li>
+        <li>Paste your key into <b>Ollama Cloud API key (required)</b>.</li>
+        <li>Pick an exact cloud model ID under <b>Default model</b> (default <code>deepseek-v4.1-flash:1017</code>) and click <b>Save</b>.</li>
+        <li>Test with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
       <aside class="note">
         <h3><i data-icon="cloud"></i> Use exact cloud model IDs</h3>
-        <p>Ollama Cloud uses exact catalog IDs from <code>ollama.com/api/tags</code> rather than local <code>:cloud</code> aliases.</p>
+        <p>Ollama Cloud lists exact catalog IDs from <code>ollama.com/api/tags</code> rather than local <code>:cloud</code> aliases. Public catalog discovery sends no API key; model capability probes via <code>/api/show</code> may authenticate with your key.</p>
       </aside>
     </section>
 
     <section id="capabilities">
-      <h2><span>3</span> Capabilities &amp; isolation</h2>
-      <p>Ollama Cloud stores its own key, default model, and site permissions independently from local Ollama. Depending on model metadata from <code>/api/show</code>, it supports chat, function tools, hosted web search, typed decisions, and WAV speech operations.</p>
+      <h2><span>3</span> Capabilities, limits &amp; isolation</h2>
+      <ul>
+        <li><b>Chat, vision, tools &amp; web search:</b> Sends approved requests directly to <code>https://ollama.com/api/chat</code>, with function tools, hosted <code>web_search</code> (<code>/api/web_search</code> and <code>/api/web_fetch</code>), and per-model vision probed via <code>/api/show</code>. <b>Image output is not supported.</b></li>
+        <li><b>Typed decisions:</b> Configured under <b>Options → Decisions</b> using <code>https://ollama.com/v1/systemone</code> (up to 64 questions; vision-capable decision models accept image attachments up to 4 MB per image and 8 MB total). Requires a paid Ollama plan or usage credits.</li>
+        <li><b>Speech:</b> Configured under <b>Options → Speech</b> and model-dependent from the live cloud catalog — WAV-only transcription and WAV synthesis when supported models are listed. If Ollama Cloud currently lists no speech models for an operation, pick another speech provider.</li>
+        <li><b>Isolation from local Ollama:</b> Ollama Cloud stores its own API key, default models, and per-site grants independently from <a href="/providers/ollama/">local Ollama</a>. Inference Bridge never contacts a local daemon for Ollama Cloud and never switches between local and cloud automatically. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
+      </ul>
     </section>
 
     <section id="troubleshooting">
       <h2>Troubleshooting</h2>
       <details>
-        <summary>Authentication or plan limit error</summary>
-        <p>Verify your key at <a href="https://ollama.com/settings/keys">ollama.com/settings/keys <i data-icon="external"></i></a> and check your Ollama account plan or usage credits.</p>
+        <summary>Authentication, plan, or usage-limit error</summary>
+        <p>Verify your key at <a href="https://ollama.com/settings/keys">ollama.com/settings/keys <i data-icon="external"></i></a> and check your Ollama account plan or usage credits (HTTP <code>402</code> indicates plan or credit limits; <code>429</code> indicates rate/usage limits).</p>
+      </details>
+      <details>
+        <summary>A model is missing from Decisions or Speech</summary>
+        <p>Inference Bridge filters chat, decision, transcription, and synthesis catalogs separately from <code>/api/tags</code> and <code>/api/show</code> capabilities. If no cloud speech or decision models are listed, choose another provider under <b>Options → Decisions</b> or <b>Options → Speech</b>.</p>
+      </details>
+      <details>
+        <summary>Options shows “Grant host access” in Firefox or Safari</summary>
+        <p>If host access for <code>ollama.com</code> was revoked in browser settings, click <b>Grant host access</b> under <b>Options → Providers</b>.</p>
       </details>
     </section>
 

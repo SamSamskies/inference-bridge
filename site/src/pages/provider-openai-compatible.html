@@ -11,30 +11,58 @@
     <!--@provider-meta:openai-compatible-->
 
     <section id="add-server">
-      <h2><span>1</span> Add a server in Options</h2>
-      <p>Open <b>Options → Providers → OpenAI-compatible servers</b>. Pick a one-click preset or enter a <b>Name</b>, <b>Base URL</b> (Bridge appends <code>/v1</code> if omitted), and an optional API key, then click <b>Save</b>.</p>
+      <h2><span>1</span> Add a server and choose a model</h2>
+      <ol>
+        <li>Open <b>Options → Providers → OpenAI-compatible servers</b>.</li>
+        <li>Click a one-click chip under <b>Presets</b> (<b>Cloud (HTTPS)</b> or <b>Local (HTTP)</b>) to prefill the form, or enter a <b>Name</b> and <b>Base URL</b> manually (Bridge appends <code>/v1</code> automatically if omitted).</li>
+        <li>Enter an <b>API key (optional)</b> if the server requires one.</li>
+        <li>Optionally choose a <b>Hosted web search</b> mode (<code>Off</code>, <code>Responses API (/responses)</code>, or <code>Chat Completions tool</code> with a <b>Tool type</b> such as <code>web_search</code> or <code>vercel:perplexity_search</code>). Enable this only if your server handles web search server-side, since Bridge cannot verify custom-server search support.</li>
+        <li>Click <b>Add server</b> and accept the browser’s host-access prompt for that origin.</li>
+        <li>Select the saved server under <b>Default provider</b>, pick a model loaded from <code>/v1/models</code> (or enter a model ID manually), and click <b>Save</b> — or select the server per site in the approval prompt.</li>
+      </ol>
+      <p>Built-in <a href="/providers/ollama/">Ollama (local server)</a> stays separate — you only need to add Ollama as a custom server if you run it on a non-default port or a remote HTTPS host.</p>
     </section>
 
     <section id="permissions">
       <h2><span>2</span> Browser host permissions &amp; transport</h2>
       <ul>
-        <li><b>Chrome:</b> Prompts for the server origin on save; supports both remote HTTPS and local HTTP/loopback servers (with automatic <code>Origin</code>/<code>Referer</code> stripping on loopback).</li>
-        <li><b>Firefox:</b> Requires HTTPS for non-loopback servers; HTTP is accepted only on localhost/loopback.</li>
-        <li><b>Safari:</b> Requires remote <code>https://</code> servers only; local HTTP/loopback endpoints are unavailable.</li>
+        <li><b>Chrome:</b> Prompts for optional host access for that server’s origin when you add or save it; supports remote <code>https://</code> and local <code>http://</code> loopback servers (with automatic <code>Origin</code>/<code>Referer</code> stripping on loopback).</li>
+        <li><b>Firefox:</b> Prompts for host access on save (browser permissions are host-scoped across ports, though requests use only your saved URL and port); accepts <code>http://</code> only on localhost/loopback and requires <code>https://</code> for all other servers; strips <code>Origin</code>/<code>Referer</code> on loopback.</li>
+        <li><b>Safari:</b> Prompts for optional host access when you save each server; accepts remote <code>https://</code> servers only — local HTTP/loopback presets and servers are unavailable.</li>
       </ul>
     </section>
 
     <section id="presets">
       <h2><span>3</span> Built-in presets</h2>
-      <p>Options includes prefilled presets synchronized directly from the extension source:</p>
+      <p>Options includes one-click presets synchronized from the extension source (clicking a preset only prefills the fields until you click <b>Add server</b>):</p>
       <!--@compat-presets-table-->
+    </section>
+
+    <section id="capabilities">
+      <h2><span>4</span> Capabilities &amp; limits</h2>
+      <ul>
+        <li><b>Chat, tools, vision &amp; optional web search:</b> Supports streaming <b>Chat</b>, <b>function tools</b>, passthrough <b>image input</b> (forwarded as Chat Completions <code>image_url</code>; Bridge cannot verify whether a model supports vision), and optional <b>hosted <code>web_search</code></b> when configured on the server.</li>
+        <li><b>Not supported on custom servers:</b> <b>Image output</b>, <b>typed Decisions</b>, and <b>Speech</b> (transcription and synthesis) are not supported on OpenAI-compatible servers.</li>
+      </ul>
     </section>
 
     <section id="troubleshooting">
       <h2>Troubleshooting</h2>
       <details>
-        <summary>Can’t fetch models from /v1/models</summary>
-        <p>Check that the server is running, reachable from your device, and serving an OpenAI-compatible <code>/v1/models</code> endpoint. You can also enter a model ID manually.</p>
+        <summary>Can’t fetch models from <code>/v1/models</code></summary>
+        <p>Check that the server is running, reachable from your device, and serving an OpenAI-compatible <code>/v1/models</code> endpoint (with a valid API key if required). You can still enter a model ID manually under <b>Default model</b>.</p>
+      </details>
+      <details>
+        <summary>Host permission not granted or revoked</summary>
+        <p>If host access was denied or revoked in browser settings, edit and re-save the server under <b>Options → Providers → OpenAI-compatible servers</b> to restore permission.</p>
+      </details>
+      <details>
+        <summary>Local <code>http://</code> server rejected in Firefox or Safari</summary>
+        <p>Firefox rejects non-loopback <code>http://</code> URLs; use <code>http://127.0.0.1</code> or <code>http://localhost</code> locally, or <code>https://</code> remotely. Safari requires <code>https://</code> for all custom servers.</p>
+      </details>
+      <details>
+        <summary>Hosted web search fails or returns an undeclared function call</summary>
+        <p>Confirm the server supports the selected <b>Hosted web search</b> mode (<code>Responses API (/responses)</code> vs. <code>Chat Completions tool</code>) and <b>Tool type</b>, or switch <b>Hosted web search</b> back to <code>Off</code>.</p>
       </details>
     </section>
 

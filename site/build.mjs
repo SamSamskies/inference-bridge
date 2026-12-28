@@ -28,6 +28,9 @@ const SRC_DIR = join(SITE_DIR, "src");
 const PAGES_DIR = join(SRC_DIR, "pages");
 const DIST_DIR = join(SITE_DIR, "dist");
 
+// Placeholder production origin until #184 finalizes the dedicated custom domain.
+export const DEFAULT_SITE_URL = "https://inference-bridge.vercel.app";
+
 export const ROUTES = Object.freeze([
   { file: "index.html", route: "/", out: "index.html" },
   { file: "quickstart.html", route: "/quickstart/", out: "quickstart/index.html" },
@@ -206,7 +209,21 @@ function extractSearchEntries(fullHtml, meta, route) {
   return entries;
 }
 
+export function renderSitemapXml(routes, siteOrigin) {
+  const urls = routes
+    .map((entry) => `  <url><loc>${escapeHtml(`${siteOrigin}${entry.route}`)}</loc></url>`)
+    .join("\n");
+  return [
+    `<?xml version="1.0" encoding="UTF-8"?>`,
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
+    urls,
+    `</urlset>`,
+    "",
+  ].join("\n");
+}
+
 export async function buildSite() {
+  const siteOrigin = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
   const baseLayout = readFileSync(join(SRC_DIR, "layouts", "base.html"), "utf8");
   const sidebarLayout = readFileSync(join(SRC_DIR, "layouts", "sidebar.html"), "utf8");
   const metadata = loadExtensionMetadata();
@@ -298,6 +315,11 @@ export async function buildSite() {
     writeFileSync(
       join(DIST_DIR, "search-index.json"),
       JSON.stringify(searchEntries),
+      "utf8"
+    );
+    writeFileSync(
+      join(DIST_DIR, "sitemap.xml"),
+      renderSitemapXml(ROUTES, siteOrigin),
       "utf8"
     );
   } finally {
