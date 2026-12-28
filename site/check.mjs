@@ -353,6 +353,8 @@ for (const snippet of [
   "http://localhost:11434",
   "OLLAMA_ORIGINS",
   "ollama pull gemma4",
+  "at least one chat model",
+  "Ollama 0.40.9+",
   "Options → Decisions",
 ]) {
   assert.ok(ollamaText.includes(snippet), `/providers/ollama/ missing "${snippet}"`);

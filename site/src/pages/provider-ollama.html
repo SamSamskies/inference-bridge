@@ -22,7 +22,7 @@
         <pre><code data-lang="bash">ollama pull gemma4</code></pre>
         <button type="button" aria-label="Copy download command"><i data-icon="copy"></i></button>
       </div>
-      <p><b>Ollama (local server)</b> stays disabled in Options until Ollama is running and has at least one installed model. To use typed decisions or speech locally, you can also pull dedicated models such as <code>nimble</code> (requires Ollama 0.35+; GGUF Clef and Clef Flash require 0.35.1+; MLX/Safetensors decision models require 0.40+) or <code>phonon</code> for WAV synthesis.</p>
+      <p><b>Ollama (local server)</b> under <b>Options → Providers → Default provider</b> stays disabled until Ollama is running and has at least one chat model installed — decision-only (<code>nimble</code>) and speech-only (<code>phonon</code>) models are excluded from the chat picker and configured separately under <b>Options → Decisions</b> and <b>Options → Speech</b>. To use typed decisions or speech locally, you can also pull dedicated models such as <code>nimble</code> (requires Ollama 0.35+; GGUF Clef and Clef Flash require 0.35.1+; MLX/Safetensors decision models require 0.40+) or <code>phonon</code> for WAV synthesis (requires Ollama 0.40.9+).</p>
     </section>
 
     <section id="connect">
@@ -56,7 +56,7 @@
       <ul>
         <li><b>Chat, vision &amp; tools:</b> Discovered from local <code>/api/tags</code>, with vision support probed per model via <code>/api/show</code>. <b>Image output is not supported.</b></li>
         <li><b>Typed decisions:</b> Configured under <b>Options → Decisions</b> using local <code>/v1/systemone</code> on Ollama 0.35+ with an installed decision model (up to 64 questions, 64 KB text body, or 32 MB with images on vision-capable decision models).</li>
-        <li><b>Speech:</b> Configured under <b>Options → Speech</b> and model-dependent via <code>/api/show</code>. Transcription accepts WAV (plus MP3 only on specifically verified models such as <code>gemma4:e4b</code>) on models advertising <code>audio</code> and <code>completion</code>; synthesis outputs WAV on models advertising <code>speech</code> (default <code>phonon</code>). Decision and speech models are excluded from the chat model list.</li>
+        <li><b>Speech:</b> Configured under <b>Options → Speech</b> and model-dependent via <code>/api/show</code>. Transcription accepts WAV (plus MP3 only on specifically verified models such as <code>gemma4:e4b</code>) on models advertising <code>audio</code> and <code>completion</code>; synthesis outputs WAV on models advertising <code>speech</code> (default <code>phonon</code>, requires Ollama 0.40.9+). Decision and speech models are excluded from the chat model list.</li>
       </ul>
     </section>
 
@@ -64,7 +64,7 @@
       <h2>Troubleshooting</h2>
       <details>
         <summary>Bridge can’t reach Ollama or the option is disabled</summary>
-        <p>Open <code>http://localhost:11434</code> on the same device to verify Ollama is running, confirm at least one model is installed, then reload Options. In Firefox, if localhost host permission was revoked, click <b>Grant host access</b> under <b>Options → Providers</b>.</p>
+        <p>Open <code>http://localhost:11434</code> on the same device to verify Ollama is running, confirm at least one chat model is installed (decision-only and speech-only models do not enable the chat default provider), then reload Options. In Firefox, if localhost host permission was revoked, click <b>Grant host access</b> under <b>Options → Providers</b>.</p>
       </details>
       <details>
         <summary>The model list is empty or missing a decision/speech model</summary>
