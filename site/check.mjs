@@ -71,6 +71,14 @@ assert.ok(
   "Expected /providers/ollama/#connect in search-index.json"
 );
 
+const faqPageEntry = searchIndex.find((item) => item.url === "/faq/");
+assert.ok(faqPageEntry, "Expected /faq/ page-level search entry");
+assert.equal(
+  /PayPerQ|Custom servers|Google AI Studio|Install Bridge|Choose a provider/.test(faqPageEntry.text),
+  false,
+  "FAQ page-level search text must not include shared docs sidebar labels"
+);
+
 const routeToFile = new Map(ROUTES.map((entry) => [entry.route, entry.out]));
 const pageIds = new Map();
 const pageHtml = new Map();

@@ -147,15 +147,22 @@ function extractIdSections(html) {
   return sections;
 }
 
+function searchablePageHtml(mainHtml) {
+  // Docs pages nest the shared sidebar (and privacy ToC) inside <main>.
+  // Index the article body so page-level hits stay about that page.
+  const articleMatch = mainHtml.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  return articleMatch ? articleMatch[1] : mainHtml;
+}
+
 function extractSearchEntries(fullHtml, meta, route) {
   const mainMatch = fullHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
   if (!mainMatch) return [];
-  const mainHtml = mainMatch[1];
+  const pageHtml = searchablePageHtml(mainMatch[1]);
 
   const entries = [];
   const seenUrls = new Set();
 
-  for (const { id, body } of extractIdSections(mainHtml)) {
+  for (const { id, body } of extractIdSections(pageHtml)) {
     const headingMatch = body.match(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/i);
     if (!headingMatch) continue;
 
@@ -185,7 +192,7 @@ function extractSearchEntries(fullHtml, meta, route) {
     });
   }
 
-  const pageText = stripTags(mainHtml).slice(0, 1800);
+  const pageText = stripTags(pageHtml).slice(0, 1800);
   entries.unshift({
     title: meta.title,
     page: meta.title,
