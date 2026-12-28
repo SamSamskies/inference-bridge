@@ -21,7 +21,7 @@
 
     <section id="how-apps-connect">
       <h2><span>2</span> How compatible apps connect</h2>
-      <p>Compatible apps detect <code>window.inference</code> on top-level HTTP(S) pages and can call <code>window.inference.getFeatures()</code> synchronously without prompting; <code>window.inference.request()</code> runs only in secure contexts (<code>https:</code> or loopback <code>http:</code>). Whenever an app requests inference, you choose the provider and model in the <a href="/privacy/#approval-flow">approval prompt</a> — websites never see your API keys or switch providers silently.</p>
+      <p>Compatible apps detect <code>window.inference</code> on top-level HTTP(S) pages and can call <code>window.inference.getFeatures()</code> synchronously without prompting; <code>window.inference.request()</code> runs only in secure contexts (<code>https:</code> or loopback <code>http:</code>). When an app requests a capability that isn’t already remembered for that site, you choose the provider and model in the <a href="/privacy/#approval-flow">approval prompt</a> (remembered grants reuse your saved choice without prompting again) — websites never see your API keys or switch providers silently.</p>
     </section>
 
     <section id="capabilities">

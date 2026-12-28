@@ -39,7 +39,7 @@
       <h2>API keys &amp; accounts</h2>
       <details>
         <summary>Can websites read my API keys?</summary>
-        <p>No. Keys are stored in local extension storage (unencrypted by Bridge) and are accessible only to trusted extension contexts (the background worker and extension UI pages such as Options, approval prompts, and built-in chat). In Chrome, Bridge restricts storage to <code>TRUSTED_CONTEXTS</code> so content scripts cannot read settings either. Websites receive responses, never credentials.</p>
+        <p>No. Keys are stored in local extension storage (unencrypted by Bridge) and page scripts can never read them. In Chrome, Bridge restricts <code>storage.local</code> to <code>TRUSTED_CONTEXTS</code> (the background worker and extension UI pages such as Options, approval prompts, and built-in chat) so content scripts cannot read settings either; Firefox does not yet support <code>setAccessLevel()</code>, though page scripts still cannot access extension storage. Websites receive responses, never credentials.</p>
       </details>
       <details>
         <summary>Do I need an Inference Bridge account?</summary>
