@@ -1,6 +1,6 @@
 # Privacy Policy — Inference Bridge
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-28
 
 Inference Bridge is a browser extension that implements the experimental [Inference Provider API](https://inferenceproviderapi.com). This policy describes what data the extension handles in Chrome, Firefox, and Safari (macOS and iOS/iPadOS).
 
@@ -60,7 +60,7 @@ When the user allows a site to use inference:
 - **On-device (Chrome only):** chat messages (and, when the user allows image input, image bytes from the page) are processed by the browser Prompt API (`LanguageModel`) on the device. No API key is used. The browser chooses and may download the model when the user clicks **Install** in Options. Generated images are not requested from the Prompt API. When decisions are separately approved, JSON state and typed questions (at most 16 per request) are processed by Chrome's on-device Decisions API (`DecisionModel`) on the device, and typed answers are returned directly to the page. Decisions use a separate browser-managed model, installed separately from the chat model via **Install decision model** in Options, with independent defaults and site grants; no state or answers leave the device or are stored. This provider is unavailable in Firefox and Safari.
 - **OpenAI-compatible:** chat messages (and, when the user allows image input, image bytes from the page, plus an optional API key, if configured) are sent only to the base URL the user saved. The extension may also call that server’s `/v1/models` to populate the model picker. Firefox requires HTTPS for non-loopback servers; HTTP is accepted only for localhost/loopback. Safari accepts HTTPS servers only.
 
-If a user chooses **Always allow** for a website origin, future requests from that origin can reach the saved provider without another per-request popup. The grant can be reviewed and revoked in **Options → Site access**. The browser's add-on permissions can also be revoked, which prevents affected provider calls.
+If a user checks **Remember for this site** and clicks **Allow** for a website origin, future requests for that capability from that origin can reach the saved provider without another per-request popup. The grant can be reviewed and revoked in **Options → Site access**. The browser's add-on permissions can also be revoked, which prevents affected provider calls.
 
 The extension does not receive or relay responses through any Inference Bridge server. Page-supplied transcription URLs are fetched by the page under that page's CORS rules; the privileged extension does not fetch them. Speech media is passed through without local demuxing, transcoding, visual analysis, or automatic playback.
 
