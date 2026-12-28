@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { listProviders } from "../src/providers/registry.js";
 import { COMPAT_PRESETS } from "../ui/compat-presets.js";
-import { buildSite, ROUTES } from "./build.mjs";
+import { buildSite, DEFAULT_SITE_URL, ROUTES } from "./build.mjs";
 import { createHighlighterInstance, renderMarkdown } from "./lib/markdown.mjs";
 import { PRIORITY_PROVIDER_GUIDES } from "./lib/metadata.mjs";
 
@@ -301,12 +301,13 @@ for (const id of ["openai", "openrouter", "ollama-cloud", "ppq"]) {
 const sitemapXml = readFileSync(join(DIST_DIR, "sitemap.xml"), "utf8");
 assert.ok(sitemapXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), "sitemap.xml must start with XML declaration");
 assert.ok(sitemapXml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), "sitemap.xml must declare sitemap schema");
-for (const entry of ROUTES) {
-  assert.ok(
-    sitemapXml.includes(`${entry.route}</loc>`),
-    `sitemap.xml missing <loc> for route ${entry.route}`
-  );
-}
+const expectedSiteOrigin = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
+const sitemapLocs = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+assert.deepEqual(
+  sitemapLocs,
+  ROUTES.map((entry) => `${expectedSiteOrigin}${entry.route}`),
+  "sitemap.xml <loc> entries must exactly match origin + route for every built route"
+);
 
 // Verify #183 priority provider guide wiring, Options accuracy, and capability grounding.
 for (const route of Object.values(PRIORITY_PROVIDER_GUIDES)) {
@@ -339,6 +340,11 @@ const geminiGuide = pageHtml.get("/providers/google-ai-studio/");
 for (const snippet of ["Google Gemini", "Options → Decisions", "Options → Speech", "store: false"]) {
   assert.ok(geminiGuide.includes(snippet), `/providers/google-ai-studio/ missing "${snippet}"`);
 }
+assert.equal(
+  geminiGuide.includes("gemini-3.1-pro-preview"),
+  false,
+  "/providers/google-ai-studio/ must not cite removed model gemini-3.1-pro-preview"
+);
 
 const ollamaGuide = pageHtml.get("/providers/ollama/");
 const ollamaText = ollamaGuide.replace(/<[^>]+>/g, "");
