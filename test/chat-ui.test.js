@@ -964,4 +964,107 @@ describe("chat interface", () => {
     await vi.waitFor(() => expect($("messages").querySelector("figure.generated-image img")?.getAttribute("src")).toBe("data:image/png;base64,aGVsbG8="));
     expect($("messages").querySelector("figure.generated-image button.download-image")).not.toBeNull();
   });
+  it("preserves imageOutput when reopening a saved OpenAI image chat and reloading providers", async () => {
+    const models = [{ id: "img-model", label: "Image Model" }, { id: "text-model", label: "Text Model" }];
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "img-model", hostedTools: [], hasImageOutputCatalog: false }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai" };
+      if (message.type === "list-models") return { ok: true, models, defaultModel: "img-model" };
+      if (message.type === "model-capabilities") return {
+        ok: true,
+        capabilities: { imageInput: true, imageOutput: message.model === "img-model" },
+      };
+      return { ok: true };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("imageOutput").disabled).toBe(false));
+    $("imageOutput").click();
+    await type("Draw a star");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    await finish();
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+    const savedId = (await history.listChats())[0].id;
+
+    // Reopen from history and confirm imageOutput stays enabled after model reload.
+    $("newChat").click();
+    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-pressed")).toBe("false"));
+    $("toggleHistory").click();
+    await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
+    $("chatList").querySelector(".chat-title").click();
+    await vi.waitFor(() => expect($("model").value).toBe("img-model"));
+    await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("Image generation enabled"));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+    expect($("prompt").placeholder).toBe("Describe an image");
+
+    // Provider settings refresh reloads models and still preserves imageOutput.
+    chrome.storage.onChanged.emit({ apiKeys: {} }, "local");
+    await vi.waitFor(() => expect($("provider").disabled).toBe(false));
+    await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("Image generation enabled"));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+
+    finish = undefined;
+    await type("Draw another star");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect((await history.getChat(savedId)).imageOutput).toBe(true);
+    await finish();
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+  });
+  it.each([
+    {
+      label: "Gemini",
+      providerId: "gemini",
+      defaultModel: "gemini-helium",
+      imageModel: "gemini-nano-banana-3",
+      textModels: [{ id: "gemma-4-26b-a4b-it" }, { id: "gemini-helium" }],
+      controlId: "model",
+    },
+    {
+      label: "OpenRouter",
+      providerId: "openrouter",
+      defaultModel: "openrouter/auto",
+      imageModel: "flux/image-only",
+      textModels: [{ id: "openrouter/auto" }, { id: "anthropic/claude" }],
+      controlId: "modelInput",
+    },
+  ])("restores $label default text model when turning off Create image on a reopened chat", async ({ providerId, defaultModel, imageModel, textModels, controlId }) => {
+    const saved = history.newChat(providerId, imageModel);
+    saved.imageOutput = true;
+    saved.messages.push({ role: "user", content: "Draw something" });
+    saved.messages.push({ role: "assistant", content: [{ type: "image", mediaType: "image/png", data: "aGVsbG8=" }], status: "complete", model: imageModel });
+    await history.saveChat(saved);
+    await history.setChatPreference("activeChatId", saved.id);
+
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: providerId, label: providerId, requiresApiKey: true, hasApiKey: true, defaultModel, hostedTools: [], hasImageOutputCatalog: true }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: providerId };
+      if (message.type === "list-models") {
+        return message.imageOutput
+          ? { ok: true, models: [{ id: imageModel }], defaultModel: imageModel }
+          : { ok: true, models: textModels, defaultModel };
+      }
+      if (message.type === "model-capabilities") {
+        return {
+          ok: true,
+          capabilities: { imageInput: true, imageOutput: message.model === imageModel },
+        };
+      }
+      return { ok: true };
+    });
+
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($(controlId).value).toBe(imageModel));
+    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-pressed")).toBe("true"));
+
+    $("imageOutput").click();
+    await vi.waitFor(() => expect($(controlId).value).toBe(defaultModel));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+  });
 });

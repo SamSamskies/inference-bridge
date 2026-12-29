@@ -57,13 +57,20 @@ function refreshModelCapabilities() {
   const provider = providers.find((p) => p.id === current.providerId);
   const model = readModelValue();
   const enabled = !loading && providerIsConfigured(provider) && selectedModelIsValid();
-  checkingCapabilities = enabled && Boolean(model);
+  const shouldCheck = enabled && Boolean(model);
+  checkingCapabilities = shouldCheck;
   applyImageOutput();
   updateControls();
   return checkModelCapabilities({ providerId: current.providerId, model, enabled }).finally(() => {
     if (seq !== capabilityCheckSeq) return;
     checkingCapabilities = false;
-    if (current.imageOutput === true && providerIsConfigured(providers.find((p) => p.id === current.providerId)) && !providerHasImageOutputCatalog() && modelCapabilities.imageOutput !== true) {
+    if (
+      shouldCheck &&
+      current.imageOutput === true &&
+      providerIsConfigured(providers.find((p) => p.id === current.providerId)) &&
+      !providerHasImageOutputCatalog() &&
+      modelCapabilities.imageOutput !== true
+    ) {
       current.imageOutput = false;
     }
     applyImageOutput();
@@ -526,7 +533,7 @@ async function chooseRoute({ keepModel = false, preferredModel = "" } = {}) {
   const useImageCatalog = Boolean(chat.imageOutput && provider?.hasImageOutputCatalog);
   updateConfigurationNotice(provider);
   $("provider").value = chat.providerId;
-  if (!keepModel) chat.model = useImageCatalog ? "" : (preferredModel || provider?.defaultModel || "");
+  if (!keepModel) chat.model = useImageCatalog ? "" : (provider?.defaultModel || "");
   populateChatModelControl(chat.providerId, [], chat.model);
   if (!providerIsConfigured(provider)) {
     $("modelStatus").textContent = "";
