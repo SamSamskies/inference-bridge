@@ -53,7 +53,7 @@ git show origin/main:manifest.json
 git describe --tags --abbrev=0 origin/main
 ```
 
-Compare `git rev-parse origin/site-prod` against the currently live Vercel deployment's commit SHA (`list_aliases` + `get_deployment` for `inferencebridge.app`, or `vercel inspect inferencebridge.app`). If the live deployment commit differs from `origin/site-prod` (for example after an earlier Vercel promote rolled back traffic without updating `site-prod`):
+Compare `git rev-parse origin/site-prod` against the currently live Vercel deployment's commit SHA (`list_aliases` + `get_deployment` for `inferencebridge.app`, or `vercel api /v13/deployments/inferencebridge.app` and read `meta.githubCommitSha`). If the live deployment commit differs from `origin/site-prod` (for example after an earlier Vercel promote rolled back traffic without updating `site-prod`):
 
 - **Before a site-only cherry-pick:** revert the rolled-back commits on `site-prod` first (or reset with explicit user approval) so pushing does not republish premature claims.
 - **For a post-release sync when `origin/site-prod` already contains `vX.Y.Z`:** `git merge` will report `Already up to date.` and `git push` will have nothing to push. Verify `site-prod` matches the shipped release (plus any intentional post-tag cherry-picks) and promote the `READY` Vercel deployment for the tip of `site-prod`.
