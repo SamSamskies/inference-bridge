@@ -1,0 +1,101 @@
+<!--@meta { "title": "Ollama (local) setup", "description": "Connect locally hosted Ollama models to Inference Bridge in Chrome or Firefox.", "nav": "/providers/", "group": "Provider setup", "icon": "local", "ogImageAlt": "Ollama local server setup guide card for Inference Bridge showing ollama pull gemma4, localhost endpoint, and Chrome and Firefox support" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Ollama (local)</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>Ollama</em> locally</h1>
+    <p class="lead">Connect a model running on your computer to Inference Bridge in Chrome or Firefox.</p>
+    <div class="guide-meta">
+      <i data-icon="local"></i> Local provider <span>·</span> Chrome &amp; Firefox
+    </div>
+    <!--@provider-meta:ollama-->
+
+    <section id="install">
+      <h2><span>1</span> Install and start Ollama</h2>
+      <p><a href="https://ollama.com/download">Download Ollama <i data-icon="external"></i></a> for your operating system, start it, and leave it running on its default local port (<code>http://localhost:11434</code>). Built-in local Ollama works in desktop Chrome, desktop Firefox 140+, and Firefox for Android 142+ (only when Ollama is running on the Android device itself); it is unavailable in Safari.</p>
+    </section>
+
+    <section id="download">
+      <h2><span>2</span> Download a model</h2>
+      <p>In your terminal, pull a chat model that fits your hardware. For example:</p>
+      <div class="snippet">
+        <pre><code data-lang="bash">ollama pull gemma4</code></pre>
+        <button type="button" aria-label="Copy download command"><i data-icon="copy"></i></button>
+      </div>
+      <p><b>Ollama (local server)</b> under <b>Options → Providers → Default provider</b> stays disabled until Ollama is running and has at least one chat model installed — decision-only (<code>nimble</code>) and speech-only (<code>phonon</code>) models are excluded from the chat picker and configured separately under <b>Options → Decisions</b> and <b>Options → Speech</b>. To use typed decisions or speech locally, you can also pull dedicated models such as <code>nimble</code> (requires Ollama 0.35+; GGUF Clef and Clef Flash require 0.35.1+; MLX/Safetensors decision models require 0.40+) or <code>phonon</code> for WAV synthesis (requires Ollama 0.40.9+).</p>
+    </section>
+
+    <section id="connect">
+      <h2><span>3</span> Connect in Inference Bridge</h2>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>Ollama (local server)</b>.</li>
+        <li>Pick your installed chat model under <b>Default model</b> and click <b>Save</b>.</li>
+        <li>Test with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
+      <aside class="note">
+        <h3><i data-icon="local"></i> Local address &amp; CORS (<code>OLLAMA_ORIGINS</code>)</h3>
+        <p>The built-in local Ollama provider connects to <code>http://localhost:11434</code>. Inference Bridge automatically strips extension <code>Origin</code> and <code>Referer</code> headers on loopback requests, so manual <code>OLLAMA_ORIGINS</code> changes are usually unnecessary in Chrome and Firefox.</p>
+        <div class="snippet">
+          <pre><code data-lang="text">http://localhost:11434</code></pre>
+          <button type="button" aria-label="Copy local address"><i data-icon="copy"></i></button>
+        </div>
+      </aside>
+    </section>
+
+    <section id="access">
+      <h2><span>4</span> Optional API key for hosted web search</h2>
+      <p>Local chat, vision, decisions, and speech do not require an API key. Hosted <code>web_search</code> uses an optional <a href="https://ollama.com/settings/keys">Ollama account key <i data-icon="external"></i></a> saved under <b>Options → Providers</b> (<b>Ollama API key (optional)</b>) and sends search queries and optional page-fetch URLs to <code>ollama.com</code>. Add keys in Options, never on a requesting website.</p>
+      <aside class="note">
+        <h3><i data-icon="cloud"></i> Signed-in local daemons &amp; <code>:cloud</code> tags</h3>
+        <p>A signed-in local Ollama daemon may forward <code>:cloud</code> model inference to Ollama Cloud; “local server” describes the connection to <code>localhost:11434</code>. For direct HTTPS inference without running a local daemon, use <a href="/providers/ollama-cloud/">Ollama Cloud</a>.</p>
+      </aside>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>5</span> Capabilities &amp; limits</h2>
+      <ul>
+        <li><b>Chat, vision &amp; tools:</b> Discovered from local <code>/api/tags</code>, with vision support probed per model via <code>/api/show</code>. <b>Image output is not supported.</b></li>
+        <li><b>Typed decisions:</b> Configured under <b>Options → Decisions</b> using local <code>/v1/systemone</code> on Ollama 0.35+ with an installed decision model (up to 64 questions, 64 KB text body, or 32 MB with images on vision-capable decision models).</li>
+        <li><b>Speech:</b> Configured under <b>Options → Speech</b> and model-dependent via <code>/api/show</code>. Transcription accepts WAV (plus MP3 only on specifically verified models such as <code>gemma4:e4b</code>) on models advertising <code>audio</code> and <code>completion</code>; synthesis outputs WAV on models advertising <code>speech</code> (default <code>phonon</code>, requires Ollama 0.40.9+). Decision and speech models are excluded from the chat model list.</li>
+      </ul>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Bridge can’t reach Ollama or the option is disabled</summary>
+        <p>Open <code>http://localhost:11434</code> on the same device to verify Ollama is running, confirm at least one chat model is installed (decision-only and speech-only models do not enable the chat default provider), then reload Options. In Firefox, if localhost host permission was revoked, click <b>Grant host access</b> under <b>Options → Providers</b>.</p>
+      </details>
+      <details>
+        <summary>The model list is empty or missing a decision/speech model</summary>
+        <p>Wait for <code>ollama pull</code> to finish, then reopen or refresh Options. Decision-only and speech-only models appear under <b>Options → Decisions</b> and <b>Options → Speech</b> rather than the chat picker.</p>
+      </details>
+      <details>
+        <summary>Running Ollama on a custom port or remote host</summary>
+        <p>The built-in Ollama provider always uses <code>http://localhost:11434</code>. To connect Ollama on another port or a remote HTTPS server, add it under <a href="/providers/openai-compatible/">OpenAI-compatible servers</a> instead.</p>
+      </details>
+      <details>
+        <summary>HTTP 403 or origin errors behind a custom local proxy</summary>
+        <p>Direct connections to <code>http://localhost:11434</code> strip extension origin headers automatically. Only if a separate local reverse proxy or non-standard setup still rejects extension origins, configure <code>OLLAMA_ORIGINS</code> for your extension origin (avoid leaving <code>*</code> open on untrusted networks).</p>
+      </details>
+    </section>
+
+    <section id="faq">
+      <h2>FAQ</h2>
+      <details>
+        <summary>Can I use local Ollama in Safari?</summary>
+        <p>No. Safari does not support loopback HTTP Ollama connections in this extension. Use <a href="/providers/ollama-cloud/">Ollama Cloud</a>, another cloud provider, or a remote HTTPS server.</p>
+      </details>
+      <details>
+        <summary>Does local Ollama work on Firefox for Android?</summary>
+        <p>Only when an Ollama server is running locally on the Android device itself (for example via Termux or port forwarding). Otherwise choose <a href="/providers/ollama-cloud/">Ollama Cloud</a> or another hosted provider.</p>
+      </details>
+      <details>
+        <summary>Can a site switch me to Ollama Cloud?</summary>
+        <p>No. Local Ollama and <a href="/providers/ollama-cloud/">Ollama Cloud</a> use separate settings, keys, and per-site grants. Bridge never switches between them automatically.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

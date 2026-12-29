@@ -53,7 +53,8 @@ unzip -l "dist/inference-bridge-$(node -p 'require("./manifest.json").version').
 | Description | Paste the block below |
 | Category | Productivity or Developer Tools (choose one and keep consistent; Productivity reaches a wider browse audience) |
 | Language | English |
-| Privacy policy URL | [PRIVACY.md on GitHub](https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md) |
+| Website / Homepage URL | `https://inferencebridge.app/` |
+| Privacy policy URL | [PRIVACY.md on GitHub](https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md) (or `https://inferencebridge.app/privacy/`) |
 
 ### Description (paste into store form)
 
@@ -85,6 +86,9 @@ WEB AI BRIDGE (window.inference)
 • Typed structured decisions over JSON state
 • Local loopback servers work out of the box without custom CORS setup
 • Custom OpenAI-compatible servers request host access only when saved
+
+Website & setup guides:
+https://inferencebridge.app/
 
 Open-source reference implementation of the Inference Provider API:
 https://inferenceproviderapi.com
@@ -169,7 +173,7 @@ Run through the [manual verification checklist](manual-checks.md) on a clean pro
 2. Pay the one-time developer fee if needed.
 3. Open the existing Inference Bridge item.
 4. Upload `dist/inference-bridge-<version>.zip`.
-5. Complete listing, privacy, and justification fields.
+5. Complete listing, privacy, and justification fields, and update the live Chrome Web Store Homepage URL (`https://inferencebridge.app/`) and Description (listing-only updates do not require a new ZIP).
 6. Attach screenshots and icons.
 7. Submit for review.
 8. After publication, verify the listing and install the store build for a smoke check.

@@ -6,6 +6,8 @@ Inference Bridge is a browser extension for Chrome, Firefox, and Safari (macOS, 
 
 The [IPA specification](https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md) defines the portable API. Bridge implements stable chat, tools, hosted web search, images, request options, typed decisions, and bounded speech, plus an experimental DevTools tool-loop helper and a built-in side-panel chat.
 
+**Website & user guides:** [inferencebridge.app](https://inferencebridge.app/) ([Quickstart](https://inferencebridge.app/quickstart/), [Providers](https://inferencebridge.app/providers/), [Privacy & security](https://inferencebridge.app/privacy/), [FAQ](https://inferencebridge.app/faq/)).
+
 ## Highlights
 
 - **Streaming chat, tools, web search, and images** via `window.inference.request()`
@@ -51,7 +53,7 @@ Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typ
 
 ## Providers
 
-Configure providers and defaults in **Options → Providers** (chat), **Options → Decisions**, and **Options → Speech**.
+Configure providers and defaults in **Options → Providers** (chat), **Options → Decisions**, and **Options → Speech**. Step-by-step setup guides for end users live at [inferencebridge.app/providers/](https://inferencebridge.app/providers/).
 
 ### Capability matrix
 
@@ -549,6 +551,9 @@ npm run prepare:safari:ios   # refresh Safari files and local iOS Xcode project
 npm run prepare:safari:macos # refresh Safari files and local macOS Xcode project
 npm run package:all          # stage all three browser packages
 npm run lint:firefox         # rebuild Firefox and lint (warnings fail)
+npm --prefix site run dev    # local preview server for the website (site/dist/)
+npm --prefix site run build  # build static website into site/dist/
+npm --prefix site run check  # build and verify website routes, SEO, llms.txt, and isolation
 ```
 
 Optional integration tests against locally installed Ollama models (never pull models automatically):

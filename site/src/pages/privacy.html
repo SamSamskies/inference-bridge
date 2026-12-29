@@ -1,0 +1,46 @@
+<!--@meta { "title": "Privacy & security", "description": "How Inference Bridge stores API keys, enforces per-site permissions and approval prompts, and sends data only to providers you select.", "nav": "", "group": "Getting started", "icon": "shield", "ogImageAlt": "Inference Bridge Privacy and Security card detailing local key isolation, per-capability site grants, and fail-closed approvals" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <nav class="toc" aria-label="On this page">
+    <details open>
+      <summary>On this page</summary>
+      <a href="#approval-flow">Approval flow</a>
+      <a href="#security-model">Security model</a>
+      <!--@privacy-toc-->
+    </details>
+  </nav>
+  <article>
+    <div class="crumbs"><a href="/">Overview</a> / <span>Privacy &amp; security</span></div>
+    <h1 id="content" tabindex="-1">Privacy &amp; <em>security</em></h1>
+    <p class="lead">Per-site approval controls, local key isolation, and our canonical privacy policy synced directly from the extension repository.</p>
+    <div class="guide-meta">
+      <i data-icon="shield"></i> Last updated <!--@privacy-updated--> <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+
+    <section id="approval-flow" tabindex="-1">
+      <h2>How the approval flow works</h2>
+      <p>Websites never access your AI providers silently. Each time an unapproved origin calls <code>window.inference.request()</code>, Inference Bridge pauses the request and shows an approval prompt:</p>
+      <ul>
+        <li><b>Exact origin &amp; request preview:</b> The prompt displays <b>Permission request for</b> the exact site origin alongside a <b>Request preview</b> of the prompt, messages, or state before anything leaves your browser.</li>
+        <li><b>User-owned provider, model &amp; voice:</b> You choose the <b>Provider</b> and <b>Model</b> (plus synthesis <b>Voice</b> for speech synthesis, and optional <b>Advanced options → Reasoning effort for this site</b> for chat). Websites cannot pick or override your provider or model; completed requests return the selected <code>model</code> ID in the <code>done</code> chunk.</li>
+        <li><b>Capability-scoped disclosures:</b> If a request asks for function tools, hosted <code>web_search</code>, image input/output, or native decision attachments, dedicated <b>Tools</b> and <b>Images</b> panels list them explicitly. Plain-chat grants never authorize tools, images, decisions, or speech.</li>
+        <li><b>Fail-closed Allow button:</b> If the selected provider is missing an API key or does not support a requested capability (such as hosted <code>web_search</code>, image output, decision images, or the requested speech format), <b>Allow</b> stays disabled until you pick a capable provider.</li>
+        <li><b>Once vs. remembered grants:</b> Click <b>Allow</b> or <b>Deny</b> for a single request, or check <b>Remember for this site</b> to always allow that capability or never allow that origin again.</li>
+        <li><b>Manage &amp; revoke anytime:</b> Open <b>Options → Site access</b> to inspect <b>Allowed sites</b>, adjust per-site chat provider/model/reasoning effort, revoke individual capabilities or click <b>Revoke all access</b>, or remove entries from <b>Blocked origins</b>.</li>
+      </ul>
+    </section>
+
+    <section id="security-model" tabindex="-1">
+      <h2>Where requests &amp; keys live</h2>
+      <ul>
+        <li><b>Direct to your chosen provider:</b> Inference Bridge runs no backend or relay server. Approved requests go straight from the extension background worker to the provider endpoint you selected.</li>
+        <li><b>Local key isolation:</b> API keys are stored in local extension storage (unencrypted by Bridge) and never exposed to page scripts. In Chrome, Bridge restricts <code>storage.local</code> to <code>TRUSTED_CONTEXTS</code> via <code>setAccessLevel()</code> so content scripts cannot read settings either.</li>
+        <li><b>Top-level secure contexts for requests:</b> <code>window.inference</code> injects only into top-level HTTP(S) frames — never <code>file:</code> URLs or embedded iframes — and <code>request()</code> runs only in secure contexts (<code>https:</code> or loopback <code>http:</code>).</li>
+        <li><b>Independent defaults &amp; grants:</b> Chat, tools, images, typed decisions, decision images, transcription, and synthesis are authorized separately and never silently fall back to another capability’s settings.</li>
+      </ul>
+    </section>
+
+    <!--@privacy-body-->
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

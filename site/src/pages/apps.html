@@ -1,0 +1,46 @@
+<!--@meta { "title": "Compatible apps", "description": "Try web apps built on the Inference Provider API (IPA) and explore the IPA ecosystem with Inference Bridge.", "nav": "/apps/", "group": "Getting started", "icon": "note", "ogImageAlt": "Inference Bridge Compatible Apps card showing window.inference connection flow and IPA ecosystem links" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/">Overview</a> / <span>Compatible apps</span></div>
+    <h1 id="content" tabindex="-1">Compatible apps</h1>
+    <p class="lead">Web applications built on the open Inference Provider API (IPA) connect to your local or cloud models through Inference Bridge once you approve each site.</p>
+    <div class="guide-meta">
+      <i data-icon="note"></i> IPA Ecosystem <span>·</span> Bring your own provider
+    </div>
+
+    <section id="try-apps">
+      <h2><span>1</span> Try compatible web apps</h2>
+      <p>Once you have installed the extension and configured at least one provider (<a href="/quickstart/">Quickstart</a> · <a href="/providers/">Providers</a>), you can try compatible apps right away:</p>
+      <ul>
+        <li><b><a href="https://samsamskies.github.io/inference-provider-api/">IPA examples gallery <i data-icon="external"></i></a>:</b> Live reference demos for streaming chat, vision inputs, page-executed tools, hosted <code>web_search</code>, typed decisions, and speech.</li>
+        <li><b><a href="https://inferenceproviderapi.com/ecosystem/">IPA Ecosystem directory <i data-icon="external"></i></a>:</b> Discover web apps and projects integrating <code>window.inference</code>.</li>
+        <li><b>Built-in private chat:</b> Use Inference Bridge directly without visiting a third-party site via <b>Open Side Panel</b> (Chrome) or <b>Open Chat</b> (Firefox and Safari).</li>
+      </ul>
+    </section>
+
+    <section id="how-apps-connect">
+      <h2><span>2</span> How compatible apps connect</h2>
+      <p>Compatible apps detect <code>window.inference</code> on top-level HTTP(S) pages and can call <code>window.inference.getFeatures()</code> synchronously without prompting; <code>window.inference.request()</code> runs only in secure contexts (<code>https:</code> or loopback <code>http:</code>). When an app requests a capability that isn’t already remembered for that site, you choose the provider and model in the <a href="/privacy/#approval-flow">approval prompt</a> (remembered grants reuse your saved choice without prompting again) — websites never see your API keys or switch providers silently.</p>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> What apps can request</h2>
+      <p>Capabilities depend on the provider, model, and browser you pick (<a href="/providers/#capabilities">compare provider support</a>):</p>
+      <ul>
+        <li><b>Streaming chat &amp; vision:</b> Multi-turn text, reasoning summaries, and image attachments on vision-capable models.</li>
+        <li><b>Tools &amp; hosted web search:</b> Page-executed function tools and provider-executed <code>web_search</code>, listed separately during approval.</li>
+        <li><b>Image generation:</b> Image outputs requested via <code>output: { images: true }</code> on supported OpenAI and OpenRouter models.</li>
+        <li><b>Typed decisions:</b> Structured yes/no, choice, and numeric score questions (<code>method: "decide"</code>) with optional image attachments and separate defaults.</li>
+        <li><b>Bounded speech:</b> Audio transcription (<code>method: "transcribe"</code>) and MP3/WAV speech synthesis (<code>method: "synthesize"</code>) behind operation-specific approval.</li>
+      </ul>
+    </section>
+
+    <section id="developers">
+      <h2><span>4</span> Building an IPA-compatible app</h2>
+      <p>Building a web app on <code>window.inference</code>? See the vendor-neutral <a href="https://inferenceproviderapi.com/">Inference Provider API website <i data-icon="external"></i></a> and <a href="https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md">SPEC.md <i data-icon="external"></i></a> for normative API contracts, capability discovery, and the <a href="https://www.npmjs.com/package/ipa-tools"><code>ipa-tools</code> <i data-icon="external"></i></a> TypeScript helper package.</p>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

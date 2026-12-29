@@ -1,0 +1,34 @@
+<!--@meta { "title": "Providers", "description": "Compare built-in local, cloud, and OpenAI-compatible AI providers supported by Inference Bridge.", "nav": "/providers/", "group": "Providers", "icon": "grid", "extraScripts": "<script src=\"/assets/providers.js\" defer></script>", "ogImageAlt": "Inference Bridge Providers Directory card showing local, cloud, and custom providers alongside capability overview" } -->
+<main>
+  <div class="directory-heading landscape">
+    <div class="wrap">
+      <h1 id="content" tabindex="-1">AI <em>providers</em></h1>
+      <p>Run a model locally or bring a cloud API key.<br>Capabilities vary by model, browser, and account.</p>
+    </div>
+  </div>
+  <div class="wrap directory">
+    <search aria-label="Filter providers">
+      <div class="filters">
+        <button type="button" data-kind-filter="All" aria-pressed="true">All</button>
+        <button type="button" data-kind-filter="Local" aria-pressed="false"><i data-icon="local"></i>Local</button>
+        <button type="button" data-kind-filter="Cloud" aria-pressed="false"><i data-icon="cloud"></i>Cloud</button>
+        <button type="button" data-kind-filter="Custom" aria-pressed="false"><i data-icon="custom"></i>Custom</button>
+      </div>
+      <!--@provider-search-field-->
+    </search>
+    <ul class="cards" role="list">
+      <!--@provider-cards-->
+    </ul>
+    <p class="caption" role="status" id="count">Showing <!--@provider-count--> providers · Capabilities vary by model and browser.</p>
+
+    <section class="capability-section" id="capabilities">
+      <h2>Capability overview</h2>
+      <p>Generated at build time from the extension provider registry. Open a provider guide for setup steps, model notes, and browser limits.</p>
+      <aside class="note">
+        <h3><i data-icon="shield"></i> No universal feature parity</h3>
+        <p>Providers and models support different capabilities: image output is limited to supported OpenAI and catalog-gated OpenRouter models, Anthropic does not support typed decisions or speech, and speech synthesis returns MP3 or WAV depending on the provider. <b>Options → Speech</b> and <b>Options → Decisions</b> use their own provider defaults and catalogs with no silent fallback to chat. Browser rules also apply: Chrome On-device runs in Chrome only, local Ollama and HTTP loopback servers run in Chrome and Firefox only, and Safari supports hosted cloud providers and <code>https://</code> custom servers.</p>
+      </aside>
+      <!--@capability-matrix-->
+    </section>
+  </div>
+</main>

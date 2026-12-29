@@ -1,0 +1,57 @@
+<!--@meta { "title": "Google AI Studio (Gemini) setup", "description": "Set up Google Gemini in Inference Bridge with a Google AI Studio API key.", "nav": "/providers/", "group": "Provider setup", "icon": "cloud", "ogImageAlt": "Google AI Studio (Gemini) setup guide card for Inference Bridge showing supported capabilities and browser availability" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Google AI Studio</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>Google AI Studio</em></h1>
+    <p class="lead">Connect Google Gemini and Gemma models in Chrome, Firefox, and Safari using an API key from Google AI Studio.</p>
+    <div class="guide-meta">
+      <i data-icon="cloud"></i> Cloud provider <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+    <!--@provider-meta:gemini-->
+
+    <section id="api-key">
+      <h2><span>1</span> Create a Google AI Studio API key</h2>
+      <p>Sign in to <a href="https://aistudio.google.com/apikey">Google AI Studio <i data-icon="external"></i></a> and generate an API key. Google AI Studio offers a free tier, and eligible Google AI Pro and Google AI Ultra subscriptions include monthly Google Cloud credits you can claim in AI Studio for paid API usage.</p>
+      <p>API billing, rate limits, and data-use terms are separate from the consumer Gemini app.</p>
+    </section>
+
+    <section id="connect">
+      <h2><span>2</span> Add your key in Inference Bridge</h2>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>Google Gemini</b>.</li>
+        <li>Paste your key into <b>Google Gemini API key</b>.</li>
+        <li>Choose a <b>Default model</b> from the curated Gemini and Gemma list (default <code>gemini-helium</code>) and click <b>Save</b>.</li>
+        <li>Test your setup with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> Capabilities, separate defaults &amp; privacy</h2>
+      <ul>
+        <li><b>Chat, vision, tools &amp; Google Search:</b> Inference Bridge verifies vision (image input), function tools, and native Google Search grounding per exact model ID. For example, <code>gemma-4-26b-a4b-it</code> and <code>gemini-3.1-flash-lite</code> are verified for image input and Google Search but not function tools, while models such as <code>gemini-helium</code> and <code>gemini-4-neon</code> are verified for vision, function tools, and Google Search. <b>Image output is not supported.</b></li>
+        <li><b>Typed decisions:</b> Configured separately under <b>Options → Decisions</b> using Google’s native Decisions API (<code>gemini-decision-2</code> or <code>gemini-decision-1</code>) and the same saved Gemini key. Supports text and image attachments, up to 1,000 questions per request.</li>
+        <li><b>Speech:</b> Configured separately under <b>Options → Speech</b> using dedicated audio models — transcription (<code>gemini-transcribe-1</code>, <code>gemini-3.5-transcribe</code>, accepting audio-only <code>audio/mpeg</code>, <code>audio/mp4</code>, <code>audio/wav</code>, and <code>audio/webm</code> — not <code>video/mp4</code> or <code>video/webm</code> containers) and synthesis (<code>gemini-3.8-flash-tts</code>, <code>gemini-3.8-flash-lite-tts</code>, returning WAV with prebuilt voices). Speech never falls back silently to chat models.</li>
+        <li><b>Privacy:</b> Chat, transcription, and synthesis use Google’s Interactions API with <code>store: false</code>. Function-call continuation state stays in extension-worker memory only (up to 30 minutes), and transcription uploads through Google’s Files API with automatic deletion attempts. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
+      </ul>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Image input, function tools, or Google Search is unavailable on a model</summary>
+        <p>Inference Bridge only enables vision, function tools, and Google Search on models verified for those capabilities. Switch to a verified model such as <code>gemini-helium</code> or <code>gemini-4-neon</code> in Options or in the site’s approval prompt.</p>
+      </details>
+      <details>
+        <summary>Authentication, quota, or billing errors</summary>
+        <p>Verify your API key in <b>Options → Providers</b> and check your project quota, rate limits, and billing tier in <a href="https://aistudio.google.com/apikey">Google AI Studio <i data-icon="external"></i></a>. A consumer Gemini subscription alone does not grant API quota without claiming credits or enabling billing in AI Studio.</p>
+      </details>
+      <details>
+        <summary>Options shows “Grant host access” in Firefox or Safari</summary>
+        <p>If host access for <code>generativelanguage.googleapis.com</code> was revoked in browser settings, click <b>Grant host access</b> under <b>Options → Providers</b> before saving or sending requests.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>
