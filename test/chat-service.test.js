@@ -48,4 +48,23 @@ describe("configured chat service", () => {
     await expect(service({ ...request(), providerId: "compat:test", webSearch: true })).rejects.toThrow(/search/i);
     expect(provider.streamChat).not.toHaveBeenCalled();
   });
+  it("forwards output.images when the selected model supports image output", async () => {
+    const args = request();
+    args.messages[0].content = [{ type: "text", text: "Edit this" }, { type: "image", mediaType: "image/png", data: "aGVsbG8=" }];
+    const probe = vi.spyOn(provider, "getModelCapabilities").mockResolvedValue({ imageInput: true, imageOutput: true });
+    await service({ ...args, webSearch: true, imageOutput: true });
+    expect(provider.streamChat).toHaveBeenCalledWith(expect.objectContaining({
+      model: args.model,
+      tools: [{ type: "web_search" }],
+      output: { images: true },
+      messages: args.messages,
+    }));
+    probe.mockRestore();
+  });
+  it.each([false, null])("rejects imageOutput when model capability is %s", async (imageOutput) => {
+    const probe = vi.spyOn(provider, "getModelCapabilities").mockResolvedValue({ imageInput: true, imageOutput });
+    await expect(service({ ...request(), imageOutput: true })).rejects.toThrow("Image output");
+    expect(provider.streamChat).not.toHaveBeenCalled();
+    probe.mockRestore();
+  });
 });

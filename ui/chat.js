@@ -5,8 +5,10 @@ import {
 } from "../src/chat-history.js";
 import { IMAGE_MEDIA_TYPES, rawImageBase64 } from "../src/image-parts.js";
 import { ON_DEVICE_PROVIDER_ID } from "../src/prompt-api-core.js";
+import { UNKNOWN_MODEL_CAPABILITIES } from "../src/providers/model-capabilities.js";
 import { renderMarkdown } from "./chat-markdown.js";
 import { createChatActionsMenu } from "./chat-actions-menu.js";
+import { createModelCapabilityCheck } from "./model-capability-check.js";
 import { allowsUnknownChatModel, isModelValid, populateModelInput, populateModelSelect, usesModelAutosuggest } from "./model-input.js";
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +25,11 @@ let readingFiles = false;
 let refreshPending = false;
 let currentModels = [];
 let modelAutosuggest = false;
+let modelCapabilities = { ...UNKNOWN_MODEL_CAPABILITIES };
+let checkingCapabilities = false;
+let capabilityCheckSeq = 0;
+const lastModelByMode = new Map();
+const IMAGE_EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 const sendMessage = (message) => chrome.runtime.sendMessage(message);
 let historyMenus = [];
 let renamingId = null;
@@ -36,6 +43,32 @@ function clearError() { $("error").hidden = true; $("error").textContent = ""; }
 function busy() { return run?.chatId === current.id; }
 function providerIsConfigured(provider = providers.find((p) => p.id === current.providerId)) {
   return Boolean(provider) && (!provider.requiresApiKey || Boolean(provider.hasApiKey));
+}
+function providerHasImageOutputCatalog(provider = providers.find((p) => p.id === current.providerId)) {
+  return Boolean(provider?.hasImageOutputCatalog);
+}
+const checkModelCapabilities = createModelCapabilityCheck(sendMessage, (capabilities) => {
+  modelCapabilities = capabilities;
+  applyImageOutput();
+  updateControls();
+});
+function refreshModelCapabilities() {
+  const seq = ++capabilityCheckSeq;
+  const provider = providers.find((p) => p.id === current.providerId);
+  const model = readModelValue();
+  const enabled = !loading && providerIsConfigured(provider) && selectedModelIsValid();
+  checkingCapabilities = enabled && Boolean(model);
+  applyImageOutput();
+  updateControls();
+  return checkModelCapabilities({ providerId: current.providerId, model, enabled }).finally(() => {
+    if (seq !== capabilityCheckSeq) return;
+    checkingCapabilities = false;
+    if (current.imageOutput === true && providerIsConfigured(providers.find((p) => p.id === current.providerId)) && !providerHasImageOutputCatalog() && modelCapabilities.imageOutput !== true) {
+      current.imageOutput = false;
+    }
+    applyImageOutput();
+    updateControls();
+  });
 }
 function updateConfigurationNotice(provider) {
   $("configuration").hidden = providerIsConfigured(provider);
@@ -64,12 +97,16 @@ function updateControls() {
   const pending = busy() || submitting || readingFiles || loading;
   const providerReady = providerIsConfigured();
   const configured = providerReady && selectedModelIsValid();
+  const imageOutput = current.imageOutput === true;
+  const imageOutputAvailable = providerHasImageOutputCatalog() || modelCapabilities.imageOutput === true;
+  const imageOutputBlocked = imageOutput && (checkingCapabilities || modelCapabilities.imageOutput !== true);
   for (const id of ["newChat", "historyNew", "toggleHistory"]) $(id).disabled = submitting;
   $("provider").disabled = pending;
   $("model").disabled = pending || !providerReady || modelAutosuggest || current.providerId === ON_DEVICE_PROVIDER_ID || $("model").options.length === 0;
   $("modelInput").disabled = pending || !providerReady || !modelAutosuggest;
   $("clearModel").hidden = pending || !providerReady || !modelAutosuggest || !$("modelInput").value;
   $("webSearch").disabled = pending || !providers.find((p) => p.id === current.providerId)?.hostedTools?.includes("web_search");
+  $("imageOutput").disabled = pending || !providerReady || (!imageOutput && !imageOutputAvailable);
   $("attach").disabled = pending;
   $("send").hidden = busy();
   $("stop").hidden = !busy();
@@ -77,7 +114,7 @@ function updateControls() {
   const remoteStreaming = last?.role === "assistant" && last.status === "streaming" && !busy();
   // Trailing user = start failed before accept; error/stopped assistant = failed turn. Live remote streams are not retries.
   const needsRetry = last?.role === "user" || (last?.role === "assistant" && last.status !== "complete" && last.status !== "streaming");
-  $("send").disabled = pending || Boolean(run) || !configured || remoteStreaming || (!$("prompt").value.trim() && !attachments.length);
+  $("send").disabled = pending || Boolean(run) || !configured || imageOutputBlocked || remoteStreaming || (!$("prompt").value.trim() && !attachments.length);
   const elsewhere = (run && !busy()) || remoteStreaming;
   $("composerHint").hidden = !elsewhere;
   $("composerHint").textContent = remoteStreaming
@@ -85,7 +122,7 @@ function updateControls() {
     : run && !busy()
       ? "A response is running in another chat. Open it from history to stop."
       : "";
-  retryButton.hidden = pending || Boolean(run) || !configured || !needsRetry;
+  retryButton.hidden = pending || Boolean(run) || !configured || imageOutputBlocked || !needsRetry;
 }
 function applySearch() {
   $("webSearch").setAttribute("aria-pressed", String(current.webSearch));
@@ -95,6 +132,29 @@ function applySearch() {
     ? "Hosted web search is unavailable with this provider."
     : "Your provider may search the web. Search terms are sent to its search service.";
 }
+function applyImageOutput() {
+  const active = current.imageOutput === true;
+  $("imageOutput").setAttribute("aria-pressed", String(active));
+  $("prompt").placeholder = active ? "Describe an image" : "Message your model";
+  $("imageOutput").title = active
+    ? "Disable image generation"
+    : providerIsConfigured() && (providerHasImageOutputCatalog() || modelCapabilities.imageOutput === true)
+      ? "Generate images"
+      : "Image generation is unavailable with this provider or model.";
+  if (!active) {
+    $("imageOutputHint").hidden = true;
+    $("imageOutputHint").textContent = "";
+  } else if (loading || checkingCapabilities) {
+    $("imageOutputHint").hidden = false;
+    $("imageOutputHint").textContent = "Checking image generation support…";
+  } else if (modelCapabilities.imageOutput !== true) {
+    $("imageOutputHint").hidden = false;
+    $("imageOutputHint").textContent = "The selected model does not support image generation.";
+  } else {
+    $("imageOutputHint").hidden = false;
+    $("imageOutputHint").textContent = "Image generation enabled. Generated images are saved in local chat history.";
+  }
+}
 
 function imageElement(part, alt) {
   const image = document.createElement("img");
@@ -103,6 +163,51 @@ function imageElement(part, alt) {
   if (IMAGE_MEDIA_TYPES.includes(part.mediaType)) image.src = `data:${part.mediaType};base64,${rawImageBase64(part.data)}`;
   image.loading = "lazy";
   return image;
+}
+
+function downloadGeneratedImage(part, index, total) {
+  const base64 = rawImageBase64(part.data);
+  if (!IMAGE_MEDIA_TYPES.includes(part.mediaType) || !base64) return;
+  try {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const blob = new Blob([bytes], { type: part.mediaType });
+    const url = URL.createObjectURL(blob);
+    const ext = IMAGE_EXTENSIONS[part.mediaType] || "png";
+    const filename = total > 1 ? `generated-image-${index + 1}.${ext}` : `generated-image.${ext}`;
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch {
+    report(new Error("Could not save image."));
+  }
+}
+
+function generatedImageElement(part, index, total) {
+  const figure = document.createElement("figure");
+  figure.className = "generated-image";
+  figure.append(imageElement(part, total > 1 ? `Generated image ${index + 1}` : "Generated image"));
+  if (IMAGE_MEDIA_TYPES.includes(part.mediaType) && rawImageBase64(part.data)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "download-image";
+    button.setAttribute("aria-label", total > 1 ? `Save image ${index + 1}` : "Save image");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", "M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2");
+    svg.append(path);
+    button.append(svg, "Save image");
+    button.addEventListener("click", () => downloadGeneratedImage(part, index, total));
+    figure.append(button);
+  }
+  return figure;
 }
 
 function renderMessages() {
@@ -126,9 +231,14 @@ function renderMessages() {
     const text = parts.filter((p) => p.type === "text").map((p) => p.text).join("\n");
     if (message.role === "assistant") {
       const thinking = message.status === "streaming" || (busy() && index === current.messages.length - 1);
-      renderMarkdown(body, text || (thinking ? "Thinking…" : ""));
+      renderMarkdown(body, text || (thinking ? (current.imageOutput ? "Generating image…" : "Thinking…") : ""));
     } else body.textContent = text;
-    for (const part of parts.filter((p) => p.type === "image")) body.append(imageElement(part, "Attached image"));
+    const imageParts = parts.filter((p) => p.type === "image");
+    if (message.role === "assistant") {
+      imageParts.forEach((part, imageIndex) => body.append(generatedImageElement(part, imageIndex, imageParts.length)));
+    } else {
+      for (const part of imageParts) body.append(imageElement(part, "Attached image"));
+    }
     article.append(body);
     // Live streams saved by another panel use status "streaming"; do not treat them as failed.
     if (message.status && message.status !== "complete" && message.status !== "streaming" && !(busy() && index === current.messages.length - 1)) {
@@ -331,7 +441,7 @@ function patchRemoteStreamingView(previous, next) {
     }
     details.querySelector("pre").textContent = tip.reasoning;
   }
-  renderMarkdown(body, tip.content || "Thinking…");
+  renderMarkdown(body, tip.content || (current.imageOutput ? "Generating image…" : "Thinking…"));
   if (atBottom) scroller.scrollTop = scroller.scrollHeight;
   return true;
 }
@@ -359,11 +469,12 @@ async function reconcileRemoteHistory() {
   const saved = await reclaimOrphanedStream(loaded);
   if (saved.messages.at(-1)?.status !== "streaming") locallyStoppedStreams.delete(saved.id);
   if (saved.updatedAt === current.updatedAt) return;
-  const routeChanged = saved.providerId !== current.providerId || saved.model !== current.model;
+  saved.imageOutput = saved.imageOutput === true;
+  const routeChanged = saved.providerId !== current.providerId || saved.model !== current.model || Boolean(saved.imageOutput) !== Boolean(current.imageOutput);
   const previous = current.messages;
   current = saved;
   if (!patchRemoteStreamingView(previous, saved.messages)) renderMessages();
-  updateControls();
+  applySearch(); applyImageOutput(); updateControls();
   if (routeChanged) await chooseRoute({ keepModel: true });
 }
 let historySyncTimer = 0;
@@ -407,27 +518,47 @@ async function editChatMetadata(id, patch, { fromPointer = false, restoreFocus =
 }
 function closeHistory() { $("history").close(); $("toggleHistory").setAttribute("aria-expanded", "false"); }
 
-async function chooseRoute({ keepModel = false } = {}) {
+async function chooseRoute({ keepModel = false, preferredModel = "" } = {}) {
   const request = ++routeRequest;
   const chat = current;
+  chat.imageOutput = chat.imageOutput === true;
   const provider = providers.find((p) => p.id === chat.providerId);
+  const useImageCatalog = Boolean(chat.imageOutput && provider?.hasImageOutputCatalog);
   updateConfigurationNotice(provider);
   $("provider").value = chat.providerId;
-  if (!keepModel) chat.model = provider?.defaultModel || "";
+  if (!keepModel) chat.model = useImageCatalog ? "" : (preferredModel || provider?.defaultModel || "");
   populateChatModelControl(chat.providerId, [], chat.model);
   if (!providerIsConfigured(provider)) {
     $("modelStatus").textContent = "";
-    loading = false; applySearch(); updateControls();
+    loading = false; void refreshModelCapabilities(); applySearch(); applyImageOutput(); updateControls();
     return;
   }
   $("modelStatus").textContent = "Loading models…";
-  loading = true; applySearch(); updateControls();
+  loading = true; void refreshModelCapabilities(); applySearch(); applyImageOutput(); updateControls();
   try {
-    const response = await sendMessage({ type: "list-models", providerId: chat.providerId });
+    const response = await sendMessage({
+      type: "list-models",
+      providerId: chat.providerId,
+      ...(useImageCatalog ? { imageOutput: true } : {}),
+    });
     if (request !== routeRequest) return;
     if (!response?.ok) throw new Error(response?.error?.message || "Models unavailable. Check Provider Settings.");
     const models = Array.isArray(response.models) ? response.models.filter((model) => model && typeof model.id === "string" && model.id) : [];
-    populateChatModelControl(chat.providerId, models, chat.model || response.defaultModel || models[0]?.id || "");
+    const allowUnknown = allowsUnknownChatModel(chat.providerId);
+    const selected = useImageCatalog
+      ? (keepModel && chat.model && (models.some((m) => m.id === chat.model) || allowUnknown)
+        ? chat.model
+        : preferredModel && models.some((m) => m.id === preferredModel)
+          ? preferredModel
+          : typeof response.defaultModel === "string" && models.some((m) => m.id === response.defaultModel)
+            ? response.defaultModel
+            : models[0]?.id || "")
+      : (keepModel
+        ? chat.model || response.defaultModel || models[0]?.id || ""
+        : preferredModel && models.some((m) => m.id === preferredModel)
+          ? preferredModel
+          : chat.model || response.defaultModel || models[0]?.id || "");
+    populateChatModelControl(chat.providerId, models, selected);
     chat.model = readModelValue();
     $("modelStatus").textContent = models.length ? "" : modelAutosuggest
       ? "No models found. Enter a model ID or check Provider Settings."
@@ -438,7 +569,12 @@ async function chooseRoute({ keepModel = false } = {}) {
       $("modelStatus").textContent = error.message;
     }
   } finally {
-    if (request === routeRequest) { loading = false; updateControls(); }
+    if (request === routeRequest) {
+      loading = false;
+      applyImageOutput();
+      updateControls();
+      void refreshModelCapabilities();
+    }
   }
 }
 
@@ -447,6 +583,7 @@ async function selectChat(id) {
   const chat = await getChat(id);
   if (!chat) throw new Error("This chat was deleted in another panel.");
   current = run?.chatId === id ? run.chat : await reclaimOrphanedStream(chat);
+  current.imageOutput = current.imageOutput === true;
   populateProviders();
   attachments = []; $("prompt").value = ""; clearError(); renderAttachments(); renderMessages();
   closeHistory();
@@ -457,11 +594,12 @@ async function selectChat(id) {
 function startNewChat() {
   if (submitting) return;
   const providerId = current.providerId || providers[0]?.id || "";
-  const model = current.model || providers.find((p) => p.id === providerId)?.defaultModel || "";
+  const resetDedicatedImageModel = current.imageOutput === true && providerHasImageOutputCatalog(providers.find((p) => p.id === providerId));
+  const model = resetDedicatedImageModel ? "" : (current.model || providers.find((p) => p.id === providerId)?.defaultModel || "");
   current = newChat(providerId, model); attachments = []; $("prompt").value = "";
   clearError(); closeHistory(); renderAttachments(); renderMessages(); renderHistory();
   void setChatPreference("activeChatId", "").catch(report);
-  void chooseRoute({ keepModel: true }); $("prompt").focus();
+  void chooseRoute({ keepModel: !resetDedicatedImageModel }); $("prompt").focus();
 }
 
 async function storeCurrent(chat) {
@@ -515,7 +653,7 @@ async function beginResponse(chat) {
           }
           details.querySelector("pre").textContent = assistant.reasoning;
         }
-        renderMarkdown(body, assistant.content || "Thinking…");
+        renderMarkdown(body, assistant.content || (chat.imageOutput ? "Generating image…" : "Thinking…"));
       }
       if (atBottom) scroller.scrollTop = scroller.scrollHeight;
     });
@@ -594,6 +732,9 @@ $("composer").addEventListener("submit", (event) => {
     if (busy() || submitting || readingFiles || loading) return;
     if (run) throw new Error("Wait for the response in your other chat to finish before sending.");
     if (!providerIsConfigured() || !selectedModelIsValid()) throw new Error("Choose an available provider and model before sending.");
+    if (current.imageOutput && (checkingCapabilities || modelCapabilities.imageOutput !== true)) {
+      throw new Error(checkingCapabilities ? "Wait while image generation support is checked." : "The selected model does not support image generation.");
+    }
     const last = current.messages.at(-1);
     if (last?.role === "assistant" && last.status === "streaming") {
       throw new Error("A response is generating in another panel. Wait for it to finish before sending.");
@@ -603,6 +744,7 @@ $("composer").addEventListener("submit", (event) => {
     clearError(); submitting = true; updateControls();
     const chat = structuredClone(current);
     chat.model = readModelValue();
+    chat.imageOutput = current.imageOutput === true;
     const content = attachments.length ? [
       ...(text ? [{ type: "text", text }] : []),
       ...attachments.map(({ mediaType, data }) => ({ type: "image", mediaType, data })),
@@ -629,11 +771,15 @@ retryButton.addEventListener("click", () => {
     const last = current.messages.at(-1);
     if (!last || (last.role === "assistant" && ["complete", "streaming"].includes(last.status))) return;
     if (!providerIsConfigured() || !selectedModelIsValid()) throw new Error("Choose an available provider and model before retrying.");
+    if (current.imageOutput && (checkingCapabilities || modelCapabilities.imageOutput !== true)) {
+      throw new Error(checkingCapabilities ? "Wait while image generation support is checked." : "The selected model does not support image generation.");
+    }
     clearError(); submitting = true; updateControls();
     try {
       const chat = structuredClone(current);
       if (chat.messages.at(-1)?.role === "assistant") chat.messages.pop();
       chat.model = readModelValue();
+      chat.imageOutput = current.imageOutput === true;
       await storeCurrent(chat); current = chat;
       submitting = false; await beginResponse(chat); $("prompt").focus();
     } finally { submitting = false; updateControls(); }
@@ -650,8 +796,8 @@ $("provider").addEventListener("change", () => {
   if (!providers.find((p) => p.id === current.providerId)?.hostedTools?.includes("web_search")) current.webSearch = false;
   void chooseRoute();
 });
-$("model").addEventListener("change", () => { current.model = readModelValue(); updateControls(); });
-$("modelInput").addEventListener("input", () => { current.model = readModelValue(); updateControls(); });
+$("model").addEventListener("change", () => { current.model = readModelValue(); updateControls(); void refreshModelCapabilities(); });
+$("modelInput").addEventListener("input", () => { current.model = readModelValue(); updateControls(); void refreshModelCapabilities(); });
 $("clearModel").addEventListener("click", () => {
   if ($("modelInput").disabled) return;
   $("modelInput").value = "";
@@ -659,6 +805,19 @@ $("clearModel").addEventListener("click", () => {
   $("modelInput").focus();
 });
 $("webSearch").addEventListener("click", () => { current.webSearch = !current.webSearch; applySearch(); });
+$("imageOutput").addEventListener("click", () => {
+  const wasImage = current.imageOutput === true;
+  current.imageOutput = !wasImage;
+  if (providerHasImageOutputCatalog()) {
+    const previousModel = readModelValue();
+    if (previousModel) lastModelByMode.set(`${current.providerId}:${wasImage ? "image" : "text"}`, previousModel);
+    const remembered = lastModelByMode.get(`${current.providerId}:${current.imageOutput ? "image" : "text"}`) || "";
+    void chooseRoute({ keepModel: false, preferredModel: remembered || previousModel });
+  } else {
+    applyImageOutput();
+    updateControls();
+  }
+});
 $("attach").addEventListener("click", () => $("files").click());
 
 async function addFiles(files) {
@@ -787,6 +946,7 @@ async function initialize() {
   providers = catalog?.providers || [];
   const saved = activeId ? await getChat(activeId) : undefined;
   current = saved || newChat(config?.defaultProviderId, "");
+  current.imageOutput = current.imageOutput === true;
   // Match live delete reconcile: do not keep a preference that points at nothing.
   if (activeId && !saved) await setChatPreference("activeChatId", "");
   if (current.messages.length) current = await reclaimOrphanedStream(current);
