@@ -245,6 +245,7 @@ export async function resolveProviderModels(provider, args = {}) {
   const catalogArgs = {
     ...(args.signal ? { signal: args.signal } : {}),
     ...("apiKey" in args ? { apiKey: args.apiKey } : {}),
+    ...(method === "chat" && args.imageOutput === true ? { imageOutput: true } : {}),
   };
   const models =
     typeof catalog.listModels === "function"

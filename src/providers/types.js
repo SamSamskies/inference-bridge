@@ -38,7 +38,7 @@
  * @typedef {{
  *   defaultModel: string,
  *   models?: readonly (string | ModelInfo)[],
- *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string }) => Promise<ModelInfo[]>,
+ *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string, imageOutput?: boolean }) => Promise<ModelInfo[]>,
  *   acceptedMediaTypes: readonly string[],
  *   maxInputBytes?: number,
  *   validateLanguageHint?: (language: string) => void,
@@ -53,7 +53,7 @@
  *   defaultModel: string,
  *   defaultVoice: string,
  *   models?: readonly (string | ModelInfo)[],
- *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string }) => Promise<ModelInfo[]>,
+ *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string, imageOutput?: boolean }) => Promise<ModelInfo[]>,
  *   voices?: readonly (string | VoiceInfo)[],
  *   listVoices?: (args?: {
  *     model?: string,
@@ -139,7 +139,7 @@
  *   hostedTools?: readonly string[],
  *   models?: readonly (string | ModelInfo)[],
  *   imageOutputModels?: readonly (string | ModelInfo)[],
- *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string }) => Promise<ModelInfo[]>,
+ *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string, imageOutput?: boolean }) => Promise<ModelInfo[]>,
  *   decisions?: {
  *     maxQuestions?: number,
  *     maxBodyBytes?: number,

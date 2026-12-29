@@ -2,9 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isOpenRouterBatchModel,
   listOpenRouterModels,
+  openrouterModelModalities,
   openrouterProvider,
   resetOpenRouterModalitiesCache,
 } from "../src/providers/openrouter.js";
+import { resolveProviderModels } from "../src/providers/registry.js";
 
 /**
  * @param {string} text
@@ -705,5 +707,110 @@ describe("openrouterProvider.streamChat", () => {
       name: "InferenceError",
       code: "unavailable",
     });
+  });
+
+  it("hides image-only models from normal chat lists while still caching their modalities", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          data: [
+            {
+              id: "black-forest-labs/flux.2-pro",
+              architecture: {
+                input_modalities: ["text"],
+                output_modalities: ["image"],
+              },
+            },
+            {
+              id: "google/gemini-2.5-flash-image",
+              architecture: {
+                input_modalities: ["text", "image"],
+                output_modalities: ["text", "image"],
+              },
+            },
+            {
+              id: "anthropic/claude-sonnet-4.6",
+              architecture: {
+                input_modalities: ["text", "image"],
+                output_modalities: ["text"],
+              },
+            },
+            { id: "openrouter/auto" },
+          ],
+        })
+      )
+    );
+
+    const models = await listOpenRouterModels();
+    expect(models.map((m) => m.id)).toEqual([
+      "anthropic/claude-sonnet-4.6",
+      "google/gemini-2.5-flash-image",
+      "openrouter/auto",
+    ]);
+
+    expect(
+      await openrouterModelModalities("black-forest-labs/flux.2-pro")
+    ).toEqual({
+      inputImage: false,
+      outputImage: true,
+      outputText: false,
+    });
+    expect(
+      await openrouterProvider.getModelCapabilities({
+        model: "black-forest-labs/flux.2-pro",
+      })
+    ).toEqual({
+      imageInput: false,
+      imageOutput: true,
+    });
+  });
+
+  it("filters OpenRouter catalog to image-output models when imageOutput is requested", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse({
+          data: [
+            {
+              id: "black-forest-labs/flux.2-pro",
+              architecture: {
+                input_modalities: ["text"],
+                output_modalities: ["image"],
+              },
+            },
+            {
+              id: "google/gemini-2.5-flash-image",
+              architecture: {
+                input_modalities: ["text", "image"],
+                output_modalities: ["text", "image"],
+              },
+            },
+            {
+              id: "anthropic/claude-sonnet-4.6",
+              architecture: {
+                input_modalities: ["text", "image"],
+                output_modalities: ["text"],
+              },
+            },
+            { id: "openrouter/auto" },
+          ],
+        })
+      )
+    );
+
+    const direct = await listOpenRouterModels({ imageOutput: true });
+    expect(direct.map((m) => m.id)).toEqual([
+      "black-forest-labs/flux.2-pro",
+      "google/gemini-2.5-flash-image",
+    ]);
+
+    const viaRegistry = await resolveProviderModels(openrouterProvider, {
+      imageOutput: true,
+    });
+    expect(viaRegistry.map((m) => m.id)).toEqual([
+      "black-forest-labs/flux.2-pro",
+      "google/gemini-2.5-flash-image",
+    ]);
   });
 });

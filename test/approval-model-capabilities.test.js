@@ -143,4 +143,41 @@ describe("approval UI and permissions share model capability results", () => {
     });
     expect(imageList.models.map((m) => m.id)).toEqual(["gemini-nano-banana-3"]);
   });
+
+  it("scopes OpenRouter image-only and imageOutput list-models results", async () => {
+    const { resetOpenRouterModalitiesCache } = await import("../src/providers/openrouter.js");
+    resetOpenRouterModalitiesCache();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      data: [
+        { id: "black-forest-labs/flux.2-pro", architecture: { input_modalities: ["text"], output_modalities: ["image"] } },
+        { id: "google/gemini-2.5-flash-image", architecture: { input_modalities: ["text", "image"], output_modalities: ["text", "image"] } },
+        { id: "anthropic/claude-sonnet-4.6", architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] } },
+        { id: "openrouter/auto" },
+      ],
+    })));
+
+    const chatList = await chrome.runtime.sendMessage({
+      type: "list-models",
+      providerId: "openrouter",
+      method: "chat",
+    });
+    expect(chatList.ok).toBe(true);
+    expect(chatList.models.map((m) => m.id)).toEqual([
+      "anthropic/claude-sonnet-4.6",
+      "google/gemini-2.5-flash-image",
+      "openrouter/auto",
+    ]);
+
+    const imageList = await chrome.runtime.sendMessage({
+      type: "list-models",
+      providerId: "openrouter",
+      method: "chat",
+      imageOutput: true,
+    });
+    expect(imageList.ok).toBe(true);
+    expect(imageList.models.map((m) => m.id)).toEqual([
+      "black-forest-labs/flux.2-pro",
+      "google/gemini-2.5-flash-image",
+    ]);
+  });
 });
