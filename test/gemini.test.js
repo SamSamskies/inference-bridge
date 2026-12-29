@@ -1398,7 +1398,25 @@ describe("Gemini image generation (output.images)", () => {
     ).rejects.toMatchObject({ code: "unavailable" });
   });
 
-  it("omits response_modalities and ignores image output parts when output.images is not requested", async () => {
+  it("fail-closes plain text chat on gemini-nano-banana-3 without fetching", async () => {
+    expect(geminiRequestWarning("gemini-nano-banana-3", {})).toContain("image generation model");
+    await expect(
+      geminiProvider.preflightChat({
+        apiKey: key,
+        model: "gemini-nano-banana-3",
+        messages: [{ role: "user", content: "Hi" }],
+      })
+    ).rejects.toMatchObject({ code: "unavailable" });
+    await expect(chat({ model: "gemini-nano-banana-3" })).rejects.toMatchObject({
+      code: "unavailable",
+    });
+    await expect(
+      chat({ model: "gemini-nano-banana-3", output: { images: false } })
+    ).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("omits response_modalities and ignores image output parts when output.images is not requested on a chat model", async () => {
     installStream([
       start(),
       delta("Text only."),
@@ -1407,9 +1425,9 @@ describe("Gemini image generation (output.images)", () => {
         index: 0,
         delta: { type: "image", mime_type: "image/png", data: pngData },
       },
-      end({ model: "gemini-nano-banana-3" }),
+      end({ model }),
     ]);
-    const result = await chat({ model: "gemini-nano-banana-3" });
+    const result = await chat({ model });
     const body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
     expect(body).not.toHaveProperty("response_modalities");
     expect(result.message.content).toBe("Text only.");

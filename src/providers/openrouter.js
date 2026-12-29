@@ -275,11 +275,12 @@ export async function listOpenRouterModels(args = {}) {
     rememberModalities(id, entry?.architecture);
     const input = stringList(entry?.architecture?.input_modalities);
     const output = stringList(entry?.architecture?.output_modalities);
+    const isRouter = entry?.architecture?.tokenizer === "Router";
     if (args.imageOutput === true) {
       if (!output.includes("image")) continue;
     } else if (
-      output.includes("image") ||
-      (output.length > 0 && !output.includes("text"))
+      !isRouter &&
+      (output.includes("image") || (output.length > 0 && !output.includes("text")))
     ) {
       continue;
     }

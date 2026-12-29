@@ -159,6 +159,8 @@ export function geminiRequestWarning(model, request = {}) {
   const choose = "Choose a model with verified support in Inference Bridge.";
   if (request.imageOutput && geminiModelCapabilities(model).imageOutput !== true)
     return `Image generation is not supported for ${model}. ${choose}`;
+  if (!request.imageOutput && geminiCapabilities(model).imageOutput === true)
+    return `${model} is an image generation model and cannot be used for plain text chat. ${choose}`;
   if (request.imageInput && geminiModelCapabilities(model).imageInput !== true)
     return `Image input is not verified for ${model}. ${choose}`;
   if (search && !caps.search)

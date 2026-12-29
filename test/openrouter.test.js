@@ -737,7 +737,22 @@ describe("openrouterProvider.streamChat", () => {
                 output_modalities: ["text"],
               },
             },
-            { id: "openrouter/auto" },
+            {
+              id: "openrouter/auto",
+              architecture: {
+                tokenizer: "Router",
+                input_modalities: ["text", "image"],
+                output_modalities: ["text", "image"],
+              },
+            },
+            {
+              id: "openrouter/auto-beta",
+              architecture: {
+                tokenizer: "Router",
+                input_modalities: ["text", "image"],
+                output_modalities: ["text", "image"],
+              },
+            },
           ],
         })
       )
@@ -747,6 +762,7 @@ describe("openrouterProvider.streamChat", () => {
     expect(models.map((m) => m.id)).toEqual([
       "anthropic/claude-sonnet-4.6",
       "openrouter/auto",
+      "openrouter/auto-beta",
     ]);
 
     expect(
@@ -808,7 +824,14 @@ describe("openrouterProvider.streamChat", () => {
                 output_modalities: ["text"],
               },
             },
-            { id: "openrouter/auto" },
+            {
+              id: "openrouter/auto",
+              architecture: {
+                tokenizer: "Router",
+                input_modalities: ["text", "image"],
+                output_modalities: ["text", "image"],
+              },
+            },
           ],
         })
       )
@@ -818,6 +841,7 @@ describe("openrouterProvider.streamChat", () => {
     expect(direct.map((m) => m.id)).toEqual([
       "black-forest-labs/flux.2-pro",
       "google/gemini-2.5-flash-image",
+      "openrouter/auto",
     ]);
 
     const viaRegistry = await resolveProviderModels(openrouterProvider, {
@@ -826,6 +850,7 @@ describe("openrouterProvider.streamChat", () => {
     expect(viaRegistry.map((m) => m.id)).toEqual([
       "black-forest-labs/flux.2-pro",
       "google/gemini-2.5-flash-image",
+      "openrouter/auto",
     ]);
   });
 });

@@ -144,7 +144,7 @@ describe("approval UI and permissions share model capability results", () => {
     expect(imageList.models.map((m) => m.id)).toEqual(["gemini-nano-banana-3"]);
   });
 
-  it("scopes OpenRouter image-output list-models results", async () => {
+  it("scopes OpenRouter image-output list-models results and preserves router models", async () => {
     const { resetOpenRouterModalitiesCache } = await import("../src/providers/openrouter.js");
     resetOpenRouterModalitiesCache();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
@@ -152,7 +152,8 @@ describe("approval UI and permissions share model capability results", () => {
         { id: "black-forest-labs/flux.2-pro", architecture: { input_modalities: ["text"], output_modalities: ["image"] } },
         { id: "google/gemini-2.5-flash-image", architecture: { input_modalities: ["text", "image"], output_modalities: ["text", "image"] } },
         { id: "anthropic/claude-sonnet-4.6", architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] } },
-        { id: "openrouter/auto" },
+        { id: "openrouter/auto", architecture: { tokenizer: "Router", input_modalities: ["text", "image"], output_modalities: ["text", "image"] } },
+        { id: "openrouter/auto-beta", architecture: { tokenizer: "Router", input_modalities: ["text", "image"], output_modalities: ["text", "image"] } },
       ],
     })));
 
@@ -165,6 +166,7 @@ describe("approval UI and permissions share model capability results", () => {
     expect(chatList.models.map((m) => m.id)).toEqual([
       "anthropic/claude-sonnet-4.6",
       "openrouter/auto",
+      "openrouter/auto-beta",
     ]);
 
     const imageList = await chrome.runtime.sendMessage({
@@ -177,6 +179,54 @@ describe("approval UI and permissions share model capability results", () => {
     expect(imageList.models.map((m) => m.id)).toEqual([
       "black-forest-labs/flux.2-pro",
       "google/gemini-2.5-flash-image",
+      "openrouter/auto",
+      "openrouter/auto-beta",
     ]);
+  });
+
+  it("re-prompts plain chat when an Always-allow grant is bound to a dedicated Gemini image model", async () => {
+    await storage.saveSettings({ apiKeys: { gemini: "gemini-key" } });
+    await storage.grantOriginAlways(origin, {
+      providerId: "gemini",
+      model: "gemini-nano-banana-3",
+      imageOutput: true,
+    });
+
+    await expect(
+      permissions.ensurePermission({
+        requestId: "gemini-image-ok",
+        origin,
+        messages: [{ role: "user", content: "draw" }],
+        output: { images: true },
+      })
+    ).resolves.toMatchObject({
+      allowed: true,
+      providerId: "gemini",
+      model: "gemini-nano-banana-3",
+      once: false,
+    });
+
+    const plainWhileImageGranted = permissions.ensurePermission({
+      requestId: "gemini-plain-reprompt",
+      origin,
+      messages: [{ role: "user", content: "hello" }],
+    });
+    await vi.waitFor(() =>
+      expect(permissions.getPendingApproval("gemini-plain-reprompt")).not.toBeNull()
+    );
+    permissions.cancelApproval("gemini-plain-reprompt");
+    await expect(plainWhileImageGranted).resolves.toMatchObject({ allowed: false });
+
+    await storage.clearOriginImageScope(origin);
+    const plainAfterRevoke = permissions.ensurePermission({
+      requestId: "gemini-plain-after-revoke",
+      origin,
+      messages: [{ role: "user", content: "hello" }],
+    });
+    await vi.waitFor(() =>
+      expect(permissions.getPendingApproval("gemini-plain-after-revoke")).not.toBeNull()
+    );
+    permissions.cancelApproval("gemini-plain-after-revoke");
+    await expect(plainAfterRevoke).resolves.toMatchObject({ allowed: false });
   });
 });

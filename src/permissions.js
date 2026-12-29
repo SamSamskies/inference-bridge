@@ -443,6 +443,20 @@ async function canSkipApprovalPrompt(provider, tools, apiKeys, toolChoice) {
 }
 
 /**
+ * Dedicated image-output models (present in `imageOutputModels` but excluded
+ * from `models`) cannot auto-approve plain-chat requests without `output.images`.
+ * @param {import("./providers/types.js").Provider | null | undefined} provider
+ * @param {string} model
+ */
+function isDedicatedImageOutputModel(provider, model) {
+  if (!model || !Array.isArray(provider?.imageOutputModels)) return false;
+  const matches = (entry) =>
+    (typeof entry === "string" ? entry : entry?.id) === model;
+  if (!provider.imageOutputModels.some(matches)) return false;
+  return !(Array.isArray(provider?.models) && provider.models.some(matches));
+}
+
+/**
  * Always-allow may skip only when the grant already covers image input/output
  * and the bound provider/model's adapter permits them.
  * @param {import("./providers/types.js").Provider | null | undefined} provider
@@ -456,6 +470,7 @@ async function imagesAllowAutoApprove(provider, model, grant, messages, output, 
   const imageInput = messagesHaveImageParts(messages);
   const imageOutput = requestWantsImageOutput(output);
   if (!isImageGrantCovered(grant, { imageInput, imageOutput })) return false;
+  if (!imageOutput && isDedicatedImageOutputModel(provider, model)) return false;
   if (!imageInput && !imageOutput) return true;
   const capabilities = await resolveModelCapabilities(provider, { model, ...config });
   return !blocksAllowForImages(capabilities, { imageInput, imageOutput });
