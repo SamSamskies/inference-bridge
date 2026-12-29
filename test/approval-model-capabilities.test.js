@@ -144,7 +144,7 @@ describe("approval UI and permissions share model capability results", () => {
     expect(imageList.models.map((m) => m.id)).toEqual(["gemini-nano-banana-3"]);
   });
 
-  it("scopes OpenRouter image-only and imageOutput list-models results", async () => {
+  it("scopes OpenRouter image-output list-models results", async () => {
     const { resetOpenRouterModalitiesCache } = await import("../src/providers/openrouter.js");
     resetOpenRouterModalitiesCache();
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
@@ -164,7 +164,6 @@ describe("approval UI and permissions share model capability results", () => {
     expect(chatList.ok).toBe(true);
     expect(chatList.models.map((m) => m.id)).toEqual([
       "anthropic/claude-sonnet-4.6",
-      "google/gemini-2.5-flash-image",
       "openrouter/auto",
     ]);
 

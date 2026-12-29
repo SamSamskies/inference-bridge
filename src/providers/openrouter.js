@@ -277,7 +277,10 @@ export async function listOpenRouterModels(args = {}) {
     const output = stringList(entry?.architecture?.output_modalities);
     if (args.imageOutput === true) {
       if (!output.includes("image")) continue;
-    } else if (output.length > 0 && !output.includes("text")) {
+    } else if (
+      output.includes("image") ||
+      (output.length > 0 && !output.includes("text"))
+    ) {
       continue;
     }
     const label =
