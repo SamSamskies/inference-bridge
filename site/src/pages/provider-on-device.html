@@ -1,0 +1,78 @@
+<!--@meta { "title": "Chrome On-device setup", "description": "Install and use Chrome's built-in Prompt API (LanguageModel) and experimental DecisionModel locally in Inference Bridge.", "nav": "/providers/", "group": "Provider setup", "icon": "local", "ogImageAlt": "Chrome On-device Prompt API setup guide card for Inference Bridge showing Chrome-only support, model install, tool-use flag, and on-device decisions" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Chrome On-device</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>Chrome On-device</em></h1>
+    <p class="lead">Run Chrome’s built-in Prompt API model locally on your device with no API key — available in desktop Chrome only.</p>
+    <div class="guide-meta">
+      <i data-icon="local"></i> Local provider <span>·</span> Chrome only
+    </div>
+    <!--@provider-meta:on-device-->
+
+    <section id="requirements">
+      <h2><span>1</span> Check Chrome and hardware requirements</h2>
+      <p><b>On-device</b> uses Chrome’s built-in Prompt API (<code>LanguageModel</code>) and runs on supported desktop Chrome installations only — it is unavailable in Firefox and Safari. Chrome manages and chooses the underlying model build (Gemini Nano) based on your hardware, OS, free disk space, and browser flags.</p>
+      <p>You can inspect Chrome’s on-device model status and availability diagnostics at:</p>
+      <div class="snippet">
+        <pre><code data-lang="text">chrome://on-device-internals</code></pre>
+        <button type="button" aria-label="Copy chrome://on-device-internals"><i data-icon="copy"></i></button>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2><span>2</span> Install the browser-chosen model in Options</h2>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>On-device</b>.</li>
+        <li>Click <b>Install</b> and confirm <b>Install</b> in the confirmation dialog (<code>Install on-device model?</code>). Chrome requires a direct click in Options so the download receives user activation.</li>
+        <li>Wait for the download to finish (the file can be large; you can click <b>Cancel</b> mid-download). When installation completes, Bridge saves <b>On-device</b> as your default provider automatically — or click <b>Save</b> if the model was already installed.</li>
+        <li>Test with <b>Open Chat</b> in Options or the Chrome Side Panel, or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
+      <aside class="note">
+        <h3><i data-icon="local"></i> Freeing disk space</h3>
+        <p>Chrome owns the downloaded weights. To remove them and free disk space, turn off On-device AI in <a href="https://support.google.com/chrome/answer/16961953">Chrome Settings → System <i data-icon="external"></i></a>.</p>
+      </aside>
+    </section>
+
+    <section id="tools-and-decisions">
+      <h2><span>3</span> Enable tool use and experimental typed decisions</h2>
+      <ul>
+        <li><b>Function tools (flag required):</b> On-device function calling requires enabling Chrome’s Prompt API tool-use flag and relaunching Chrome:
+          <div class="snippet">
+            <pre><code data-lang="text">chrome://flags/#prompt-api-tool-use</code></pre>
+            <button type="button" aria-label="Copy prompt-api-tool-use flag"><i data-icon="copy"></i></button>
+          </div>
+          Supports <code>toolChoice: "auto"</code> and <code>"none"</code> only, requires function parameter schemas with <code>type: "object"</code>, and requires every assistant tool call to have a matching tool result before the next turn.
+        </li>
+        <li><b>Experimental typed decisions:</b> On-device decisions use Chrome’s separate Decisions API (<code>DecisionModel</code>) and a separate browser-managed model. Enable the Decisions API in Chrome if needed and relaunch, then open <b>Options → Decisions</b>, set <b>Provider</b> to <b>On-device</b>, and click <b>Install decision model</b>. Runs locally with no API key, supports <b>text only</b> (image attachments are not supported), and accepts <b>up to 16 questions</b> per request.</li>
+      </ul>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>4</span> Capabilities &amp; limits</h2>
+      <ul>
+        <li><b>Chat &amp; vision:</b> Streams text responses in Chrome’s Prompt API supported languages (<code>en</code>, <code>es</code>, <code>ja</code>, <code>de</code>, <code>fr</code>) and allows a <code>system</code> message only as the first message. Image input is device-dependent and may require a separate vision install or be unavailable on devices where text works.</li>
+        <li><b>Not supported on On-device:</b> <b>Image output</b> (<code>output: { images: true }</code>), <b>hosted <code>web_search</code></b>, and <b>Speech</b> (transcription and synthesis) are not supported.</li>
+        <li><b>Privacy:</b> Chat prompts, images, and decision requests stay on your device and are processed locally by Chrome without an API key or remote upload. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
+      </ul>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>“On-device (unavailable)” or “On-device AI is unavailable on this device”</summary>
+        <p>Check <code>chrome://on-device-internals</code> to see why Chrome marked the model unavailable (hardware, OS, disk space, or disabled flags), then reopen Options after resolving it.</p>
+      </details>
+      <details>
+        <summary>Text chat works, but function tools or image input fail</summary>
+        <p>Enable <code>chrome://flags/#prompt-api-tool-use</code> and relaunch Chrome for function calling. For vision, re-run <b>Install</b> under <b>Options → Providers</b> if vision support is downloadable, or switch to a vision-capable cloud or local <a href="/providers/ollama/">Ollama</a> model if your device does not support Prompt API image input.</p>
+      </details>
+      <details>
+        <summary>On-device decisions show unavailable or fail above 16 questions</summary>
+        <p>Make sure Chrome’s Decisions API is enabled, install the separate decision model under <b>Options → Decisions → Install decision model</b>, and keep requests text-only with at most 16 questions.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

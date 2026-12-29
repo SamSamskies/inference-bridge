@@ -8,7 +8,7 @@ import { listProviders } from "../src/providers/registry.js";
 import { COMPAT_PRESETS } from "../ui/compat-presets.js";
 import { buildSite, DEFAULT_SITE_URL, ROUTES } from "./build.mjs";
 import { createHighlighterInstance, renderMarkdown } from "./lib/markdown.mjs";
-import { PRIORITY_PROVIDER_GUIDES } from "./lib/metadata.mjs";
+import { PROVIDER_GUIDES } from "./lib/metadata.mjs";
 
 const SITE_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(SITE_DIR);
@@ -48,8 +48,8 @@ const PLACEHOLDER_RE =
 
 const buildResult = await buildSite();
 const expectedSiteOrigin = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
-assert.equal(buildResult.routes, 11, "Expected 11 built routes");
-assert.equal(buildResult.markdownFiles, 11, "Expected 11 emitted markdown files");
+assert.equal(buildResult.routes, 15, "Expected 15 built routes");
+assert.equal(buildResult.markdownFiles, 15, "Expected 15 emitted markdown files");
 
 for (const entry of ROUTES) {
   const outPath = join(DIST_DIR, entry.out);
@@ -263,21 +263,10 @@ assert.equal(
   false,
   "/providers/ must not hide setup notes in data attributes"
 );
-for (const [name, snippet] of [
-  ["OpenAI", "Add your OpenAI API key in Options"],
-  ["Anthropic", "Select Anthropic under Options"],
-  ["Chrome On-device", "choose On-device under Options"],
-  ["OpenRouter", "Enter an OpenRouter API key in Options"],
-]) {
-  assert.ok(
-    providersHtml.includes(snippet),
-    `/providers/ missing static setup notes for ${name}`
-  );
-}
 assert.equal(
   [...providersHtml.matchAll(/<details class="setup-notes">/g)].length,
-  4,
-  "Expected static setup-note disclosures for providers without a guide page"
+  0,
+  "All providers now have dedicated setup guides instead of inline setup-notes disclosures"
 );
 
 for (const provider of listProviders()) {
@@ -417,9 +406,13 @@ for (const snippet of [
   "Quickstart",
   "Capability overview",
   "Google AI Studio",
+  "Set up *OpenAI*",
+  "Set up *Anthropic*",
+  "Set up *OpenRouter*",
   "ollama pull gemma4",
   "Ollama Cloud",
   "PayPerQ",
+  "Set up *Chrome On-device*",
   "OpenAI-compatible",
   "Data sent to third parties",
   "Troubleshooting",
@@ -441,13 +434,18 @@ for (const entry of ROUTES) {
   );
 }
 
-// Verify #183 priority provider guide wiring, Options accuracy, and capability grounding.
-for (const route of Object.values(PRIORITY_PROVIDER_GUIDES)) {
+// Verify provider guide wiring, Options accuracy, and capability grounding.
+const EXPECTED_GUIDE_IMAGE_OUTPUT = Object.freeze({
+  "/providers/openai/": "Output: GPT-4o / 4.1 / 5 / 6 / o3",
+  "/providers/openrouter/": "Output: Catalog-gated",
+});
+
+for (const route of Object.values(PROVIDER_GUIDES)) {
   const html = pageHtml.get(route);
-  assert.ok(html, `Missing built HTML for priority guide ${route}`);
+  assert.ok(html, `Missing built HTML for provider guide ${route}`);
   assert.ok(
     providersHtml.includes(`href="${route}"`),
-    `/providers/ should link to priority guide ${route}`
+    `/providers/ should link to provider guide ${route}`
   );
   assert.ok(
     html.includes(`<a href="${route}" aria-current="page">`),
@@ -461,11 +459,66 @@ for (const route of Object.values(PRIORITY_PROVIDER_GUIDES)) {
     searchIndex.some((item) => item.url.startsWith(`${route}#`)),
     `search-index.json missing section entries for ${route}`
   );
+  const expectedImageOutput = EXPECTED_GUIDE_IMAGE_OUTPUT[route] || "Output: Not supported";
   assert.match(
     html,
-    /<dl class="provider-meta-grid">[\s\S]*?<dt>Images<\/dt><dd>[^<]*Output: Not supported<\/dd>/,
+    new RegExp(
+      `<dl class="provider-meta-grid">[\\s\\S]*?<dt>Images</dt><dd>[^<]*${expectedImageOutput.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</dd>`
+    ),
     `${route} should render provider metadata grid with grounded image boundaries`
   );
+}
+
+const openaiGuide = pageHtml.get("/providers/openai/");
+for (const snippet of [
+  "gpt-6-luna",
+  "gpt-6.3-astra",
+  "https://api.openai.com/v1/responses",
+  "Options → Decisions",
+  "Options → Speech",
+  "gpt-transcribe",
+  "gpt-4o-mini-tts",
+]) {
+  assert.ok(openaiGuide.includes(snippet), `/providers/openai/ missing "${snippet}"`);
+}
+
+const anthropicGuide = pageHtml.get("/providers/anthropic/");
+for (const snippet of [
+  "https://api.anthropic.com/v1/messages",
+  "claude-sonnet-5-6",
+  "web_search_20250305",
+  "not supported",
+  "Typed decisions",
+  "Speech",
+]) {
+  assert.ok(anthropicGuide.includes(snippet), `/providers/anthropic/ missing "${snippet}"`);
+}
+
+const openrouterGuide = pageHtml.get("/providers/openrouter/");
+for (const snippet of [
+  "openrouter/auto",
+  "/api/v1/models",
+  "openrouter:web_search",
+  "Options → Decisions",
+  "typesafe/jev-1.13",
+  "Options → Speech",
+  "openai/gpt-transcribe",
+  "mistralai/voxtral-mini-tts-2603",
+]) {
+  assert.ok(openrouterGuide.includes(snippet), `/providers/openrouter/ missing "${snippet}"`);
+}
+
+const onDeviceGuide = pageHtml.get("/providers/on-device/");
+const onDeviceText = onDeviceGuide.replace(/<[^>]+>/g, "");
+for (const snippet of [
+  "chrome://on-device-internals",
+  "chrome://flags/#prompt-api-tool-use",
+  "Install decision model",
+  "Options → Decisions",
+  "up to 16 questions",
+  "Chrome only",
+]) {
+  assert.ok(onDeviceText.includes(snippet), `/providers/on-device/ missing "${snippet}"`);
 }
 
 const geminiGuide = pageHtml.get("/providers/google-ai-studio/");

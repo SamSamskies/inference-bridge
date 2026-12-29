@@ -1,0 +1,64 @@
+<!--@meta { "title": "Anthropic setup", "description": "Connect Claude models to Inference Bridge using an Anthropic Console API key and the Messages API.", "nav": "/providers/", "group": "Provider setup", "icon": "cloud", "ogImageAlt": "Anthropic setup guide card for Inference Bridge showing Claude models, Messages API, vision, tools, and web search" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>Anthropic</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>Anthropic</em></h1>
+    <p class="lead">Connect curated Claude models via the native Anthropic Messages API across Chrome, Firefox, and Safari.</p>
+    <div class="guide-meta">
+      <i data-icon="cloud"></i> Cloud provider <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+    <!--@provider-meta:anthropic-->
+
+    <section id="api-key">
+      <h2><span>1</span> Create an Anthropic API key</h2>
+      <p>Sign in to the <a href="https://platform.claude.com/settings/keys">Anthropic Console <i data-icon="external"></i></a> and generate an API key (<code>sk-ant-...</code>). Console API billing and limits are separate from consumer Claude subscriptions.</p>
+    </section>
+
+    <section id="connect">
+      <h2><span>2</span> Add your key in Inference Bridge</h2>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>Anthropic</b>.</li>
+        <li>Paste your key into <b>Anthropic API key</b>.</li>
+        <li>Choose a Claude model under <b>Default model</b> (such as <code>claude-fable-5-2</code>, <code>claude-opus-5-6</code>, default <code>claude-sonnet-5-6</code>, or <code>claude-haiku-5-5</code>) and click <b>Save</b>.</li>
+        <li>Test with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
+      <aside class="note">
+        <h3><i data-icon="cloud"></i> Native Messages API</h3>
+        <p>Anthropic is a first-class provider in Inference Bridge calling <code>https://api.anthropic.com/v1/messages</code> directly — it is not routed through an OpenAI-compatible Chat Completions adapter.</p>
+      </aside>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> Capabilities &amp; unsupported features</h2>
+      <ul>
+        <li><b>Chat, vision, tools &amp; web search:</b> Supports streaming chat, reasoning summaries, model-dependent passthrough image input, function tools, and hosted <code>web_search</code> (mapped to Anthropic’s <code>web_search_20250305</code> server tool). Anthropic requires at least one non-system message and requires the first non-system message to come from the user.</li>
+        <li><b>Reasoning effort &amp; temperature:</b> Adaptive and extended thinking map best-effort from your reasoning setting; newer models such as Claude Fable 5+, Opus 5.5+, and Sonnet 5.6+ cannot disable thinking, and Claude 4.7+ omits deprecated <code>temperature</code> automatically.</li>
+        <li><b>Not supported on Anthropic:</b> <b>Typed decisions</b> (<code>method: "decide"</code>), <b>Speech</b> (transcription and synthesis), and <b>image output</b> (<code>output: { images: true }</code>) are <b>not supported</b> on Anthropic. Choose another provider under <b>Options → Decisions</b> or <b>Options → Speech</b>, or pick OpenAI or OpenRouter when a site requests image generation.</li>
+        <li><b>Privacy:</b> Approved chat messages, images, and your key are sent directly to <code>https://api.anthropic.com</code>; API keys stay in local extension storage. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
+      </ul>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Authentication, credits, or overload errors (401, 403, 429, 529)</summary>
+        <p>Confirm your API key in <b>Options → Providers</b> and check Console credits and rate limits at <a href="https://platform.claude.com/settings/keys">platform.claude.com/settings/keys <i data-icon="external"></i></a>. HTTP <code>529</code> indicates temporary Anthropic API overload — retry shortly.</p>
+      </details>
+      <details>
+        <summary>A site fails with “first non-system message to be from the user”</summary>
+        <p>The Anthropic Messages API requires at least one non-system turn and expects the conversation to begin with a user message rather than an assistant-first thread.</p>
+      </details>
+      <details>
+        <summary>Anthropic is missing from Options → Decisions or Options → Speech</summary>
+        <p>Anthropic supports chat, vision, function tools, and hosted <code>web_search</code> only. Typed decisions and speech are not supported on Anthropic, so configure another provider in those tabs.</p>
+      </details>
+      <details>
+        <summary>Options shows “Grant host access” in Firefox or Safari</summary>
+        <p>If host access for <code>api.anthropic.com</code> was revoked in browser settings, click <b>Grant host access</b> under <b>Options → Providers</b> before saving or sending requests.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>
