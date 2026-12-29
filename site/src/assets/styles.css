@@ -174,8 +174,7 @@ footer small { color: var(--muted); }
   letter-spacing: -.02em;
   box-shadow: 0 2px 2px #17271a08;
 }
-.installs a:first-child { background: var(--green); border-color: transparent; color: var(--on-green); }
-.installs a:first-child img { border: 2px solid white; background: white; border-radius: 50%; }
+.installs a:hover { border-color: var(--green); }
 /* Landing: a single quiet line under the install buttons (no card). */
 .install-status-hero { margin-top: 14px; }
 .hero .install-status-line {
@@ -561,7 +560,6 @@ dialog small { margin-left: auto; color: var(--muted); font-weight: 450; }
   .bar nav { gap: 16px; }
   .actions { gap: 6px; }
   .hero p { max-width: 42vw; }
-  .installs .add { display: none; }
   .directory-heading::before { background-size: 50% auto; }
 }
 @media (max-width: 900px) {

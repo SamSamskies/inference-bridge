@@ -317,13 +317,56 @@ assert.ok(
 
 // Verify #182 launch copy requirements across core pages.
 const homeHtml = pageHtml.get("/");
-assert.match(homeHtml, /Add to <\/span>Chrome/, "Landing page should include Chrome install link");
+assert.match(homeHtml, /<span>Chrome<\/span>/, "Landing page should include Chrome install link");
 assert.match(homeHtml, /Desktop 140\+ &amp; Android 142\+/, "Landing page should include Firefox platform version note");
 assert.match(homeHtml, /Safari/, "Landing page should include Safari platform compatibility note");
 assert.match(
   homeHtml,
   /Capabilities vary by provider, model, and browser/,
   "Landing page should note provider capability differences"
+);
+
+// Verify #198 equal neutral styling for all three hero store buttons (no UA sniffing).
+const heroInstallsMatch = homeHtml.match(/<div class="installs" data-install-links>([\s\S]*?)<\/div>/);
+assert.ok(heroInstallsMatch, "/ must render .installs[data-install-links]");
+const heroInstallsHtml = heroInstallsMatch[1];
+for (const store of STORES) {
+  assert.ok(
+    heroInstallsHtml.includes(`<span>${store.browser}</span>`),
+    `/ hero install bar must render equal label for ${store.browser}`
+  );
+}
+assert.equal(
+  heroInstallsHtml.includes("is-primary"),
+  false,
+  "/ hero install bar must not highlight a primary browser CTA"
+);
+assert.equal(
+  heroInstallsHtml.includes('class="add"'),
+  false,
+  '/ hero install bar must not include class="add"'
+);
+assert.equal(
+  heroInstallsHtml.includes("Add to "),
+  false,
+  '/ hero install bar must not include "Add to " prefix'
+);
+
+const builtStylesCss = readFileSync(join(DIST_DIR, "assets", "styles.css"), "utf8");
+assert.equal(
+  builtStylesCss.includes(".installs a:first-child"),
+  false,
+  "styles.css must not style .installs a:first-child as a primary CTA"
+);
+assert.equal(
+  builtStylesCss.includes(".installs a.is-primary"),
+  false,
+  "styles.css must not contain .installs a.is-primary"
+);
+assert.equal(
+  builtStylesCss.includes(".installs .add"),
+  false,
+  "styles.css must not contain .installs .add"
 );
 
 const quickstartHtml = pageHtml.get("/quickstart/");
@@ -390,6 +433,11 @@ assert.equal(
   builtSiteJs.includes("experimental"),
   false,
   "site.js must not touch window.inference.experimental"
+);
+assert.equal(
+  builtSiteJs.includes("userAgent"),
+  false,
+  "site.js must not inspect navigator.userAgent"
 );
 
 assert.match(providersHtml, /Synthesize \(MP3, WAV\)/, "/providers/ matrix should surface OpenAI MP3/WAV speech");
@@ -968,5 +1016,5 @@ for (const setup of [
 }
 
 console.log(
-  `site check passed: ${buildResult.routes} routes, ${buildResult.markdownFiles} markdown files, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), SEO/OG/llms.txt, install detection, and packaging isolation verified.`
+  `site check passed: ${buildResult.routes} routes, ${buildResult.markdownFiles} markdown files, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), SEO/OG/llms.txt, install detection, equal browser CTAs, and packaging isolation verified.`
 );
