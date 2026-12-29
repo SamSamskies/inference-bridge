@@ -11,6 +11,7 @@ import {
   assembleAssistantContent,
   imagePartFromOpenAIBase64,
   mapContentForOpenAIResponses,
+  replayAssistantImagesAsUserMessages,
 } from "../image-parts.js";
 import { OPENAI_WEB_SEARCH_TOOL } from "./hosted-tools.js";
 import {
@@ -131,7 +132,7 @@ function setResponsesReasoningEffort(body, effort) {
 export function mapMessagesForOpenAIResponses(messages) {
   /** @type {Array<Record<string, unknown>>} */
   const input = [];
-  for (const m of messages) {
+  for (const m of replayAssistantImagesAsUserMessages(messages)) {
     if (m.role === "tool") {
       input.push({
         type: "function_call_output",

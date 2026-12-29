@@ -7,6 +7,7 @@ import {
   assembleAssistantContent,
   collectOpenRouterImageParts,
   mapContentForOpenAICompat,
+  replayAssistantImagesAsUserMessages,
 } from "../image-parts.js";
 import {
   formatProviderApiError,
@@ -102,7 +103,7 @@ export function filterFunctionTools(tools) {
  * @returns {Array<Record<string, unknown>>}
  */
 export function mapMessagesForOpenAICompat(messages) {
-  return messages.map((m) => {
+  return replayAssistantImagesAsUserMessages(messages).map((m) => {
     /** @type {Record<string, unknown>} */
     const out = { role: m.role, content: mapContentForOpenAICompat(m.content) };
     if (

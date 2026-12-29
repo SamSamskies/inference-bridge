@@ -68,3 +68,143 @@ describe("configured chat service", () => {
     probe.mockRestore();
   });
 });
+
+describe("configured chat service assistant image replay", () => {
+  const imageHistory = [
+    { role: "user", content: "Draw a lighthouse" },
+    {
+      role: "assistant",
+      content: [
+        { type: "text", text: "Here it is." },
+        { type: "image", mediaType: "image/png", data: "aGVsbG8=" },
+      ],
+    },
+    { role: "user", content: "Describe the image" },
+  ];
+
+  function sse(events) {
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("")));
+          controller.close();
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } }
+    );
+  }
+
+  beforeEach(async () => {
+    vi.resetModules();
+    installChromeMock();
+    chrome.permissions = { contains: vi.fn(async () => true) };
+    storage = await import("../src/storage.js");
+    ({ streamConfiguredChat: service } = await import("../src/chat-service.js"));
+    await storage.saveSettings({
+      apiKeys: { openai: "private-openai-key", anthropic: "private-anthropic-key" },
+    });
+  });
+
+  it("replays assistant images on user turns for OpenAI Responses (imageOutput: true)", async () => {
+    const fetchMock = vi.fn(async () =>
+      sse([
+        { type: "response.output_text.delta", delta: "A lighthouse." },
+        { type: "response.completed", response: { model: "gpt-6-luna" } },
+      ])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await service({
+      providerId: "openai",
+      model: "gpt-6-luna",
+      messages: imageHistory,
+      imageOutput: true,
+      signal: new AbortController().signal,
+      onDelta: vi.fn(),
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.openai.com/v1/responses");
+    const body = JSON.parse(init.body);
+    expect(body.input).toEqual([
+      { role: "user", content: "Draw a lighthouse" },
+      { role: "assistant", content: "Here it is." },
+      {
+        role: "user",
+        content: [
+          { type: "input_text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "input_image", image_url: "data:image/png;base64,aGVsbG8=" },
+          { type: "input_text", text: "Describe the image" },
+        ],
+      },
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("replays assistant images on user turns for OpenAI Chat Completions (imageOutput: false)", async () => {
+    const fetchMock = vi.fn(async () =>
+      sse([{ model: "gpt-6-luna", choices: [{ delta: { content: "A lighthouse." } }] }])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await service({
+      providerId: "openai",
+      model: "gpt-6-luna",
+      messages: imageHistory,
+      imageOutput: false,
+      signal: new AbortController().signal,
+      onDelta: vi.fn(),
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    const body = JSON.parse(init.body);
+    expect(body.messages).toEqual([
+      { role: "user", content: "Draw a lighthouse" },
+      { role: "assistant", content: "Here it is." },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image_url", image_url: { url: "data:image/png;base64,aGVsbG8=" } },
+          { type: "text", text: "Describe the image" },
+        ],
+      },
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("replays assistant images on user turns when switching the chat to Anthropic", async () => {
+    const fetchMock = vi.fn(async () =>
+      sse([
+        { type: "message_start", message: { model: "claude-sonnet-5-6" } },
+        { type: "content_block_delta", delta: { type: "text_delta", text: "A lighthouse." } },
+        { type: "message_stop" },
+      ])
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await service({
+      providerId: "anthropic",
+      model: "claude-sonnet-5-6",
+      messages: imageHistory,
+      imageOutput: false,
+      signal: new AbortController().signal,
+      onDelta: vi.fn(),
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.anthropic.com/v1/messages");
+    const body = JSON.parse(init.body);
+    expect(body.messages).toEqual([
+      { role: "user", content: "Draw a lighthouse" },
+      { role: "assistant", content: "Here it is." },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          {
+            type: "image",
+            source: { type: "base64", media_type: "image/png", data: "aGVsbG8=" },
+          },
+          { type: "text", text: "Describe the image" },
+        ],
+      },
+    ]);
+    vi.unstubAllGlobals();
+  });
+});

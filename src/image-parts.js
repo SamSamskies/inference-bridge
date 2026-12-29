@@ -368,6 +368,96 @@ export function assembleAssistantContent(text, images) {
 }
 
 /**
+ * Providers that reject image parts on `role: "assistant"` (OpenAI Responses,
+ * Chat Completions, Anthropic Messages, Ollama, Prompt API) replay prior
+ * assistant-generated images as `role: "user"` image parts while keeping the
+ * assistant message content as a plain string (or `null` with `toolCalls`).
+ * Deferred images wait past `role: "tool"` replies and merge into the next
+ * `role: "user"` turn to preserve strict alternation.
+ *
+ * @param {ChatMessage[]} messages
+ * @returns {ChatMessage[]}
+ */
+export function replayAssistantImagesAsUserMessages(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return messages;
+  const labelFor = (images) =>
+    images.length > 1
+      ? "Generated images from the previous assistant turn:\n"
+      : "Generated image from the previous assistant turn:\n";
+
+  /** @type {ChatMessage[]} */
+  const out = [];
+  /** @type {import("./providers/types.js").ImagePart[]} */
+  let deferredImages = [];
+
+  const flushDeferred = () => {
+    if (deferredImages.length === 0) return;
+    out.push({
+      role: "user",
+      content: [{ type: "text", text: labelFor(deferredImages) }, ...deferredImages],
+    });
+    deferredImages = [];
+  };
+
+  for (const m of messages) {
+    if (deferredImages.length > 0) {
+      if (m.role === "tool") {
+        out.push(m);
+        continue;
+      }
+      if (m.role === "user") {
+        const nextParts =
+          typeof m.content === "string"
+            ? m.content
+              ? [{ type: "text", text: m.content }]
+              : []
+            : Array.isArray(m.content)
+              ? m.content
+              : [];
+        out.push({
+          ...m,
+          content: [
+            { type: "text", text: labelFor(deferredImages) },
+            ...deferredImages,
+            ...nextParts,
+          ],
+        });
+        deferredImages = [];
+        continue;
+      }
+      flushDeferred();
+    }
+
+    if (m.role === "assistant" && Array.isArray(m.content)) {
+      let text = "";
+      /** @type {import("./providers/types.js").ImagePart[]} */
+      const images = [];
+      for (const p of m.content) {
+        if (p && typeof p === "object" && p.type === "text" && typeof p.text === "string") {
+          text += p.text;
+        } else if (isImagePart(p) && rawImageBase64(p.data)) {
+          images.push(p);
+        }
+      }
+      if (images.length === 0) {
+        out.push({ ...m, content: text });
+      } else {
+        const hasToolCalls = Array.isArray(m.toolCalls) && m.toolCalls.length > 0;
+        const fallback = images.length > 1 ? "[Generated images]" : "[Generated image]";
+        out.push({ ...m, content: text || (hasToolCalls ? null : fallback) });
+        deferredImages.push(...images);
+      }
+      continue;
+    }
+
+    out.push(m);
+  }
+
+  flushDeferred();
+  return out;
+}
+
+/**
  * @param {string} code
  * @param {string} message
  * @returns {never}

@@ -122,6 +122,55 @@ describe("mapMessagesForOpenAIResponses", () => {
       },
     ]);
   });
+
+  it("replays assistant-generated images on the following user turn with plain string assistant content", () => {
+    expect(
+      mapMessagesForOpenAIResponses([
+        { role: "user", content: "Draw a lighthouse" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "Here is your lighthouse." },
+            { type: "image", mediaType: "image/png", data: "aW1n" },
+          ],
+        },
+        { role: "user", content: "Describe it" },
+      ])
+    ).toEqual([
+      { role: "user", content: "Draw a lighthouse" },
+      { role: "assistant", content: "Here is your lighthouse." },
+      {
+        role: "user",
+        content: [
+          { type: "input_text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "input_image", image_url: "data:image/png;base64,aW1n" },
+          { type: "input_text", text: "Describe it" },
+        ],
+      },
+    ]);
+
+    expect(
+      mapMessagesForOpenAIResponses([
+        { role: "user", content: "Draw a lighthouse" },
+        {
+          role: "assistant",
+          content: [{ type: "image", mediaType: "image/webp", data: "d2VicA==" }],
+        },
+        { role: "user", content: "Make it night" },
+      ])
+    ).toEqual([
+      { role: "user", content: "Draw a lighthouse" },
+      { role: "assistant", content: "[Generated image]" },
+      {
+        role: "user",
+        content: [
+          { type: "input_text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "input_image", image_url: "data:image/webp;base64,d2VicA==" },
+          { type: "input_text", text: "Make it night" },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("streamOpenAIResponsesChat", () => {
