@@ -131,6 +131,7 @@ Give the user:
 3. Pasteables from `docs/chrome-web-store.md`: permission justifications, privacy disclosures
 4. Asset check: screenshots in `dist/store-screenshots/` — **re-capture Options/approval if UI changed** this release
 5. After publish: update README Installation with the store URL
+6. After store approval is live: sync `inferencebridge.app` using [ship-website](../ship-website/SKILL.md).
 
 If Firefox is also targeted, hand off paths/URLs for both `inference-bridge-firefox-<version>.zip` and `inference-bridge-firefox-source-vX.Y.Z.zip`, and remind the user to answer **Yes** on AMO's source-code question; do not treat signing an unlisted XPI as public AMO publication.
 

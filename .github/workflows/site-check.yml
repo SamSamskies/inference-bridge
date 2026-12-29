@@ -2,7 +2,7 @@ name: Site build check
 
 on:
   push:
-    branches: [main, feat/website]
+    branches: [main, site-prod]
     paths:
       - "site/**"
       - "manifest.json"

@@ -21,7 +21,7 @@ npm run package:all  # build both browser packages
 npm run lint:firefox # stage Firefox and run web-ext lint
 ```
 
-Release workflows live in `.agents/skills/` for Chrome (`ship-chrome-release`), Firefox (`ship-firefox-release`), iOS/iPadOS Safari (`ship-safari-ios-release`), and macOS Safari (`ship-safari-macos-release`). See also the store checklists in `docs/`.
+Release workflows live in `.agents/skills/` for Chrome (`ship-chrome-release`), Firefox (`ship-firefox-release`), iOS/iPadOS Safari (`ship-safari-ios-release`), macOS Safari (`ship-safari-macos-release`), and website deploys (`ship-website`, via the `site-prod` branch). See also the store checklists in `docs/`.
 
 ## Layout
 
@@ -34,6 +34,7 @@ Release workflows live in `.agents/skills/` for Chrome (`ship-chrome-release`), 
 | `src/validate.js` | Request validation before provider calls |
 | `src/providers/` | Provider adapters + `registry.js` |
 | `ui/` | Options, approval popup |
+| `site/` | Static website (`inferencebridge.app`), deployed from `site-prod` |
 | `test/` | Vitest (Node); no full MV3 e2e |
 | `scripts/package.mjs` | Store ZIP packaging |
 
