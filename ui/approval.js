@@ -303,7 +303,9 @@ function updateCapabilityWarning(providerId = providerSelect.value) {
 function geminiApprovalWarning() {
   if (providerSelect.value !== "gemini" || requestMethod !== "chat") return "";
   return geminiRequestWarning(readModelValue("gemini"), {
-    tools: requestTools, toolChoice: requestToolChoice,
+    tools: requestTools,
+    toolChoice: requestToolChoice,
+    imageOutput: requestImageOutput,
   });
 }
 

@@ -1516,4 +1516,136 @@ describe("Gemini image generation (output.images)", () => {
       message: expect.stringMatching(/size limit/),
     });
   });
+
+  it.each(["delta", "completion"])(
+    "retains and privately replays thought signatures and image parts across multi-turn image edits (%s)",
+    async (source) => {
+      const thought = {
+        type: "thought",
+        signature: "opaque-image-thought-signature",
+        summary: [{ type: "text", text: "Sketching" }],
+      };
+      const completedSteps = [
+        thought,
+        {
+          type: "model_output",
+          content: [
+            { type: "text", text: "First pass." },
+            {
+              type: "image",
+              mime_type: "image/png",
+              data: pngData,
+              signature: "opaque-part-signature",
+            },
+          ],
+        },
+      ];
+      installStream(
+        source === "completion"
+          ? [
+              start({ type: "thought", signature: "", summary: [] }, 0),
+              start({ type: "model_output", content: [] }, 1),
+              delta("First pass.", 1),
+              {
+                event_type: "step.delta",
+                index: 1,
+                delta: { type: "image", mime_type: "image/png", data: pngData },
+              },
+              end({ model: "gemini-nano-banana-3", steps: completedSteps }),
+            ]
+          : [
+              start({ type: "thought", signature: "", summary: [] }, 0),
+              {
+                event_type: "step.delta",
+                index: 0,
+                delta: {
+                  type: "thought_summary",
+                  content: { type: "text", text: "Sketching" },
+                },
+              },
+              {
+                event_type: "step.delta",
+                index: 0,
+                delta: {
+                  type: "thought_signature",
+                  signature: "opaque-image-thought-signature",
+                },
+              },
+              start({ type: "model_output", content: [] }, 1),
+              delta("First pass.", 1),
+              {
+                event_type: "step.delta",
+                index: 1,
+                delta: {
+                  type: "image",
+                  mime_type: "image/png",
+                  data: pngData,
+                  signature: "opaque-part-signature",
+                },
+              },
+              end({ model: "gemini-nano-banana-3" }),
+            ]
+      );
+
+      const first = await chat({
+        origin: "https://images.example",
+        model: "gemini-nano-banana-3",
+        messages: [{ role: "user", content: "Draw a red panda" }],
+        output: { images: true },
+      });
+      expect(JSON.stringify(first)).not.toContain("opaque-image-thought-signature");
+      expect(JSON.stringify(first)).not.toContain("opaque-part-signature");
+
+      const followUpMessages = [
+        { role: "user", content: "Draw a red panda" },
+        first.message,
+        { role: "user", content: "Give it a blue scarf." },
+      ];
+      installStream([
+        start(),
+        {
+          event_type: "step.delta",
+          index: 0,
+          delta: { type: "image", mime_type: "image/png", data: jpgData },
+        },
+        end({ model: "gemini-nano-banana-3" }),
+      ]);
+      const second = await chat({
+        origin: "https://images.example",
+        model: "gemini-nano-banana-3",
+        messages: followUpMessages,
+        output: { images: true },
+      });
+      const body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+      expect(body.input).toEqual([
+        { type: "user_input", content: [{ type: "text", text: "Draw a red panda" }] },
+        ...completedSteps,
+        { type: "user_input", content: [{ type: "text", text: "Give it a blue scarf." }] },
+      ]);
+      expect(second.message.content).toEqual([
+        { type: "image", mediaType: "image/png", data: jpgData },
+      ]);
+
+      // Different origin falls back to portable model_output without leaking the signature.
+      installStream([
+        start(),
+        {
+          event_type: "step.delta",
+          index: 0,
+          delta: { type: "image", mime_type: "image/png", data: jpgData },
+        },
+        end({ model: "gemini-nano-banana-3" }),
+      ]);
+      await chat({
+        origin: "https://other.example",
+        model: "gemini-nano-banana-3",
+        messages: followUpMessages,
+        output: { images: true },
+      });
+      const otherBody = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+      expect(JSON.stringify(otherBody)).not.toContain("opaque-image-thought-signature");
+      expect(JSON.stringify(otherBody)).not.toContain("opaque-part-signature");
+      expect(otherBody.input.some((step) => step.type === "thought")).toBe(false);
+    }
+  );
 });

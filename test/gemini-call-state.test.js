@@ -93,4 +93,80 @@ describe("private Gemini function state", () => {
       })
     ).rejects.toMatchObject({ code: "provider_error" });
   });
+
+  it("retains and rehydrates native image steps without storing multi-megabyte pixels twice", async () => {
+    let clock = 0;
+    const cache = createGeminiCallState({
+      maxEntries: 2,
+      maxBytes: 2_000,
+      ttlMs: 100,
+      now: () => clock,
+    });
+    const imageScope = { ...scope, model: "gemini-nano-banana-3" };
+    const bigBase64 = "A".repeat(2_500_000);
+    const message = {
+      role: "assistant",
+      reasoning: "Planning composition",
+      content: [
+        { type: "text", text: "Generated." },
+        { type: "image", mediaType: "image/png", data: bigBase64 },
+      ],
+    };
+    const steps = [
+      {
+        type: "thought",
+        signature: "opaque-thought-sig",
+        summary: [{ type: "text", text: "Planning composition" }],
+      },
+      {
+        type: "model_output",
+        content: [
+          { type: "text", text: "Generated." },
+          {
+            type: "image",
+            mime_type: "image/png",
+            data: bigBase64,
+            signature: "opaque-image-sig",
+          },
+        ],
+      },
+    ];
+
+    await cache.rememberImageTurn(imageScope, { message, steps });
+
+    // Replays with full message or stripped reasoning.
+    expect(await cache.replayImageTurn(imageScope, message)).toEqual(steps);
+    expect(
+      await cache.replayImageTurn(imageScope, {
+        role: "assistant",
+        content: structuredClone(message.content),
+      })
+    ).toEqual(steps);
+
+    // Enforces scope isolation and tampering checks.
+    for (const other of [
+      { ...imageScope, origin: "https://other.example" },
+      { ...imageScope, model: "gemini-helium" },
+      { ...imageScope, apiKey: "other-key" },
+    ]) {
+      expect(await cache.replayImageTurn(other, message)).toBeNull();
+    }
+    expect(
+      await cache.replayImageTurn(imageScope, {
+        role: "assistant",
+        content: [
+          { type: "text", text: "Edited text" },
+          { type: "image", mediaType: "image/png", data: bigBase64 },
+        ],
+      })
+    ).toBeNull();
+
+    // Expires on TTL and clears on clear().
+    clock = 100;
+    expect(await cache.replayImageTurn(imageScope, message)).toBeNull();
+    await cache.rememberImageTurn(imageScope, { message, steps });
+    expect(await cache.replayImageTurn(imageScope, message)).toEqual(steps);
+    cache.clear();
+    expect(await cache.replayImageTurn(imageScope, message)).toBeNull();
+  });
 });

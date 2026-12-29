@@ -193,6 +193,10 @@ async function prepareMessages(messages, scope) {
   for (const [index, message] of messages.entries()) {
     if (message.role === "assistant" && message.toolCalls?.length)
       turns.set(index, await geminiCallState.replay(scope, message));
+    else if (message.role === "assistant") {
+      const replayed = await geminiCallState.replayImageTurn(scope, message);
+      if (replayed) turns.set(index, replayed);
+    }
   }
   return mapMessagesForGemini(messages, turns);
 }
@@ -215,6 +219,8 @@ function applyNativeDelta(step, delta) {
       type: "text",
       text: delta.text,
     });
+  else if (delta.type === "image" && step.type === "model_output")
+    appendNativeContent((step.content ||= []), delta);
   else if (delta.type === "text_annotation_delta") {
     const text = step.content?.findLast((part) => part.type === "text");
     if (text)
@@ -496,7 +502,13 @@ export const geminiProvider = {
             nativeSteps.set(
               index,
               previous?.type === step.type
-                ? { ...previous, ...structuredClone(step) }
+                ? {
+                    ...previous,
+                    ...structuredClone(step),
+                    ...(previous.content?.length && !step.content?.length
+                      ? { content: previous.content }
+                      : {}),
+                  }
                 : structuredClone(step)
             );
             if (step.type !== "function_call" || !calls.has(index))
@@ -591,12 +603,15 @@ export const geminiProvider = {
       ...(reasoning ? { reasoning } : {}),
       ...(toolCalls.length ? { toolCalls } : {}),
     };
+    const orderedSteps = [...nativeSteps.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([, step]) => step);
     if (toolCalls.length)
-      await geminiCallState.remember(scope, {
+      await geminiCallState.remember(scope, { message, steps: orderedSteps });
+    else if (wantImages && orderedSteps.length)
+      await geminiCallState.rememberImageTurn(scope, {
         message,
-        steps: [...nativeSteps.entries()]
-          .sort(([a], [b]) => a - b)
-          .map(([, step]) => step),
+        steps: orderedSteps,
       });
     return {
       model: resolvedModel,
