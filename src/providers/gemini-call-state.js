@@ -11,6 +11,8 @@ import { rawImageBase64 } from "../image-parts.js";
 export function createGeminiCallState({
   maxEntries = 128,
   maxBytes = 2_000_000,
+  imageMaxEntries = 16,
+  imageMaxBytes = 64_000_000,
   ttlMs = 30 * 60_000,
   now = Date.now,
 } = {}) {
@@ -152,12 +154,12 @@ export function createGeminiCallState({
       const dehydrated = dehydrateImageSteps(steps, msgImages);
       const serialized = JSON.stringify(dehydrated);
       const size = new TextEncoder().encode(serialized).byteLength;
-      if (size > maxBytes) return;
+      if (size > imageMaxBytes) return;
       const key = await keyFor(scope, portableImageTurn(message));
       if (imageEntries.has(key)) removeImage(key);
       while (
-        imageEntries.size >= maxEntries ||
-        imageBytes + size > maxBytes
+        imageEntries.size >= imageMaxEntries ||
+        imageBytes + size > imageMaxBytes
       )
         removeImage(imageEntries.keys().next().value);
       imageEntries.set(key, {

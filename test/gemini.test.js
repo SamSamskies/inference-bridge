@@ -1648,4 +1648,119 @@ describe("Gemini image generation (output.images)", () => {
       expect(otherBody.input.some((step) => step.type === "thought")).toBe(false);
     }
   );
+
+  it("merges google_search_call and google_search_result delta fields across multi-turn image edits", async () => {
+    installStream([
+      start({ type: "google_search_call" }, 0),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: {
+          type: "google_search_call",
+          id: "search-call-1",
+          arguments: { queries: ["skyline dusk"] },
+          signature: "search-call-",
+          is_error: false,
+        },
+      },
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: {
+          type: "google_search_call",
+          arguments: { queries: ["skyline sunset"] },
+          signature: "sig",
+        },
+      },
+      start({ type: "google_search_result", call_id: "search-call-1" }, 1),
+      {
+        event_type: "step.delta",
+        index: 1,
+        delta: {
+          type: "google_search_result",
+          call_id: "search-call-1",
+          result: [{ title: "Skyline Reference", url: "https://example.invalid/skyline" }],
+          signature: "search-result-",
+          is_error: false,
+        },
+      },
+      {
+        event_type: "step.delta",
+        index: 1,
+        delta: {
+          type: "google_search_result",
+          signature: "sig",
+        },
+      },
+      start({ type: "model_output" }, 2),
+      {
+        event_type: "step.delta",
+        index: 2,
+        delta: {
+          type: "image",
+          data: pngData,
+          mime_type: "image/png",
+          signature: "img-sig",
+        },
+      },
+      end({
+        model: "gemini-nano-banana-3",
+        steps: [
+          { type: "google_search_call", id: "search-call-1" },
+          { type: "google_search_result", call_id: "search-call-1" },
+          { type: "model_output" },
+        ],
+      }),
+    ]);
+
+    const first = await chat({
+      origin: "https://images.example",
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+      webSearch: true,
+      messages: [{ role: "user", content: "Generate a realistic skyline from recent photos." }],
+    });
+    expect(JSON.stringify(first)).not.toContain("search-call-sig");
+    expect(JSON.stringify(first)).not.toContain("search-result-sig");
+    expect(JSON.stringify(first)).not.toContain("img-sig");
+
+    installStream([
+      start(),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/png", data: jpgData },
+      },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+
+    await chat({
+      origin: "https://images.example",
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+      messages: [
+        { role: "user", content: "Generate a realistic skyline from recent photos." },
+        first.message,
+        { role: "user", content: "Add warm street lights." },
+      ],
+    });
+
+    const turn2Body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+    const searchCallStep = turn2Body.input.find((step) => step.type === "google_search_call");
+    const searchResultStep = turn2Body.input.find((step) => step.type === "google_search_result");
+    expect(searchCallStep).toMatchObject({
+      type: "google_search_call",
+      id: "search-call-1",
+      arguments: { queries: ["skyline dusk", "skyline sunset"] },
+      signature: "search-call-sig",
+      is_error: false,
+    });
+    expect(searchResultStep).toMatchObject({
+      type: "google_search_result",
+      call_id: "search-call-1",
+      result: [{ title: "Skyline Reference", url: "https://example.invalid/skyline" }],
+      signature: "search-result-sig",
+      is_error: false,
+    });
+  });
 });

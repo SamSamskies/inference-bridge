@@ -208,6 +208,16 @@ function appendNativeContent(parts, content) {
   else parts.push(structuredClone(content));
 }
 
+function mergeSearchArguments(existing, incoming) {
+  if (!incoming || typeof incoming !== "object") return existing;
+  const base = existing && typeof existing === "object" ? { ...existing } : {};
+  const merged = { ...base, ...structuredClone(incoming) };
+  if (Array.isArray(base.queries) && Array.isArray(incoming.queries)) {
+    merged.queries = [...base.queries, ...structuredClone(incoming.queries)];
+  }
+  return merged;
+}
+
 function applyNativeDelta(step, delta) {
   if (!step) return;
   if (delta.type === "thought_signature")
@@ -227,8 +237,33 @@ function applyNativeDelta(step, delta) {
       (text.annotations ||= []).push(
         ...structuredClone(delta.annotations || [])
       );
-  } else if (delta.type === "google_search_result")
-    (step.result ||= []).push(...structuredClone(delta.result || []));
+  } else if (delta.type === "google_search_call") {
+    if (delta.arguments !== undefined) {
+      step.arguments = mergeSearchArguments(step.arguments, delta.arguments);
+    }
+    if (typeof delta.signature === "string") {
+      step.signature = (step.signature || "") + delta.signature;
+    }
+    if (typeof delta.id === "string" && delta.id) {
+      step.id = delta.id;
+    }
+    if (typeof delta.is_error === "boolean") {
+      step.is_error = delta.is_error;
+    }
+  } else if (delta.type === "google_search_result") {
+    if (delta.result !== undefined) {
+      (step.result ||= []).push(...structuredClone(delta.result || []));
+    }
+    if (typeof delta.signature === "string") {
+      step.signature = (step.signature || "") + delta.signature;
+    }
+    if (typeof delta.call_id === "string" && delta.call_id) {
+      step.call_id = delta.call_id;
+    }
+    if (typeof delta.is_error === "boolean") {
+      step.is_error = delta.is_error;
+    }
+  }
 }
 
 function sourceLink(source) {
@@ -507,6 +542,12 @@ export const geminiProvider = {
                     ...structuredClone(step),
                     ...(previous.content?.length && !step.content?.length
                       ? { content: previous.content }
+                      : {}),
+                    ...(previous.result?.length && !step.result?.length
+                      ? { result: previous.result }
+                      : {}),
+                    ...(previous.signature && !step.signature
+                      ? { signature: previous.signature }
                       : {}),
                   }
                 : structuredClone(step)

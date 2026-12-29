@@ -97,8 +97,8 @@ describe("private Gemini function state", () => {
   it("retains and rehydrates native image steps without storing multi-megabyte pixels twice", async () => {
     let clock = 0;
     const cache = createGeminiCallState({
-      maxEntries: 2,
-      maxBytes: 2_000,
+      imageMaxEntries: 2,
+      imageMaxBytes: 2_000,
       ttlMs: 100,
       now: () => clock,
     });
@@ -168,5 +168,49 @@ describe("private Gemini function state", () => {
     expect(await cache.replayImageTurn(imageScope, message)).toEqual(steps);
     cache.clear();
     expect(await cache.replayImageTurn(imageScope, message)).toBeNull();
+  });
+
+  it("uses a multi-megabyte default budget for image thought signatures independent of tool maxBytes", async () => {
+    const cache = createGeminiCallState({
+      maxEntries: 1,
+      maxBytes: 128,
+    });
+    const imageScope = {
+      model: "gemini-nano-banana-3",
+      apiKey: "k1",
+      baseUrl: "https://example.invalid",
+    };
+    const bigSignature = "sig-".repeat(750_000); // 3 MB thought signature (> 2 MB tool cap)
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: "Generated." },
+        { type: "image", data: "PIXEL_DATA", mime_type: "image/png" },
+      ],
+    };
+
+    await cache.rememberImageTurn(imageScope, {
+      message,
+      steps: [
+        { type: "thought", signature: bigSignature },
+        {
+          type: "model_output",
+          content: [
+            { type: "text", text: "Generated." },
+            {
+              type: "image",
+              data: "PIXEL_DATA",
+              mime_type: "image/png",
+              signature: "part-sig",
+            },
+          ],
+        },
+      ],
+    });
+
+    const replayed = await cache.replayImageTurn(imageScope, message);
+    expect(replayed).toHaveLength(2);
+    expect(replayed[0].signature).toBe(bigSignature);
+    expect(replayed[1].content[1].data).toBe("PIXEL_DATA");
   });
 });
