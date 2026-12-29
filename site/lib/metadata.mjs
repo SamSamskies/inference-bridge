@@ -280,10 +280,7 @@ export function loadExtensionMetadata() {
 
 export function renderInstallLinksHtml({ compact = false } = {}) {
   return STORES.map(({ browser, platforms, url, icon }) => {
-    const label =
-      compact && browser === "Chrome"
-        ? `<span class="add">Add to </span>${escapeHtml(browser)}`
-        : escapeHtml(browser);
+    const label = escapeHtml(browser);
     const suffix = compact
       ? `<small class="sr-only">for ${escapeHtml(platforms)}</small>`
       : `<small>${escapeHtml(platforms)}</small>${renderIcon("external")}`;
