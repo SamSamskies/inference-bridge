@@ -19,9 +19,13 @@ enum PanelMode {
     case quickstart
     case providers
     case providerGoogleAIStudio
+    case providerOpenAI
+    case providerAnthropic
+    case providerOpenRouter
     case providerOllama
     case providerOllamaCloud
     case providerPayPerQ
+    case providerOnDevice
     case providerOpenAICompatible
     case privacy
     case faq
@@ -66,6 +70,33 @@ let cards: [CardSpec] = [
         panelMode: .providerGoogleAIStudio
     ),
     CardSpec(
+        filename: "provider-openai.png",
+        eyebrow: "PROVIDER SETUP",
+        title: "OpenAI",
+        subtitle: "Connect curated GPT models, image generation, typed decisions, and speech across Chrome, Firefox, and Safari.",
+        pathLabel: "inferencebridge.app/providers/openai/",
+        panelTitle: "openai setup",
+        panelMode: .providerOpenAI
+    ),
+    CardSpec(
+        filename: "provider-anthropic.png",
+        eyebrow: "PROVIDER SETUP",
+        title: "Anthropic",
+        subtitle: "Connect curated Claude models via the native Anthropic Messages API with vision, tools, and web search.",
+        pathLabel: "inferencebridge.app/providers/anthropic/",
+        panelTitle: "anthropic setup",
+        panelMode: .providerAnthropic
+    ),
+    CardSpec(
+        filename: "provider-openrouter.png",
+        eyebrow: "PROVIDER SETUP",
+        title: "OpenRouter",
+        subtitle: "Choose from OpenRouter's live model catalog with vision, image output, web search, decisions, and speech.",
+        pathLabel: "inferencebridge.app/providers/openrouter/",
+        panelTitle: "openrouter setup",
+        panelMode: .providerOpenRouter
+    ),
+    CardSpec(
         filename: "provider-ollama.png",
         eyebrow: "PROVIDER SETUP",
         title: "Ollama (local server)",
@@ -91,6 +122,15 @@ let cards: [CardSpec] = [
         pathLabel: "inferencebridge.app/providers/payperq/",
         panelTitle: "payperq (ppq)",
         panelMode: .providerPayPerQ
+    ),
+    CardSpec(
+        filename: "provider-on-device.png",
+        eyebrow: "PROVIDER SETUP",
+        title: "Chrome On-device",
+        subtitle: "Run Chrome's built-in Prompt API and experimental DecisionModel locally in desktop Chrome with no API key.",
+        pathLabel: "inferencebridge.app/providers/on-device/",
+        panelTitle: "chrome on-device",
+        panelMode: .providerOnDevice
     ),
     CardSpec(
         filename: "provider-openai-compatible.png",
@@ -313,12 +353,12 @@ func drawPanelContent(_ mode: PanelMode, panelRect: NSRect) {
         _ = drawChipGrid([
             ("Ollama", true),
             ("Google AI Studio", true),
-            ("OpenAI", false),
-            ("Anthropic", false),
-            ("OpenRouter", false),
+            ("OpenAI", true),
+            ("Anthropic", true),
+            ("OpenRouter", true),
             ("Ollama Cloud", true),
             ("PayPerQ", true),
-            ("On-device", false),
+            ("On-device", true),
             ("OpenAI-compatible", true),
         ], panelRect: panelRect, startY: topY - 34)
         drawRoundedRect(rect(px, panelRect.origin.y + 26, boxW, 108), radius: 10, fill: darkCard, stroke: darkLine)
@@ -341,6 +381,38 @@ func drawPanelContent(_ mode: PanelMode, panelRect: NSRect) {
         drawText("Key: Google AI Studio API key", x: px + 16, y: panelRect.origin.y + 100, font: NSFont.monospacedSystemFont(ofSize: 14, weight: .regular), color: darkInk)
         drawText("Default: gemini-helium", x: px + 16, y: panelRect.origin.y + 72, font: NSFont.monospacedSystemFont(ofSize: 14, weight: .regular), color: darkMuted)
         drawText("Interactions API · store: false", x: px + 16, y: panelRect.origin.y + 44, font: NSFont.monospacedSystemFont(ofSize: 13.5, weight: .regular), color: darkMuted)
+
+    case .providerOpenAI:
+        drawRowCards([
+            ("Curated GPT Models", "Default: gpt-6-luna · Chat + Responses", true),
+            ("Images & Web Search", "Vision · Image output · web_search", false),
+            ("Decisions (Beta)", "gpt-6-luna · up to 400 questions", false),
+            ("Dedicated Speech", "Transcribe · MP3/WAV synthesis", false),
+        ], panelRect: panelRect)
+
+    case .providerAnthropic:
+        drawRowCards([
+            ("Messages API", "https://api.anthropic.com/v1/messages", true),
+            ("Curated Claude Models", "Default: claude-sonnet-5-6", false),
+            ("Vision, Tools & Search", "Passthrough vision · web_search", false),
+            ("Chat & Tools Only", "No Decisions, Speech, or image output", false),
+        ], panelRect: panelRect)
+
+    case .providerOpenRouter:
+        drawRowCards([
+            ("Live Model Catalog", "/api/v1/models · openrouter/auto", true),
+            ("Catalog-Gated Media", "Vision, image output & web_search", false),
+            ("Decisions (Alpha)", "typesafe/jev-1.13 · /alpha/decisions", false),
+            ("Dedicated Speech", "Live STT & MP3 TTS catalogs", false),
+        ], panelRect: panelRect)
+
+    case .providerOnDevice:
+        drawRowCards([
+            ("Desktop Chrome Only", "No API key · Gemini Nano", true),
+            ("Install in Options", "chrome://on-device-internals", false),
+            ("Function Tools Flag", "chrome://flags/#prompt-api-tool-use", false),
+            ("Experimental Decisions", "Text only · up to 16 questions", false),
+        ], panelRect: panelRect)
 
     case .providerOllama:
         drawRoundedRect(rect(px, topY - 122, boxW, 114), radius: 10, fill: darkCard, stroke: darkGreenBorder, lineWidth: 1.25)

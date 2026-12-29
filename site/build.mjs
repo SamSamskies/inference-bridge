@@ -64,6 +64,27 @@ export const ROUTES = Object.freeze([
     ogImage: "provider-google-ai-studio.png",
   },
   {
+    file: "provider-openai.html",
+    route: "/providers/openai/",
+    out: "providers/openai/index.html",
+    mdOut: "providers/openai.md",
+    ogImage: "provider-openai.png",
+  },
+  {
+    file: "provider-anthropic.html",
+    route: "/providers/anthropic/",
+    out: "providers/anthropic/index.html",
+    mdOut: "providers/anthropic.md",
+    ogImage: "provider-anthropic.png",
+  },
+  {
+    file: "provider-openrouter.html",
+    route: "/providers/openrouter/",
+    out: "providers/openrouter/index.html",
+    mdOut: "providers/openrouter.md",
+    ogImage: "provider-openrouter.png",
+  },
+  {
     file: "provider-ollama.html",
     route: "/providers/ollama/",
     out: "providers/ollama/index.html",
@@ -83,6 +104,13 @@ export const ROUTES = Object.freeze([
     out: "providers/payperq/index.html",
     mdOut: "providers/payperq.md",
     ogImage: "provider-payperq.png",
+  },
+  {
+    file: "provider-on-device.html",
+    route: "/providers/on-device/",
+    out: "providers/on-device/index.html",
+    mdOut: "providers/on-device.md",
+    ogImage: "provider-on-device.png",
   },
   {
     file: "provider-openai-compatible.html",
@@ -301,9 +329,13 @@ export function renderLlmsTxt(pageEntries, siteOrigin, version) {
   ];
   const guideFiles = [
     "provider-google-ai-studio.html",
+    "provider-openai.html",
+    "provider-anthropic.html",
+    "provider-openrouter.html",
     "provider-ollama.html",
     "provider-ollama-cloud.html",
     "provider-payperq.html",
+    "provider-on-device.html",
     "provider-openai-compatible.html",
   ];
 

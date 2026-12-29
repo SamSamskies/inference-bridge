@@ -1,0 +1,70 @@
+<!--@meta { "title": "OpenRouter setup", "description": "Connect OpenRouter's live model catalog, image input/output, web search, typed decisions, and speech in Inference Bridge.", "nav": "/providers/", "group": "Provider setup", "icon": "cloud", "ogImageAlt": "OpenRouter setup guide card for Inference Bridge showing live /api/v1/models catalog, openrouter/auto, Decisions, and Speech" } -->
+<main class="wrap docs">
+  <!--@sidebar-->
+  <article>
+    <div class="crumbs"><a href="/providers/">Providers</a> / <span>OpenRouter</span></div>
+    <h1 id="content" tabindex="-1">Set up <em>OpenRouter</em></h1>
+    <p class="lead">Access OpenRouter’s live model catalog, catalog-gated vision and image output, hosted web search, typed decisions, and speech with one API key.</p>
+    <div class="guide-meta">
+      <i data-icon="cloud"></i> Cloud provider <span>·</span> Chrome, Firefox &amp; Safari
+    </div>
+    <!--@provider-meta:openrouter-->
+
+    <section id="api-key">
+      <h2><span>1</span> Create an OpenRouter API key</h2>
+      <p>Sign in to <a href="https://openrouter.ai/keys">OpenRouter Keys <i data-icon="external"></i></a> and generate an API key (<code>sk-or-...</code>), ensuring your OpenRouter credit balance covers usage.</p>
+    </section>
+
+    <section id="connect">
+      <h2><span>2</span> Add your key in Inference Bridge</h2>
+      <ol>
+        <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>OpenRouter</b>.</li>
+        <li>Paste your key into <b>OpenRouter API key</b>.</li>
+        <li>Keep <code>openrouter/auto</code> or choose any chat model from the live <code>/api/v1/models</code> catalog (models use <code>org/model</code> IDs) and click <b>Save</b>.</li>
+        <li>Test with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
+      </ol>
+      <aside class="note">
+        <h3><i data-icon="cloud"></i> Live public catalogs &amp; model filtering</h3>
+        <p>Inference Bridge fetches OpenRouter’s public <code>/api/v1/models</code> catalogs without sending your API key. Chat discovery excludes Async Batch-only <code>:batch</code> slugs and decision-only models, keeping chat, decisions, transcription, and synthesis lists separate.</p>
+      </aside>
+    </section>
+
+    <section id="capabilities">
+      <h2><span>3</span> Capabilities, catalog gating, Decisions &amp; Speech</h2>
+      <ul>
+        <li><b>Chat, tools &amp; web search:</b> Sends approved requests to <code>https://openrouter.ai/api/v1/chat/completions</code> with function tools and hosted <code>web_search</code> (mapped to <code>openrouter:web_search</code>).</li>
+        <li><b>Catalog-gated vision &amp; image output:</b> Image input and image generation (<code>output: { images: true }</code>) are gated by each model’s live <code>input_modalities</code> and <code>output_modalities</code> metadata in <code>/api/v1/models</code>. Selecting a model without <code>image</code> support fails closed before sending.</li>
+        <li><b>Typed decisions:</b> Configured separately under <b>Options → Decisions</b> using the live public <code>/api/v1/models?output_modalities=decisions</code> catalog (default <code>typesafe/jev-1.13</code>) and your saved OpenRouter key via <code>https://openrouter.ai/api/alpha/decisions</code> (Bridge does not contact TypeSafe directly). Supports catalog-gated image attachments and up to Bridge’s 1,000-question cap (upstream models may enforce smaller limits).</li>
+        <li><b>Speech:</b> Configured separately under <b>Options → Speech</b> using live public <code>?output_modalities=transcription</code> and <code>?output_modalities=speech</code> catalogs and your saved OpenRouter key:
+          <ul>
+            <li><b>Transcription</b> (default <code>openai/gpt-transcribe</code>): accepts <code>audio/mpeg</code>, <code>audio/mp4</code>, <code>audio/wav</code>, and <code>audio/webm</code> across catalog models, plus <code>video/mp4</code> and <code>video/webm</code> on <code>openai/*</code> routes; optional language hints must be two-letter ISO 639-1 codes (omit for detection).</li>
+            <li><b>Synthesis</b> (default <code>mistralai/voxtral-mini-tts-2603</code>, voice <code>en_paul_neutral</code>): lists models with declared <code>supported_voices</code> and outputs MP3 (<code>audio/mpeg</code>) only.</li>
+          </ul>
+        </li>
+        <li><b>Privacy:</b> Approved inference, speech, and decision payloads go directly to <code>https://openrouter.ai</code>; public catalog requests send no API key. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
+      </ul>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>Authentication, credit, or rate-limit errors (401, 402, 403, 429)</summary>
+        <p>Check your OpenRouter key in <b>Options → Providers</b> and confirm your credit balance and key limits at <a href="https://openrouter.ai/keys">openrouter.ai/keys <i data-icon="external"></i></a> (HTTP <code>402</code> indicates insufficient credits).</p>
+      </details>
+      <details>
+        <summary>A model fails with image input, image output, or <code>:batch</code> errors</summary>
+        <p>Choose a model whose live <code>/api/v1/models</code> entry lists <code>image</code> in its input or output modalities, and use the non-batch model slug instead of a <code>:batch</code> Async Batch model.</p>
+      </details>
+      <details>
+        <summary>A transcription language hint or video container is rejected</summary>
+        <p>OpenRouter transcription requires a two-letter ISO 639-1 language code (or omitting the hint), and video containers (<code>video/mp4</code>, <code>video/webm</code>) are accepted only on <code>openai/*</code> transcription models.</p>
+      </details>
+      <details>
+        <summary>Options shows “Grant host access” in Firefox or Safari</summary>
+        <p>If host access for <code>openrouter.ai</code> was revoked in browser settings, click <b>Grant host access</b> under <b>Options → Providers</b> before saving or sending requests.</p>
+      </details>
+    </section>
+
+    <span class="sr-only" id="copy-status" role="status"></span>
+  </article>
+</main>

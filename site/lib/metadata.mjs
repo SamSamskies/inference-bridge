@@ -33,11 +33,15 @@ export const STORES = Object.freeze([
   },
 ]);
 
-export const PRIORITY_PROVIDER_GUIDES = Object.freeze({
+export const PROVIDER_GUIDES = Object.freeze({
   gemini: "/providers/google-ai-studio/",
+  openai: "/providers/openai/",
+  anthropic: "/providers/anthropic/",
+  openrouter: "/providers/openrouter/",
   ollama: "/providers/ollama/",
   "ollama-cloud": "/providers/ollama-cloud/",
   ppq: "/providers/payperq/",
+  "on-device": "/providers/on-device/",
   "openai-compatible": "/providers/openai-compatible/",
 });
 
@@ -75,12 +79,8 @@ const PROVIDER_PRESENTATION = Object.freeze({
     auth: "OpenAI API key",
     catalogNote: "Curated GPT models",
     imageInput: "Model-dependent (passthrough)",
-    imageOutput: "GPT-4o / 4.1 / 5 / 6 / o3",
+    imageOutput: "Curated GPT-6 models",
     pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
-    setupNote:
-      "Add your OpenAI API key in Options → Providers, pick a GPT model, and save. Audio transcription and synthesis use dedicated OpenAI models configured under Options → Speech.",
-    setupLinkHref: "/privacy/#data-sent-to-third-parties",
-    setupLinkLabel: "About OpenAI data handling",
   },
   anthropic: {
     name: "Anthropic",
@@ -93,10 +93,6 @@ const PROVIDER_PRESENTATION = Object.freeze({
     imageInput: "Model-dependent (passthrough)",
     imageOutput: "No",
     pills: ["Chat", "Vision", "Tools", "Web search"],
-    setupNote:
-      "Select Anthropic under Options → Providers, paste a key from the Anthropic Console, and choose a Claude model. Uses the Anthropic Messages API.",
-    setupLinkHref: "/privacy/#data-sent-to-third-parties",
-    setupLinkLabel: "About Anthropic data handling",
   },
   "on-device": {
     name: "Chrome On-device",
@@ -109,10 +105,6 @@ const PROVIDER_PRESENTATION = Object.freeze({
     imageInput: "Prompt API (device-dependent)",
     imageOutput: "No",
     pills: ["Chat", "Tools (flag)", "Experimental decisions"],
-    setupNote:
-      "In a supported Chrome installation, choose On-device under Options → Providers and click Install to download the browser-chosen model. Availability depends on hardware and Chrome flags.",
-    setupLinkHref: "/privacy/#data-sent-to-third-parties",
-    setupLinkLabel: "About on-device processing",
   },
   openrouter: {
     name: "OpenRouter",
@@ -125,10 +117,6 @@ const PROVIDER_PRESENTATION = Object.freeze({
     imageInput: "Catalog-gated",
     imageOutput: "Catalog-gated",
     pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
-    setupNote:
-      "Enter an OpenRouter API key in Options → Providers, then pick any model from the live catalog or keep openrouter/auto.",
-    setupLinkHref: "/privacy/#data-sent-to-third-parties",
-    setupLinkLabel: "About OpenRouter data handling",
   },
   "ollama-cloud": {
     name: "Ollama Cloud",
@@ -264,7 +252,7 @@ export function loadExtensionMetadata() {
       staticModels,
       liveCatalog: Boolean(provider?.listModels),
       catalogNote: presentation.catalogNote,
-      guideRoute: PRIORITY_PROVIDER_GUIDES[id] || null,
+      guideRoute: PROVIDER_GUIDES[id] || null,
       setupNote: presentation.setupNote || null,
       setupLinkHref: presentation.setupLinkHref || null,
       setupLinkLabel: presentation.setupLinkLabel || null,
