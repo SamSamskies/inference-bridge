@@ -428,6 +428,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             : {}),
           supportsFunctionTools: Boolean(p.supportsFunctionTools),
           hostedTools: Array.isArray(p.hostedTools) ? [...p.hostedTools] : [],
+          hasImageOutputCatalog: Boolean(
+            method === "chat" &&
+            ((Array.isArray(p.imageOutputModels) && p.imageOutputModels.length > 0) ||
+              p.imageOutputCatalog === true)
+          ),
           // Static catalogs only; dynamic providers omit models here.
           // Normalize string entries to ModelInfo so the UI always sees { id, label? }.
           models: catalog?.models?.map((entry) =>

@@ -46,7 +46,7 @@ async function transaction(stores, mode, operation) {
 }
 
 export function newChat(providerId = "", model = "") {
-  return { id: crypto.randomUUID(), title: "New chat", pinned: false, providerId, model, webSearch: false, messages: [], createdAt: Date.now(), updatedAt: Date.now() };
+  return { id: crypto.randomUUID(), title: "New chat", pinned: false, providerId, model, webSearch: false, imageOutput: false, messages: [], createdAt: Date.now(), updatedAt: Date.now() };
 }
 
 export function chatTitle(content) {

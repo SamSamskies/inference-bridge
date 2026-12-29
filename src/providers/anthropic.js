@@ -8,6 +8,7 @@ import { resolveModelCapabilities } from "./model-capabilities.js";
 import {
   assertImagesSupported,
   mapContentForAnthropic,
+  replayAssistantImagesAsUserMessages,
 } from "../image-parts.js";
 import {
   ANTHROPIC_WEB_SEARCH_TOOL,
@@ -216,7 +217,7 @@ export function mapMessagesForAnthropic(messages) {
   /** @type {Array<{ role: string, content: string | Array<Record<string, unknown>> }>} */
   const mapped = [];
 
-  for (const m of messages) {
+  for (const m of replayAssistantImagesAsUserMessages(messages)) {
     if (m.role === "system") {
       if (typeof m.content === "string" && m.content) {
         systemParts.push(m.content);

@@ -58,6 +58,9 @@
             <button type="button" id="webSearch" class="search-button" aria-pressed="false" aria-describedby="searchHint">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Search
             </button>
+            <button type="button" id="imageOutput" class="search-button" aria-pressed="false" aria-describedby="imageOutputHint">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/><circle cx="9" cy="10" r="1.5"/><path d="m20 16-4-4-6 6"/><path d="M18.5 2.5 19.3 4.7 21.5 5.5 19.3 6.3 18.5 8.5 17.7 6.3 15.5 5.5 17.7 4.7Z"/></svg>Create image
+            </button>
             <button type="button" id="stop" class="icon-button send" aria-label="Stop response" title="Stop response" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
             </button>
@@ -67,6 +70,7 @@
           </div>
         </form>
         <p id="searchHint" class="composer-hint" hidden></p>
+        <p id="imageOutputHint" class="composer-hint" hidden></p>
         <p id="composerHint" class="composer-hint" hidden></p>
         <p id="status" class="visually-hidden" role="status"></p>
       </div>

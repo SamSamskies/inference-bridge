@@ -4,7 +4,9 @@ import {
   assembleAssistantContent,
   imagePartFromDataUrl,
   isImageMediaType,
+  isImagePart,
   messagesHaveImageParts,
+  rawImageBase64,
   requestWantsImageOutput,
   sniffImageMediaType,
 } from "../image-parts.js";
@@ -109,6 +111,28 @@ export function mapMessagesForGemini(messages, replayTurns = new Map()) {
   const system = [];
   const input = [];
   const functionNames = new Map();
+  let deferredImages = [];
+  const labelFor = (images) =>
+    images.length > 1
+      ? "Generated images from the previous assistant turn:\n"
+      : "Generated image from the previous assistant turn:\n";
+  const mapImages = (images) =>
+    images.map((part) => ({
+      type: "image",
+      data: rawImageBase64(part.data),
+      mime_type: part.mediaType,
+    }));
+  const flushDeferredImages = () => {
+    if (!deferredImages.length) return;
+    input.push({
+      type: "user_input",
+      content: [
+        { type: "text", text: labelFor(deferredImages) },
+        ...mapImages(deferredImages),
+      ],
+    });
+    deferredImages = [];
+  };
   for (const [messageIndex, message] of messages.entries()) {
     if (message.role === "system") {
       system.push(message.content);
@@ -130,27 +154,81 @@ export function mapMessagesForGemini(messages, replayTurns = new Map()) {
       });
       continue;
     }
+    if (deferredImages.length && message.role !== "user") {
+      flushDeferredImages();
+    }
     if (replayTurns.has(messageIndex)) {
       for (const call of message.toolCalls || [])
         functionNames.set(call.id, call.function.name);
       input.push(...replayTurns.get(messageIndex));
       continue;
     }
-    const content =
-      typeof message.content === "string"
-        ? message.content
-          ? [{ type: "text", text: message.content }]
-          : []
-        : (message.content || []).map((part) =>
-            part.type === "image"
-              ? { type: "image", data: part.data, mime_type: part.mediaType }
-              : { type: "text", text: part.text }
-          );
-    if (content.length)
-      input.push({
-        type: message.role === "assistant" ? "model_output" : "user_input",
-        content,
-      });
+    if (message.role === "assistant" && Array.isArray(message.content)) {
+      let text = "";
+      const images = [];
+      for (const part of message.content) {
+        if (
+          part &&
+          typeof part === "object" &&
+          part.type === "text" &&
+          typeof part.text === "string"
+        ) {
+          text += part.text;
+        } else if (isImagePart(part) && rawImageBase64(part.data)) {
+          images.push(part);
+        }
+      }
+      if (images.length) {
+        const hasToolCalls =
+          Array.isArray(message.toolCalls) && message.toolCalls.length > 0;
+        const assistantText =
+          text ||
+          (hasToolCalls
+            ? ""
+            : images.length > 1
+              ? "[Generated images]"
+              : "[Generated image]");
+        if (assistantText) {
+          input.push({
+            type: "model_output",
+            content: [{ type: "text", text: assistantText }],
+          });
+        }
+        deferredImages.push(...images);
+      } else if (text) {
+        input.push({
+          type: "model_output",
+          content: [{ type: "text", text }],
+        });
+      }
+    } else {
+      const content =
+        typeof message.content === "string"
+          ? message.content
+            ? [{ type: "text", text: message.content }]
+            : []
+          : (message.content || []).map((part) =>
+              part.type === "image"
+                ? { type: "image", data: part.data, mime_type: part.mediaType }
+                : { type: "text", text: part.text }
+            );
+      if (message.role === "user" && deferredImages.length) {
+        input.push({
+          type: "user_input",
+          content: [
+            { type: "text", text: labelFor(deferredImages) },
+            ...mapImages(deferredImages),
+            ...content,
+          ],
+        });
+        deferredImages = [];
+      } else if (content.length) {
+        input.push({
+          type: message.role === "assistant" ? "model_output" : "user_input",
+          content,
+        });
+      }
+    }
     for (const call of message.toolCalls || []) {
       functionNames.set(call.id, call.function.name);
       let args;
@@ -175,6 +253,7 @@ export function mapMessagesForGemini(messages, replayTurns = new Map()) {
       });
     }
   }
+  flushDeferredImages();
   if (!input.length)
     throw geminiError(
       "invalid_request",

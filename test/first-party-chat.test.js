@@ -127,4 +127,32 @@ describe("first-party chat channel", () => {
     await vi.waitFor(() => expect(p.messages.at(-1)?.type).toBe("done"));
     expect(await history.getChat(chat.id)).toMatchObject({ title: "New chat", titleEdited: true, pinned: true });
   });
+  it.each([
+    { label: "text and image", content: [{ type: "text", text: "Here it is" }, { type: "image", mediaType: "image/png", data: "aGVsbG8=" }] },
+    { label: "image only", content: [{ type: "image", mediaType: "image/webp", data: "d2VicA==" }] },
+  ])("forwards imageOutput, saves $label assistant responses, and replays them on follow-up turns", async ({ content }) => {
+    service.mockImplementationOnce(async () => ({ model: "vision-model", message: { role: "assistant", content } }));
+    const chat = history.newChat("openai", "vision-model");
+    chat.imageOutput = true;
+    chat.messages.push({ role: "user", content: "Draw a red panda" });
+    await history.saveChat(chat);
+    const first = port(); first.onMessage.emit({ type: "start", chatId: chat.id });
+    await vi.waitFor(() => expect(first.messages.at(-1)?.type).toBe("done"));
+    expect(service).toHaveBeenCalledWith(expect.objectContaining({
+      providerId: "openai",
+      model: "vision-model",
+      imageOutput: true,
+    }));
+    const saved = await history.getChat(chat.id);
+    expect(saved.messages.at(-1)).toMatchObject({ role: "assistant", content, status: "complete", model: "vision-model" });
+    saved.messages.push({ role: "user", content: "Make it smile" });
+    await history.saveChat(saved);
+    const second = port(); second.onMessage.emit({ type: "start", chatId: chat.id });
+    await vi.waitFor(() => expect(second.messages.at(-1)?.type).toBe("done"));
+    expect(service.mock.calls[1][0].messages).toEqual([
+      { role: "user", content: "Draw a red panda" },
+      { role: "assistant", content },
+      { role: "user", content: "Make it smile" },
+    ]);
+  });
 });

@@ -19,6 +19,7 @@ import {
   assertImagesSupported,
   mapContentForOllama,
   messagesHaveImageParts,
+  replayAssistantImagesAsUserMessages,
 } from "../image-parts.js";
 import { filterFunctionTools } from "./openai-compat-stream.js";
 import { mapReasoningEffortForOllama } from "./reasoning-effort.js";
@@ -411,9 +412,10 @@ async function ollamaModelCapabilities({ model, signal }, endpoint = LOCAL_OLLAM
  * @returns {Array<Record<string, unknown>>}
  */
 export function mapMessagesForOllama(messages) {
+  const normalized = replayAssistantImagesAsUserMessages(messages);
   /** @type {Map<string, string>} */
   const toolCallIdToName = new Map();
-  for (const m of messages) {
+  for (const m of normalized) {
     if (m.role !== "assistant" || !Array.isArray(m.toolCalls)) continue;
     for (const c of m.toolCalls) {
       if (typeof c?.id === "string" && c.id && typeof c.function?.name === "string") {
@@ -422,7 +424,7 @@ export function mapMessagesForOllama(messages) {
     }
   }
 
-  return messages.map((m) => {
+  return normalized.map((m) => {
     const mapped = mapContentForOllama(m.content);
     /** @type {Record<string, unknown>} */
     const out = {

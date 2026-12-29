@@ -273,6 +273,65 @@ describe("mapMessagesForAnthropic", () => {
       ],
     });
   });
+
+  it("replays assistant-generated images on the following user turn with non-empty plain string assistant content", () => {
+    expect(
+      mapMessagesForAnthropic([
+        { role: "user", content: "Draw a mountain" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "Done." },
+            { type: "image", mediaType: "image/png", data: "bXRu" },
+          ],
+        },
+        { role: "user", content: "Describe it" },
+      ])
+    ).toEqual({
+      messages: [
+        { role: "user", content: "Draw a mountain" },
+        { role: "assistant", content: "Done." },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Generated image from the previous assistant turn:\n" },
+            {
+              type: "image",
+              source: { type: "base64", media_type: "image/png", data: "bXRu" },
+            },
+            { type: "text", text: "Describe it" },
+          ],
+        },
+      ],
+    });
+
+    expect(
+      mapMessagesForAnthropic([
+        { role: "user", content: "Draw a mountain" },
+        {
+          role: "assistant",
+          content: [{ type: "image", mediaType: "image/png", data: "bXRu" }],
+        },
+        { role: "user", content: "Describe it" },
+      ])
+    ).toEqual({
+      messages: [
+        { role: "user", content: "Draw a mountain" },
+        { role: "assistant", content: "[Generated image]" },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Generated image from the previous assistant turn:\n" },
+            {
+              type: "image",
+              source: { type: "base64", media_type: "image/png", data: "bXRu" },
+            },
+            { type: "text", text: "Describe it" },
+          ],
+        },
+      ],
+    });
+  });
 });
 
 describe("mapToolsForAnthropic / mapToolChoiceForAnthropic", () => {

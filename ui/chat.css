@@ -52,6 +52,10 @@ select option { background: var(--bg); color: var(--ink); }
 .message-body table { display: block; max-inline-size: 100%; overflow: auto; border-collapse: collapse; font-size: .95em; }
 .message-body :where(th,td) { border: 1px solid var(--line); padding: 8px; text-align: start; }
 .message img { display: block; max-inline-size: 100%; max-block-size: 260px; object-fit: contain; border-radius: 10px; margin-block: 8px; }
+.generated-image { margin: 12px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.generated-image img { margin: 0; max-inline-size: 100%; max-block-size: min(512px, 60dvh); object-fit: contain; border-radius: 10px; border: 1px solid var(--line); }
+.download-image { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-block-size: 32px; }
+.download-image svg { inline-size: 15px; block-size: 15px; }
 .message details { font-size: 1.05rem; line-height: 1.6; color: var(--muted); margin-block-end: 12px; }
 .message details pre { white-space: pre-wrap; font: inherit; }
 .message-note { color: var(--muted); font-size: 1rem; margin-block: 8px; }
@@ -64,7 +68,7 @@ textarea { inline-size: 100%; display: block; border: 0; background: transparent
 /* The composer supplies the textarea's focus ring; toolbar buttons keep theirs. */
 #prompt:focus-visible { outline: none; }
 textarea::placeholder { color: var(--muted); }
-.composer-tools { display: flex; align-items: center; gap: 4px; margin-block-start: 8px; }
+.composer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-block-start: 8px; }
 .search-button { display: flex; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 24px; font-size: 12px; padding: 6px 10px; }
 .search-button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--surface); }
 .send { margin-inline-start: auto; background: var(--accent); color: var(--on-accent); border-radius: 50%; }

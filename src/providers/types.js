@@ -139,6 +139,7 @@
  *   hostedTools?: readonly string[],
  *   models?: readonly (string | ModelInfo)[],
  *   imageOutputModels?: readonly (string | ModelInfo)[],
+ *   imageOutputCatalog?: boolean,
  *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string, imageOutput?: boolean }) => Promise<ModelInfo[]>,
  *   decisions?: {
  *     maxQuestions?: number,

@@ -7,6 +7,7 @@ import {
   isImageMediaType,
   messagesHaveImageParts,
   rawImageBase64,
+  replayAssistantImagesAsUserMessages,
 } from "./image-parts.js";
 
 /** Stable provider id (not a company or model name). */
@@ -246,7 +247,7 @@ export function mapMessagesForPromptApi(messages, { scope } = {}) {
   const mappedMessages = [];
   const pendingCalls = new Map();
   const callIds = new Set();
-  for (const message of messages) {
+  for (const message of replayAssistantImagesAsUserMessages(messages)) {
     const role = message.role;
     if (role === "system" && mappedMessages.length) {
       throwInference("invalid_request", "On-device provider allows a system message only as the first message.");

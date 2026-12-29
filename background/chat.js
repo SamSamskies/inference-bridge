@@ -82,6 +82,7 @@ export function connectChat(port) {
       try {
         const result = await streamConfiguredChat({
           providerId: chat.providerId, model: chat.model, messages, webSearch: chat.webSearch,
+          imageOutput: chat.imageOutput === true,
           signal: controller.signal,
           onDelta: (content) => {
             if (controller.signal.aborted) return;

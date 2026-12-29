@@ -745,6 +745,101 @@ describe("mapMessagesForOpenAICompat", () => {
       { role: "tool", content: "20" },
     ]);
   });
+
+  it("replays assistant-generated images on the following user turn with plain string assistant content", () => {
+    expect(
+      mapMessagesForOpenAICompat([
+        { role: "user", content: "Draw a cat" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "Here it is." },
+            { type: "image", mediaType: "image/png", data: "Y2F0" },
+          ],
+        },
+        { role: "user", content: "Describe it" },
+      ])
+    ).toEqual([
+      { role: "user", content: "Draw a cat" },
+      { role: "assistant", content: "Here it is." },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image_url", image_url: { url: "data:image/png;base64,Y2F0" } },
+          { type: "text", text: "Describe it" },
+        ],
+      },
+    ]);
+
+    expect(
+      mapMessagesForOpenAICompat([
+        { role: "user", content: "Draw a cat" },
+        {
+          role: "assistant",
+          content: [{ type: "image", mediaType: "image/png", data: "Y2F0" }],
+        },
+        { role: "user", content: "Make it orange" },
+      ])
+    ).toEqual([
+      { role: "user", content: "Draw a cat" },
+      { role: "assistant", content: "[Generated image]" },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image_url", image_url: { url: "data:image/png;base64,Y2F0" } },
+          { type: "text", text: "Make it orange" },
+        ],
+      },
+    ]);
+  });
+
+  it("defers assistant image replay past tool results before merging into the next user turn", () => {
+    expect(
+      mapMessagesForOpenAICompat([
+        { role: "user", content: "Draw and tag" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "Generated." },
+            { type: "image", mediaType: "image/png", data: "Y2F0" },
+          ],
+          toolCalls: [
+            {
+              id: "call_1",
+              type: "function",
+              function: { name: "tag", arguments: "{}" },
+            },
+          ],
+        },
+        { role: "tool", toolCallId: "call_1", content: "ok" },
+        { role: "user", content: "What now?" },
+      ])
+    ).toEqual([
+      { role: "user", content: "Draw and tag" },
+      {
+        role: "assistant",
+        content: "Generated.",
+        tool_calls: [
+          {
+            id: "call_1",
+            type: "function",
+            function: { name: "tag", arguments: "{}" },
+          },
+        ],
+      },
+      { role: "tool", content: "ok", tool_call_id: "call_1" },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image_url", image_url: { url: "data:image/png;base64,Y2F0" } },
+          { type: "text", text: "What now?" },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("filterFunctionTools", () => {

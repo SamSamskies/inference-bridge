@@ -364,6 +364,7 @@ export const openrouterProvider = {
   synthesize: synthesizeOpenRouter,
 
   listModels: listOpenRouterModels,
+  imageOutputCatalog: true,
   async getModelCapabilities({ model, signal }) {
     const caps = await openrouterModelModalities(model, { signal });
     return { imageInput: caps.inputImage, imageOutput: caps.outputImage };

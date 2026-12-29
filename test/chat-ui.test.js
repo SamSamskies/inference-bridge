@@ -810,4 +810,261 @@ describe("chat interface", () => {
     $("confirmDelete").returnValue = "delete"; $("confirmDelete").close();
     await vi.waitFor(async () => expect(await history.getChat(id)).toBeUndefined());
   });
+  it("enables the Image toggle from model capabilities, persists imageOutput, and resets when switching to an unsupported model", async () => {
+    const models = [{ id: "img-model", label: "Image Model" }, { id: "text-model", label: "Text Model" }];
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "img-model", hostedTools: ["web_search"], hasImageOutputCatalog: false }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai" };
+      if (message.type === "list-models") return { ok: true, models, defaultModel: "img-model" };
+      if (message.type === "model-capabilities") return {
+        ok: true,
+        capabilities: { imageInput: true, imageOutput: message.model === "img-model" ? true : false },
+      };
+      return { ok: true };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("model").value).toBe("img-model"));
+    await vi.waitFor(() => expect($("imageOutput").disabled).toBe(false));
+    expect($("imageOutput").textContent).toContain("Create image");
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+    expect($("prompt").placeholder).toBe("Message your model");
+    $("imageOutput").click();
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+    expect($("prompt").placeholder).toBe("Describe an image");
+    expect($("imageOutputHint").hidden).toBe(false);
+    expect($("imageOutputHint").textContent).toContain("Image generation enabled");
+    await type("Draw a lighthouse");
+    expect($("send").disabled).toBe(false);
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const saved = await history.getChat((await history.listChats())[0].id);
+    expect(saved.imageOutput).toBe(true);
+    await finish();
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+
+    // Switching to a model without imageOutput resets and disables the toggle.
+    $("model").value = "text-model";
+    $("model").dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect($("imageOutput").disabled).toBe(true));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+    expect($("prompt").placeholder).toBe("Message your model");
+    expect($("imageOutputHint").hidden).toBe(true);
+  });
+  it("reloads image-output catalogs when toggling Image mode and blocks unsupported slugs", async () => {
+    const listModelsCalls = [];
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [
+          { id: "openrouter", label: "OpenRouter", requiresApiKey: true, hasApiKey: true, defaultModel: "text/model", hostedTools: [], hasImageOutputCatalog: true },
+        ],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openrouter" };
+      if (message.type === "list-models") {
+        listModelsCalls.push({ providerId: message.providerId, imageOutput: Boolean(message.imageOutput) });
+        return message.imageOutput
+          ? { ok: true, models: [{ id: "img/gen-model", label: "Gen Model" }], defaultModel: "img/gen-model" }
+          : { ok: true, models: [{ id: "text/model", label: "Text Model" }], defaultModel: "text/model" };
+      }
+      if (message.type === "model-capabilities") {
+        return {
+          ok: true,
+          capabilities: { imageInput: false, imageOutput: message.model === "img/gen-model" ? true : false },
+        };
+      }
+      return { ok: true };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("provider").value).toBe("openrouter"));
+    await vi.waitFor(() => expect($("modelInput").value).toBe("text/model"));
+    await vi.waitFor(() => expect($("imageOutput").disabled).toBe(false));
+
+    $("imageOutput").click();
+    await vi.waitFor(() => expect($("modelInput").value).toBe("img/gen-model"));
+    expect(listModelsCalls.at(-1)).toEqual({ providerId: "openrouter", imageOutput: true });
+    await type("Paint a sunset");
+    await vi.waitFor(() => expect($("send").disabled).toBe(false));
+
+    // Typing an unsupported slug keeps Image toggle clickable while blocking send.
+    $("modelInput").value = "unsupported/slug";
+    $("modelInput").dispatchEvent(new Event("input"));
+    await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("does not support image generation"));
+    expect($("send").disabled).toBe(true);
+    expect($("imageOutput").disabled).toBe(false);
+
+    // Toggling off reloads normal chat models.
+    $("imageOutput").click();
+    await vi.waitFor(() => expect($("modelInput").value).toBe("text/model"));
+    expect(listModelsCalls.at(-1)).toEqual({ providerId: "openrouter", imageOutput: false });
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+  });
+  it.each([
+    { label: "text and image", content: [{ type: "text", text: "Here is your image" }, { type: "image", mediaType: "image/png", data: "aGVsbG8=" }], expectText: true },
+    { label: "image only", content: [{ type: "image", mediaType: "image/png", data: "aGVsbG8=" }], expectText: false },
+  ])("renders generated $label responses, persists them in history, and downloads via Blob", async ({ content, expectText }) => {
+    chrome.runtime.connect = () => {
+      port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
+        if (m.type !== "start") return;
+        const chat = await history.getChat(m.chatId);
+        const assistant = { role: "assistant", content: "", status: "streaming" };
+        chat.messages.push(assistant); await history.saveChat(chat);
+        finish = async () => {
+          assistant.content = content;
+          assistant.status = "complete";
+          chat.updatedAt++;
+          await history.saveChat(chat);
+          port.onMessage.emit({ type: "done", chatId: chat.id });
+        };
+      }) }; return port;
+    };
+    const createObjectURL = vi.fn(() => "blob:mock-image");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL, revokeObjectURL }));
+    let clickedLink;
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      clickedLink = { href: this.href, download: this.download };
+    });
+
+    await type("Generate image");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    await finish();
+
+    await vi.waitFor(() => expect($("messages").querySelector("figure.generated-image img")).not.toBeNull());
+    const img = $("messages").querySelector("figure.generated-image img");
+    expect(img.getAttribute("src")).toBe("data:image/png;base64,aGVsbG8=");
+    expect(img.alt).toBe("Generated image");
+    if (expectText) expect($("messages").textContent).toContain("Here is your image");
+
+    const downloadButton = $("messages").querySelector("figure.generated-image button.download-image");
+    expect(downloadButton).not.toBeNull();
+    downloadButton.click();
+    expect(createObjectURL).toHaveBeenCalledOnce();
+    const blob = createObjectURL.mock.calls[0][0];
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe("image/png");
+    const blobText = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blob);
+    });
+    expect(blobText).toBe("hello");
+    expect(clickedLink).toEqual({ href: "blob:mock-image", download: "generated-image.png" });
+
+    // Reopen from history and confirm the generated image and download button persist.
+    $("newChat").click();
+    expect($("messages").children).toHaveLength(0);
+    $("toggleHistory").click();
+    await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
+    $("chatList").querySelector(".chat-title").click();
+    await vi.waitFor(() => expect($("messages").querySelector("figure.generated-image img")?.getAttribute("src")).toBe("data:image/png;base64,aGVsbG8="));
+    expect($("messages").querySelector("figure.generated-image button.download-image")).not.toBeNull();
+  });
+  it("preserves imageOutput when reopening a saved OpenAI image chat and reloading providers", async () => {
+    const models = [{ id: "img-model", label: "Image Model" }, { id: "text-model", label: "Text Model" }];
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "img-model", hostedTools: [], hasImageOutputCatalog: false }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai" };
+      if (message.type === "list-models") return { ok: true, models, defaultModel: "img-model" };
+      if (message.type === "model-capabilities") return {
+        ok: true,
+        capabilities: { imageInput: true, imageOutput: message.model === "img-model" },
+      };
+      return { ok: true };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("imageOutput").disabled).toBe(false));
+    $("imageOutput").click();
+    await type("Draw a star");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    await finish();
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+    const savedId = (await history.listChats())[0].id;
+
+    // Reopen from history and confirm imageOutput stays enabled after model reload.
+    $("newChat").click();
+    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-pressed")).toBe("false"));
+    $("toggleHistory").click();
+    await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
+    $("chatList").querySelector(".chat-title").click();
+    await vi.waitFor(() => expect($("model").value).toBe("img-model"));
+    await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("Image generation enabled"));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+    expect($("prompt").placeholder).toBe("Describe an image");
+
+    // Provider settings refresh reloads models and still preserves imageOutput.
+    chrome.storage.onChanged.emit({ apiKeys: {} }, "local");
+    await vi.waitFor(() => expect($("provider").disabled).toBe(false));
+    await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("Image generation enabled"));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+
+    finish = undefined;
+    await type("Draw another star");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect((await history.getChat(savedId)).imageOutput).toBe(true);
+    await finish();
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+  });
+  it.each([
+    {
+      label: "Gemini",
+      providerId: "gemini",
+      defaultModel: "gemini-helium",
+      imageModel: "gemini-nano-banana-3",
+      textModels: [{ id: "gemma-4-26b-a4b-it" }, { id: "gemini-helium" }],
+      controlId: "model",
+    },
+    {
+      label: "OpenRouter",
+      providerId: "openrouter",
+      defaultModel: "openrouter/auto",
+      imageModel: "flux/image-only",
+      textModels: [{ id: "openrouter/auto" }, { id: "anthropic/claude" }],
+      controlId: "modelInput",
+    },
+  ])("restores $label default text model when turning off Create image on a reopened chat", async ({ providerId, defaultModel, imageModel, textModels, controlId }) => {
+    const saved = history.newChat(providerId, imageModel);
+    saved.imageOutput = true;
+    saved.messages.push({ role: "user", content: "Draw something" });
+    saved.messages.push({ role: "assistant", content: [{ type: "image", mediaType: "image/png", data: "aGVsbG8=" }], status: "complete", model: imageModel });
+    await history.saveChat(saved);
+    await history.setChatPreference("activeChatId", saved.id);
+
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: providerId, label: providerId, requiresApiKey: true, hasApiKey: true, defaultModel, hostedTools: [], hasImageOutputCatalog: true }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: providerId };
+      if (message.type === "list-models") {
+        return message.imageOutput
+          ? { ok: true, models: [{ id: imageModel }], defaultModel: imageModel }
+          : { ok: true, models: textModels, defaultModel };
+      }
+      if (message.type === "model-capabilities") {
+        return {
+          ok: true,
+          capabilities: { imageInput: true, imageOutput: message.model === imageModel },
+        };
+      }
+      return { ok: true };
+    });
+
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($(controlId).value).toBe(imageModel));
+    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-pressed")).toBe("true"));
+
+    $("imageOutput").click();
+    await vi.waitFor(() => expect($(controlId).value).toBe(defaultModel));
+    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+  });
 });
