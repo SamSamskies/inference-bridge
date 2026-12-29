@@ -26,6 +26,7 @@ description: >-
    Land the site-only fix on `main` first (via PR) so future post-release syncs retain it. Inspect `git show --stat <sha>` to confirm it only touches `site/` (or shipped-version-accurate docs, with no unreleased extension code or capability flags), then cherry-pick it onto `site-prod` (`git cherry-pick -x <sha>`).
 3. **Emergency restore / rollback**:
    If premature claims or a broken build went live on `inferencebridge.app`, either promote the last clean `site-prod` Vercel deployment or revert on `site-prod` and push. Note that Vercel's instant rollback only covers recent production candidates; promoting a known-good production deployment ID (`vercel promote` or `request_promote`) works even for older builds.
+   - Promoting an earlier Vercel deployment restores `inferencebridge.app` immediately, but leaves the rolled-back commits at the tip of `origin/site-prod`. Follow up by reverting those commits on `site-prod` (or resetting with explicit user approval) so `origin/site-prod` matches what is live; otherwise a later cherry-pick could republish the premature commits, and a later sync of that release will report `Already up to date.` with nothing to push.
    - If you rolled back by reverting commits on `site-prod`, those commits stay in `site-prod`'s git ancestry — a later `git merge --ff-only vX.Y.Z` will say `Already up to date.` and merging a later tag will keep the revert active. Before syncing `vX.Y.Z` (or a later tag) once it goes live, undo the rollback revert first (`git revert <revert-sha>`) and verify `git diff --stat vX.Y.Z` matches the tag plus only intentional post-tag site cherry-picks.
 
 ## Workflow
@@ -45,11 +46,17 @@ Website deploy progress:
 
 ```bash
 git fetch origin
+git rev-parse origin/site-prod
 git log origin/site-prod..origin/main --oneline
 git show origin/site-prod:manifest.json
 git show origin/main:manifest.json
 git describe --tags --abbrev=0 origin/main
 ```
+
+Compare `git rev-parse origin/site-prod` against the currently live Vercel deployment's commit SHA (`list_aliases` + `get_deployment` for `inferencebridge.app`, or `vercel inspect inferencebridge.app`). If the live deployment commit differs from `origin/site-prod` (for example after an earlier Vercel promote rolled back traffic without updating `site-prod`):
+
+- **Before a site-only cherry-pick:** revert the rolled-back commits on `site-prod` first (or reset with explicit user approval) so pushing does not republish premature claims.
+- **For a post-release sync when `origin/site-prod` already contains `vX.Y.Z`:** `git merge` will report `Already up to date.` and `git push` will have nothing to push. Verify `site-prod` matches the shipped release (plus any intentional post-tag cherry-picks) and promote the `READY` Vercel deployment for the tip of `site-prod`.
 
 Confirm with the user which stores are live for the version/features being published.
 
@@ -87,6 +94,8 @@ git pull --ff-only origin site-prod
 npm --prefix site ci
 npm --prefix site run check
 git diff origin/site-prod..HEAD --stat
+# If live Vercel deployment differed from origin/site-prod in Step 1:
+# git diff <live-sha>..HEAD --stat
 ```
 
 Verify the built `manifest.json` version, provider cards, capability matrix, and setup guides match what users can actually install from the browser stores today.
@@ -97,6 +106,8 @@ Verify the built `manifest.json` version, provider cards, capability matrix, and
 git push origin site-prod
 git switch main
 ```
+
+If `origin/site-prod` was already at the intended commit (for example after an earlier Vercel promote rolled back traffic without reverting `site-prod`), `git push` will not trigger a new build — promote the `READY` Vercel deployment for the tip of `site-prod` (or trigger a fresh production deploy) instead.
 
 Always switch back to `main` after pushing so subsequent work does not land on `site-prod` by accident.
 
