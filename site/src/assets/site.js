@@ -22,6 +22,151 @@ function createIconSvg(name) {
   return svg;
 }
 
+// --- Non-intrusive window.inference install detection -----------------------
+function detectInferenceBridge() {
+  try {
+    const installed = typeof window.inference?.request === "function";
+    if (!installed) return null;
+
+    let features = null;
+    try {
+      if (typeof window.inference?.getFeatures === "function") {
+        const snapshot = window.inference.getFeatures();
+        if (snapshot && typeof snapshot === "object") {
+          features = snapshot;
+        }
+      }
+    } catch {
+      features = null;
+    }
+
+    return { features };
+  } catch {
+    return null;
+  }
+}
+
+function summarizeInferenceFeatures(features) {
+  if (!features || typeof features !== "object") return [];
+  const labels = ["Chat"];
+  if (features.imageInput) labels.push("Vision");
+  if (features.toolCalling) labels.push("Tools");
+  if (features.webSearch) labels.push("Web search");
+  if (features.imageOutput) labels.push("Image output");
+  const methods =
+    features.methods && typeof features.methods === "object"
+      ? features.methods
+      : null;
+  if (methods?.decide) labels.push("Decisions");
+  if (methods?.transcribe || methods?.synthesize) labels.push("Speech");
+  return labels;
+}
+
+function createStatusBadge() {
+  const badge = document.createElement("span");
+  badge.className = "install-status-badge";
+  badge.setAttribute("aria-hidden", "true");
+  badge.append(createIconSvg("check"));
+  return badge;
+}
+
+function createLink(href, label) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.textContent = label;
+  return link;
+}
+
+function createInlineCode(text) {
+  const code = document.createElement("code");
+  code.textContent = text;
+  return code;
+}
+
+function renderLandingInstallStatus(container) {
+  const line = document.createElement("p");
+  line.className = "install-status-line";
+
+  const label = document.createElement("span");
+  label.textContent = "Compatible extension detected";
+
+  const separator = document.createElement("span");
+  separator.setAttribute("aria-hidden", "true");
+  separator.textContent = "·";
+
+  line.append(
+    createIconSvg("check"),
+    label,
+    separator,
+    createLink("/quickstart/#configure", "Set up a provider")
+  );
+
+  container.replaceChildren(line);
+  container.hidden = false;
+}
+
+function renderQuickstartInstallStatus(container, features) {
+  const heading = document.createElement("h3");
+  heading.append(
+    createStatusBadge(),
+    document.createTextNode("Inference Provider API detected")
+  );
+
+  const copy = document.createElement("p");
+  copy.append(
+    createInlineCode("window.inference"),
+    document.createTextNode(
+      " is active on this page (checked locally without prompting). If you’re using Inference Bridge, continue to "
+    ),
+    createLink("#configure", "Step 2: Configure a provider"),
+    document.createTextNode(" — or "),
+    createLink("/apps/", "try a compatible app"),
+    document.createTextNode(".")
+  );
+
+  const nodes = [heading, copy];
+  const capabilities = summarizeInferenceFeatures(features);
+  if (capabilities.length) {
+    const capsWrap = document.createElement("div");
+    capsWrap.className = "install-status-caps";
+
+    const capsLabel = document.createElement("span");
+    capsLabel.className = "install-status-caps-label";
+    capsLabel.textContent = "Advertised API surface";
+
+    const pills = document.createElement("div");
+    pills.className = "pills";
+    for (const label of capabilities) {
+      const pill = document.createElement("span");
+      pill.textContent = label;
+      pills.append(pill);
+    }
+
+    capsWrap.append(capsLabel, pills);
+    nodes.push(capsWrap);
+  }
+
+  container.replaceChildren(...nodes);
+  container.hidden = false;
+}
+
+const installStatusSlots = document.querySelectorAll("[data-install-status]");
+if (installStatusSlots.length) {
+  const detected = detectInferenceBridge();
+  if (detected) {
+    for (const slot of installStatusSlots) {
+      if (slot.dataset.installStatus === "landing") {
+        renderLandingInstallStatus(slot);
+      } else if (slot.dataset.installStatus === "quickstart") {
+        renderQuickstartInstallStatus(slot, detected.features);
+        for (const el of document.querySelectorAll("[data-install-instructions]")) {
+          el.hidden = true;
+        }
+      }
+    }
+  }
+}
+
 // --- Install dialog triggers ------------------------------------------------
 const installDialog = document.querySelector("#install-dialog");
 if (installDialog) {

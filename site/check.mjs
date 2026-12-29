@@ -4,11 +4,12 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { listProviders } from "../src/providers/registry.js";
 import { COMPAT_PRESETS } from "../ui/compat-presets.js";
 import { buildSite, DEFAULT_SITE_URL, ROUTES } from "./build.mjs";
 import { createHighlighterInstance, renderMarkdown } from "./lib/markdown.mjs";
-import { PROVIDER_GUIDES } from "./lib/metadata.mjs";
+import { PROVIDER_GUIDES, STORES } from "./lib/metadata.mjs";
 
 const SITE_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = dirname(SITE_DIR);
@@ -345,6 +346,51 @@ const appsHtml = pageHtml.get("/apps/");
 assert.ok(appsHtml.includes("https://inferenceproviderapi.com/"), "/apps/ should link to inferenceproviderapi.com");
 assert.ok(appsHtml.includes('href="/quickstart/"'), "/apps/ should link to /quickstart/");
 assert.ok(appsHtml.includes('href="/providers/"'), "/apps/ should link to /providers/");
+
+// Verify non-intrusive window.inference install detection markup and inertness.
+assert.match(
+  homeHtml,
+  /<div class="install-status install-status-hero" data-install-status="landing" hidden><\/div>/,
+  "/ should include an empty hidden landing install-status mount"
+);
+assert.match(
+  quickstartHtml,
+  /<div class="note install-status install-status-quickstart" data-install-status="quickstart" hidden><\/div>/,
+  "/quickstart/ should include an empty hidden quickstart install-status mount"
+);
+assert.match(
+  quickstartHtml,
+  /<p data-install-instructions>/,
+  "/quickstart/ should mark the Step 1 install paragraph with data-install-instructions (visible by default)"
+);
+for (const store of STORES) {
+  assert.ok(homeHtml.includes(store.url), `/ must preserve ${store.browser} install link`);
+  assert.ok(quickstartHtml.includes(store.url), `/quickstart/ must preserve ${store.browser} install link`);
+}
+for (const mdFile of ["index.md", "quickstart.md"]) {
+  const mdText = readFileSync(join(DIST_DIR, mdFile), "utf8");
+  assert.equal(
+    mdText.includes("Compatible extension detected") || mdText.includes("Inference Provider API detected"),
+    false,
+    `${mdFile} must not contain client-side install detection copy`
+  );
+}
+
+const builtSiteJs = readFileSync(join(DIST_DIR, "assets", "site.js"), "utf8");
+assert.ok(
+  builtSiteJs.includes('typeof window.inference?.request === "function"'),
+  'site.js must feature-detect typeof window.inference?.request === "function"'
+);
+assert.equal(
+  /\.request\s*\(/.test(builtSiteJs),
+  false,
+  "site.js must never call window.inference.request()"
+);
+assert.equal(
+  builtSiteJs.includes("experimental"),
+  false,
+  "site.js must not touch window.inference.experimental"
+);
 
 assert.match(providersHtml, /Synthesize \(MP3, WAV\)/, "/providers/ matrix should surface OpenAI MP3/WAV speech");
 assert.match(providersHtml, /Synthesize \(WAV\)/, "/providers/ matrix should surface WAV speech");
@@ -685,6 +731,242 @@ const headerSources = (vercelConfig.headers || []).map((item) => item.source);
 assert.ok(headerSources.includes("/(.*)\\.md"), "vercel.json must configure .md Content-Type header");
 assert.ok(headerSources.includes("/llms(-full)?\\.txt"), "vercel.json must configure llms.txt Content-Type header");
 
+// Behavioral tests for site.js install detection using a minimal DOM and real content/inject.js.
+function runSiteInstallDetectionHarness(setupWindow) {
+  function createMockElement(tagName) {
+    return {
+      tagName: tagName.toLowerCase(),
+      children: [],
+      attributes: {},
+      dataset: {},
+      hidden: false,
+      className: "",
+      href: "",
+      _text: "",
+      setAttribute(name, value) {
+        this.attributes[name] = String(value);
+      },
+      getAttribute(name) {
+        return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null;
+      },
+      append(...nodes) {
+        for (const node of nodes) {
+          this.children.push(typeof node === "string" ? { nodeType: 3, textContent: node } : node);
+        }
+      },
+      replaceChildren(...nodes) {
+        this.children = [];
+        this.append(...nodes);
+      },
+      get textContent() {
+        if (this.children.length === 0) return this._text;
+        return this.children.map((child) => child.textContent).join("");
+      },
+      set textContent(value) {
+        this.children = [];
+        this._text = String(value);
+      },
+    };
+  }
+
+  function collectElements(node, predicate, out = []) {
+    if (!node || typeof node !== "object" || node.nodeType === 3) return out;
+    if (predicate(node)) out.push(node);
+    for (const child of node.children || []) {
+      collectElements(child, predicate, out);
+    }
+    return out;
+  }
+
+  const landingSlot = createMockElement("div");
+  landingSlot.dataset.installStatus = "landing";
+  landingSlot.hidden = true;
+
+  const quickstartSlot = createMockElement("div");
+  quickstartSlot.dataset.installStatus = "quickstart";
+  quickstartSlot.hidden = true;
+
+  const installInstructions = createMockElement("p");
+  installInstructions.hidden = false;
+
+  const documentMock = {
+    createElement: (tag) => createMockElement(tag),
+    createElementNS: (_ns, tag) => createMockElement(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+    querySelector: () => null,
+    querySelectorAll: (selector) => {
+      if (selector === "[data-install-status]") return [landingSlot, quickstartSlot];
+      if (selector === "[data-install-instructions]") return [installInstructions];
+      return [];
+    },
+    addEventListener() {},
+  };
+
+  function HTMLDialogElement() {}
+  const windowMock = {
+    addEventListener() {},
+    getSelection: () => null,
+  };
+  setupWindow(windowMock);
+
+  vm.runInNewContext(
+    builtSiteJs,
+    {
+      window: windowMock,
+      document: documentMock,
+      HTMLDialogElement,
+      matchMedia: () => ({ matches: false, addEventListener() {} }),
+      location: { hash: "", search: "" },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      fetch: async () => ({ ok: false, json: async () => [] }),
+      setTimeout,
+      clearTimeout,
+      RegExp,
+      URLSearchParams,
+      Object,
+      Array,
+      String,
+      Boolean,
+      Math,
+    },
+    { filename: "site/dist/assets/site.js" }
+  );
+
+  return { landingSlot, quickstartSlot, installInstructions, collectElements };
+}
+
+// 1. Absent window.inference -> inert.
+{
+  const { landingSlot, quickstartSlot, installInstructions } = runSiteInstallDetectionHarness(() => {});
+  assert.equal(landingSlot.hidden, true);
+  assert.equal(landingSlot.children.length, 0);
+  assert.equal(quickstartSlot.hidden, true);
+  assert.equal(quickstartSlot.children.length, 0);
+  assert.equal(installInstructions.hidden, false);
+}
+
+// 2. Non-function request or throwing window.inference getter -> inert without throwing.
+for (const setup of [
+  (w) => {
+    w.inference = { request: true };
+  },
+  (w) => {
+    Object.defineProperty(w, "inference", {
+      get() {
+        throw new Error("blocked");
+      },
+    });
+  },
+]) {
+  const { landingSlot, quickstartSlot, installInstructions } = runSiteInstallDetectionHarness(setup);
+  assert.equal(landingSlot.hidden, true);
+  assert.equal(landingSlot.children.length, 0);
+  assert.equal(quickstartSlot.hidden, true);
+  assert.equal(quickstartSlot.children.length, 0);
+  assert.equal(installInstructions.hidden, false);
+}
+
+// 3. Installed with real content/inject.js getFeatures() snapshot + throwing request() spy.
+{
+  const injectSource = readFileSync(join(REPO_ROOT, "content", "inject.js"), "utf8");
+  const injectWindow = { addEventListener() {}, removeEventListener() {} };
+  injectWindow.top = injectWindow;
+  vm.runInNewContext(
+    injectSource,
+    { window: injectWindow, Object, Math, Map, Set, Promise, Error, Symbol },
+    { filename: "content/inject.js" }
+  );
+  const realInference = injectWindow.inference;
+
+  let requestCalled = false;
+  const { landingSlot, quickstartSlot, installInstructions, collectElements } = runSiteInstallDetectionHarness((w) => {
+    w.inference = {
+      request() {
+        requestCalled = true;
+        throw new Error("site.js must never call window.inference.request()");
+      },
+      getFeatures: () => realInference.getFeatures(),
+    };
+  });
+
+  assert.equal(requestCalled, false, "site.js must not call window.inference.request()");
+  assert.equal(landingSlot.hidden, false);
+  assert.equal(quickstartSlot.hidden, false);
+  assert.equal(installInstructions.hidden, true);
+  assert.match(landingSlot.textContent, /Compatible extension detected/);
+  assert.equal(
+    /Inference Bridge|window\.inference/.test(landingSlot.textContent),
+    false,
+    "Landing status should stay vendor-neutral and free of developer jargon"
+  );
+  assert.match(quickstartSlot.textContent, /Inference Provider API detected/);
+  assert.equal(
+    quickstartSlot.textContent.includes("Inference Bridge detected"),
+    false,
+    "Quickstart status must not assume Inference Bridge is the only IPA provider"
+  );
+
+  // Verify rendered links match valid built routes and fragments.
+  const landingLinks = collectElements(landingSlot, (el) => el.tagName === "a").map((el) => el.href);
+  assert.deepEqual(landingLinks, ["/quickstart/#configure"]);
+  const quickstartLinks = collectElements(quickstartSlot, (el) => el.tagName === "a").map((el) => el.href);
+  assert.deepEqual(quickstartLinks, ["#configure", "/apps/"]);
+  for (const href of landingLinks) {
+    const [pathname, hash] = href.split("#");
+    assert.ok(routeToFile.has(pathname), `Invalid landing status route ${href}`);
+    if (hash) assert.ok(pageIds.get(pathname).has(hash), `Invalid landing status fragment ${href}`);
+  }
+  assert.ok(pageIds.get("/quickstart/").has("configure"), "Missing #configure fragment on /quickstart/");
+  assert.ok(routeToFile.has("/apps/"), "Missing /apps/ route");
+
+  // Verify heading hierarchy (no heading inside landing hero status; h3 inside quickstart step 1).
+  assert.equal(
+    collectElements(landingSlot, (el) => /^h[1-6]$/.test(el.tagName)).length,
+    0,
+    "Landing hero status must not inject a skipped heading level"
+  );
+  assert.equal(
+    collectElements(quickstartSlot, (el) => el.tagName === "h3").length,
+    1,
+    "Quickstart step 1 status must use h3"
+  );
+
+  // Verify advertised capabilities match real content/inject.js getFeatures().
+  const pillsWrap = collectElements(quickstartSlot, (el) => el.className === "pills")[0];
+  assert.ok(pillsWrap, "Quickstart status should render capability pills");
+  assert.deepEqual(
+    pillsWrap.children.map((el) => el.textContent),
+    ["Chat", "Vision", "Tools", "Web search", "Image output", "Decisions", "Speech"]
+  );
+}
+
+// 4. Installed without getFeatures() or with throwing getFeatures() -> still renders confirmation cleanly.
+for (const setup of [
+  (w) => {
+    w.inference = { request() {} };
+  },
+  (w) => {
+    w.inference = {
+      request() {},
+      getFeatures() {
+        throw new Error("getFeatures failed");
+      },
+    };
+  },
+]) {
+  const { landingSlot, quickstartSlot, installInstructions, collectElements } = runSiteInstallDetectionHarness(setup);
+  assert.equal(landingSlot.hidden, false);
+  assert.equal(quickstartSlot.hidden, false);
+  assert.equal(installInstructions.hidden, true);
+  assert.match(landingSlot.textContent, /Compatible extension detected/);
+  assert.match(quickstartSlot.textContent, /Inference Provider API detected/);
+  assert.equal(
+    collectElements(quickstartSlot, (el) => el.className === "install-status-caps").length,
+    0,
+    "Quickstart status must omit capability pills when getFeatures() is absent or throws"
+  );
+}
+
 console.log(
-  `site check passed: ${buildResult.routes} routes, ${buildResult.markdownFiles} markdown files, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), SEO/OG/llms.txt, and packaging isolation verified.`
+  `site check passed: ${buildResult.routes} routes, ${buildResult.markdownFiles} markdown files, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), SEO/OG/llms.txt, install detection, and packaging isolation verified.`
 );
