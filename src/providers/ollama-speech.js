@@ -213,6 +213,18 @@ export async function transcribeOllama(args, endpoint = LOCAL_OLLAMA_ENDPOINT) {
 }
 
 /**
+ * Remember whether a local model supports `speech` so custom speech names are
+ * excluded from the chat catalog without re-probing.
+ * @param {string} model
+ * @param {boolean} supported
+ */
+export function rememberOllamaSpeechModel(model, supported) {
+  if (!model) return;
+  if (supported) speechModelIds.add(model);
+  else speechModelIds.delete(model);
+}
+
+/**
  * Speech models advertise `speech` and fail closed for chat/transcription.
  * Each call hits `/api/show` so local models and the daemon can change
  * independently; a positive result is remembered for chat exclusion.
@@ -222,9 +234,8 @@ export async function transcribeOllama(args, endpoint = LOCAL_OLLAMA_ENDPOINT) {
 export async function ollamaModelSupportsSynthesis(model, { signal } = {}, endpoint = LOCAL_OLLAMA_ENDPOINT) {
   const shown = await showOllamaModel(model, { signal }, endpoint);
   const supported = Boolean(shown?.capabilities.includes("speech"));
-  if (model && !endpoint.cloud) {
-    if (supported) speechModelIds.add(model);
-    else speechModelIds.delete(model);
+  if (!endpoint.cloud) {
+    rememberOllamaSpeechModel(model, supported);
   }
   return supported;
 }
