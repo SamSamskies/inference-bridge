@@ -36,19 +36,43 @@ const EXPECTED_ASSETS = [
   "assets/payperq.webp",
   "search-index.json",
   "sitemap.xml",
+  "robots.txt",
+  "llms.txt",
+  "llms-full.txt",
 ];
+
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 const PLACEHOLDER_RE =
   /·\s*mockup|design mockup|placeholder copy|placeholder apps|sample guide|lorem ipsum/i;
 
 const buildResult = await buildSite();
+const expectedSiteOrigin = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
 assert.equal(buildResult.routes, 11, "Expected 11 built routes");
+assert.equal(buildResult.markdownFiles, 11, "Expected 11 emitted markdown files");
 
 for (const entry of ROUTES) {
   const outPath = join(DIST_DIR, entry.out);
   assert.ok(existsSync(outPath), `Missing built route file: ${entry.out}`);
   assert.ok(statSync(outPath).size > 0, `Empty built route file: ${entry.out}`);
+
+  const mdPath = join(DIST_DIR, entry.mdOut);
+  assert.ok(existsSync(mdPath), `Missing built markdown file: ${entry.mdOut}`);
+  assert.ok(statSync(mdPath).size > 0, `Empty built markdown file: ${entry.mdOut}`);
+
+  const ogPath = join(DIST_DIR, "og", entry.ogImage);
+  assert.ok(existsSync(ogPath), `Missing built OG image: og/${entry.ogImage}`);
+  const ogBytes = readFileSync(ogPath);
+  assert.ok(ogBytes.subarray(0, 8).equals(PNG_SIGNATURE), `og/${entry.ogImage} is not a valid PNG`);
+  assert.equal(ogBytes.readUInt32BE(16), 1200, `og/${entry.ogImage} width must be 1200px`);
+  assert.equal(ogBytes.readUInt32BE(20), 630, `og/${entry.ogImage} height must be 630px`);
 }
+
+assert.equal(
+  existsSync(join(DIST_DIR, "assets", "site-og")),
+  false,
+  "site/dist/assets/site-og must not exist (OG images belong in site/dist/og/)"
+);
 
 for (const rel of EXPECTED_ASSETS) {
   const fullPath = join(DIST_DIR, rel);
@@ -128,16 +152,70 @@ for (const entry of ROUTES) {
   assert.equal(PLACEHOLDER_RE.test(html), false, `${entry.out}: leftover mockup/placeholder text`);
   assert.match(html, /<title>[^<]+<\/title>/, `${entry.out}: missing non-empty title`);
   assert.match(html, /<meta name="description" content="[^"]+">/, `${entry.out}: missing meta description`);
+
+  const expectedCanonical = `${expectedSiteOrigin}${entry.route}`;
+  const expectedMdUrl = `${expectedSiteOrigin}/${entry.mdOut}`;
+  const expectedOgImage = `${expectedSiteOrigin}/og/${entry.ogImage}`;
+
+  assert.ok(
+    html.includes(`<link rel="canonical" href="${expectedCanonical}">`),
+    `${entry.out}: missing canonical link ${expectedCanonical}`
+  );
+  assert.ok(
+    html.includes(`<link rel="alternate" type="text/markdown" href="${expectedMdUrl}">`),
+    `${entry.out}: missing markdown alternate link ${expectedMdUrl}`
+  );
+  assert.ok(
+    html.includes('<link rel="sitemap" type="application/xml" href="/sitemap.xml">'),
+    `${entry.out}: missing sitemap link`
+  );
+  assert.ok(html.includes('<meta property="og:type" content="website">'), `${entry.out}: missing og:type`);
+  assert.ok(
+    html.includes('<meta property="og:site_name" content="Inference Bridge">'),
+    `${entry.out}: missing og:site_name`
+  );
+  assert.match(html, /<meta property="og:title" content="[^"]+">/, `${entry.out}: missing og:title`);
+  assert.match(html, /<meta property="og:description" content="[^"]+">/, `${entry.out}: missing og:description`);
+  assert.ok(
+    html.includes(`<meta property="og:url" content="${expectedCanonical}">`),
+    `${entry.out}: missing og:url matching canonical`
+  );
+  assert.ok(
+    html.includes(`<meta property="og:image" content="${expectedOgImage}">`),
+    `${entry.out}: missing og:image ${expectedOgImage}`
+  );
+  assert.match(html, /<meta property="og:image:alt" content="[^"]+">/, `${entry.out}: missing og:image:alt`);
+  assert.ok(html.includes('<meta property="og:image:type" content="image/png">'), `${entry.out}: missing og:image:type`);
+  assert.ok(html.includes('<meta property="og:image:width" content="1200">'), `${entry.out}: missing og:image:width`);
+  assert.ok(html.includes('<meta property="og:image:height" content="630">'), `${entry.out}: missing og:image:height`);
+  assert.ok(
+    html.includes('<meta name="twitter:card" content="summary_large_image">'),
+    `${entry.out}: missing twitter:card`
+  );
+  assert.match(html, /<meta name="twitter:title" content="[^"]+">/, `${entry.out}: missing twitter:title`);
+  assert.match(html, /<meta name="twitter:description" content="[^"]+">/, `${entry.out}: missing twitter:description`);
+  assert.ok(
+    html.includes(`<meta name="twitter:image" content="${expectedOgImage}">`),
+    `${entry.out}: missing twitter:image`
+  );
+  assert.match(html, /<meta name="twitter:image:alt" content="[^"]+">/, `${entry.out}: missing twitter:image:alt`);
 }
 
 for (const [route, html] of pageHtml) {
   for (const match of html.matchAll(/\b(?:href|src)="(\/[^"]*)"/g)) {
     const rawTarget = match[1];
     const [pathname, hash] = rawTarget.split("#");
-    if (pathname.startsWith("/assets/") || pathname.endsWith(".json")) {
+    if (
+      pathname.startsWith("/assets/") ||
+      pathname.startsWith("/og/") ||
+      pathname.endsWith(".json") ||
+      pathname.endsWith(".md") ||
+      pathname.endsWith(".txt") ||
+      pathname.endsWith(".xml")
+    ) {
       const assetPath = join(DIST_DIR, pathname.slice(1));
-      assert.ok(existsSync(assetPath), `${route}: missing asset ${rawTarget}`);
-      assert.ok(statSync(assetPath).size > 0, `${route}: empty asset ${rawTarget}`);
+      assert.ok(existsSync(assetPath), `${route}: missing file ${rawTarget}`);
+      assert.ok(statSync(assetPath).size > 0, `${route}: empty file ${rawTarget}`);
       continue;
     }
     const targetRoute = pathname.endsWith("/") ? pathname : `${pathname}/`;
@@ -249,7 +327,8 @@ assert.ok(
 
 // Verify #182 launch copy requirements across core pages.
 const homeHtml = pageHtml.get("/");
-assert.match(homeHtml, /Firefox 140\+/, "Landing page should include Firefox platform version note");
+assert.match(homeHtml, /Add to <\/span>Chrome/, "Landing page should include Chrome install link");
+assert.match(homeHtml, /Desktop 140\+ &amp; Android 142\+/, "Landing page should include Firefox platform version note");
 assert.match(homeHtml, /Safari/, "Landing page should include Safari platform compatibility note");
 assert.match(
   homeHtml,
@@ -301,13 +380,66 @@ for (const id of ["openai", "openrouter", "ollama-cloud", "ppq"]) {
 const sitemapXml = readFileSync(join(DIST_DIR, "sitemap.xml"), "utf8");
 assert.ok(sitemapXml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), "sitemap.xml must start with XML declaration");
 assert.ok(sitemapXml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), "sitemap.xml must declare sitemap schema");
-const expectedSiteOrigin = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
 const sitemapLocs = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
 assert.deepEqual(
   sitemapLocs,
   ROUTES.map((entry) => `${expectedSiteOrigin}${entry.route}`),
   "sitemap.xml <loc> entries must exactly match origin + route for every built route"
 );
+
+// Verify robots.txt, llms.txt, llms-full.txt, and generated sibling .md files.
+const robotsTxt = readFileSync(join(DIST_DIR, "robots.txt"), "utf8");
+assert.ok(robotsTxt.includes("User-agent: *"), "robots.txt missing User-agent: *");
+assert.ok(robotsTxt.includes("Allow: /"), "robots.txt missing Allow: /");
+assert.ok(
+  robotsTxt.includes(`Sitemap: ${expectedSiteOrigin}/sitemap.xml`),
+  "robots.txt missing Sitemap directive"
+);
+
+const llmsTxt = readFileSync(join(DIST_DIR, "llms.txt"), "utf8");
+for (const entry of ROUTES) {
+  const expectedMdLink = `${expectedSiteOrigin}/${entry.mdOut}`;
+  assert.ok(llmsTxt.includes(expectedMdLink), `llms.txt missing link to ${expectedMdLink}`);
+}
+assert.ok(
+  llmsTxt.includes(`${expectedSiteOrigin}/llms-full.txt`),
+  "llms.txt missing link to llms-full.txt"
+);
+const escapedOrigin = expectedSiteOrigin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+for (const match of llmsTxt.matchAll(new RegExp(`\\]\\((?:${escapedOrigin})?(/[^)]+)\\)`, "g"))) {
+  const target = join(DIST_DIR, match[1].slice(1));
+  assert.ok(existsSync(target), `llms.txt broken local link ${match[1]}`);
+}
+
+const llmsFullTxt = readFileSync(join(DIST_DIR, "llms-full.txt"), "utf8");
+for (const snippet of [
+  "Your AI, *on your terms.*",
+  "Quickstart",
+  "Capability overview",
+  "Google AI Studio",
+  "ollama pull gemma4",
+  "Ollama Cloud",
+  "PayPerQ",
+  "OpenAI-compatible",
+  "Data sent to third parties",
+  "Troubleshooting",
+  "Compatible apps",
+]) {
+  assert.ok(llmsFullTxt.includes(snippet), `llms-full.txt missing "${snippet}"`);
+}
+
+for (const entry of ROUTES) {
+  const mdText = readFileSync(join(DIST_DIR, entry.mdOut), "utf8");
+  assert.match(mdText, /^#\s+/, `${entry.mdOut} should start with an H1 heading`);
+  assert.equal(/<!--@[a-zA-Z0-9_:-]+-->/.test(mdText), false, `${entry.mdOut} contains unresolved template token`);
+  assert.equal(PLACEHOLDER_RE.test(mdText), false, `${entry.mdOut} contains placeholder text`);
+  const outsideCode = mdText.replace(/```[\s\S]*?```/g, "");
+  assert.equal(
+    /<(div|section|svg|button|nav|article|aside|details|summary|select|form|dialog)\b/i.test(outsideCode),
+    false,
+    `${entry.mdOut} contains leaked layout HTML outside code blocks`
+  );
+}
 
 // Verify #183 priority provider guide wiring, Options accuracy, and capability grounding.
 for (const route of Object.values(PRIORITY_PROVIDER_GUIDES)) {
@@ -474,6 +606,15 @@ try {
   highlighter.dispose();
 }
 
+// Verify site/mockup/ is removed and vercel.json targets site/dist.
+assert.equal(existsSync(join(SITE_DIR, "mockup")), false, "site/mockup/ must be removed");
+const vercelConfig = JSON.parse(readFileSync(join(REPO_ROOT, "vercel.json"), "utf8"));
+assert.equal(vercelConfig.outputDirectory, "site/dist", "vercel.json must target site/dist");
+assert.equal(vercelConfig.buildCommand, "npm --prefix site run check", "vercel.json must run site check");
+const headerSources = (vercelConfig.headers || []).map((item) => item.source);
+assert.ok(headerSources.includes("/(.*)\\.md"), "vercel.json must configure .md Content-Type header");
+assert.ok(headerSources.includes("/llms(-full)?\\.txt"), "vercel.json must configure llms.txt Content-Type header");
+
 console.log(
-  `site check passed: ${buildResult.routes} routes, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), and packaging isolation verified.`
+  `site check passed: ${buildResult.routes} routes, ${buildResult.markdownFiles} markdown files, ${buildResult.searchEntries} search entries, metadata sync (v${manifest.version}), SEO/OG/llms.txt, and packaging isolation verified.`
 );

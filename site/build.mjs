@@ -1,10 +1,12 @@
 // Static site builder for Inference Bridge.
 // Reads site/src/** and extension metadata (manifest.json, PRIVACY.md,
-// src/providers/, ui/compat-presets.js) and emits clean routes + search-index.json
-// into site/dist/.
+// src/providers/, ui/compat-presets.js) and emits clean routes, sibling .md
+// files, OG images, sitemap.xml, robots.txt, llms.txt, llms-full.txt, and
+// search-index.json into site/dist/.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { htmlToMarkdown } from "./lib/html-to-md.mjs";
 import { replaceIconSlots } from "./lib/icons.mjs";
 import {
   createHighlighterInstance,
@@ -21,6 +23,7 @@ import {
   renderProviderCardsHtml,
   renderProviderMetaBlockHtml,
   renderProviderSearchFieldHtml,
+  STORES,
 } from "./lib/metadata.mjs";
 
 const SITE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -28,37 +31,87 @@ const SRC_DIR = join(SITE_DIR, "src");
 const PAGES_DIR = join(SRC_DIR, "pages");
 const DIST_DIR = join(SITE_DIR, "dist");
 
-// Placeholder production origin until #184 finalizes the dedicated custom domain.
+// Default production origin; override via SITE_URL env var or update here once a custom domain is attached.
 export const DEFAULT_SITE_URL = "https://inference-bridge.vercel.app";
 
 export const ROUTES = Object.freeze([
-  { file: "index.html", route: "/", out: "index.html" },
-  { file: "quickstart.html", route: "/quickstart/", out: "quickstart/index.html" },
-  { file: "providers.html", route: "/providers/", out: "providers/index.html" },
+  {
+    file: "index.html",
+    route: "/",
+    out: "index.html",
+    mdOut: "index.md",
+    ogImage: "home.png",
+  },
+  {
+    file: "quickstart.html",
+    route: "/quickstart/",
+    out: "quickstart/index.html",
+    mdOut: "quickstart.md",
+    ogImage: "quickstart.png",
+  },
+  {
+    file: "providers.html",
+    route: "/providers/",
+    out: "providers/index.html",
+    mdOut: "providers.md",
+    ogImage: "providers.png",
+  },
   {
     file: "provider-google-ai-studio.html",
     route: "/providers/google-ai-studio/",
     out: "providers/google-ai-studio/index.html",
+    mdOut: "providers/google-ai-studio.md",
+    ogImage: "provider-google-ai-studio.png",
   },
-  { file: "provider-ollama.html", route: "/providers/ollama/", out: "providers/ollama/index.html" },
+  {
+    file: "provider-ollama.html",
+    route: "/providers/ollama/",
+    out: "providers/ollama/index.html",
+    mdOut: "providers/ollama.md",
+    ogImage: "provider-ollama.png",
+  },
   {
     file: "provider-ollama-cloud.html",
     route: "/providers/ollama-cloud/",
     out: "providers/ollama-cloud/index.html",
+    mdOut: "providers/ollama-cloud.md",
+    ogImage: "provider-ollama-cloud.png",
   },
   {
     file: "provider-payperq.html",
     route: "/providers/payperq/",
     out: "providers/payperq/index.html",
+    mdOut: "providers/payperq.md",
+    ogImage: "provider-payperq.png",
   },
   {
     file: "provider-openai-compatible.html",
     route: "/providers/openai-compatible/",
     out: "providers/openai-compatible/index.html",
+    mdOut: "providers/openai-compatible.md",
+    ogImage: "provider-openai-compatible.png",
   },
-  { file: "privacy.html", route: "/privacy/", out: "privacy/index.html" },
-  { file: "faq.html", route: "/faq/", out: "faq/index.html" },
-  { file: "apps.html", route: "/apps/", out: "apps/index.html" },
+  {
+    file: "privacy.html",
+    route: "/privacy/",
+    out: "privacy/index.html",
+    mdOut: "privacy.md",
+    ogImage: "privacy.png",
+  },
+  {
+    file: "faq.html",
+    route: "/faq/",
+    out: "faq/index.html",
+    mdOut: "faq.md",
+    ogImage: "faq.png",
+  },
+  {
+    file: "apps.html",
+    route: "/apps/",
+    out: "apps/index.html",
+    mdOut: "apps.md",
+    ogImage: "apps.png",
+  },
 ]);
 
 function parsePageMeta(source, filename) {
@@ -209,9 +262,13 @@ function extractSearchEntries(fullHtml, meta, route) {
   return entries;
 }
 
+function formatSiteUrl(path, siteOrigin) {
+  return siteOrigin ? `${siteOrigin}${path}` : path;
+}
+
 export function renderSitemapXml(routes, siteOrigin) {
   const urls = routes
-    .map((entry) => `  <url><loc>${escapeHtml(`${siteOrigin}${entry.route}`)}</loc></url>`)
+    .map((entry) => `  <url><loc>${escapeHtml(formatSiteUrl(entry.route, siteOrigin))}</loc></url>`)
     .join("\n");
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -222,19 +279,118 @@ export function renderSitemapXml(routes, siteOrigin) {
   ].join("\n");
 }
 
-export async function buildSite() {
-  const siteOrigin = (process.env.SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
+export function renderRobotsTxt(siteOrigin) {
+  return [
+    "User-agent: *",
+    "Allow: /",
+    "",
+    `Sitemap: ${formatSiteUrl("/sitemap.xml", siteOrigin)}`,
+    "",
+  ].join("\n");
+}
+
+export function renderLlmsTxt(pageEntries, siteOrigin, version) {
+  const byFile = new Map(pageEntries.map((entry) => [entry.file, entry]));
+  const docFiles = [
+    "index.html",
+    "quickstart.html",
+    "providers.html",
+    "apps.html",
+    "privacy.html",
+    "faq.html",
+  ];
+  const guideFiles = [
+    "provider-google-ai-studio.html",
+    "provider-ollama.html",
+    "provider-ollama-cloud.html",
+    "provider-payperq.html",
+    "provider-openai-compatible.html",
+  ];
+
+  const formatEntryLine = (file) => {
+    const entry = byFile.get(file);
+    return `- [${entry.meta.title}](${formatSiteUrl(`/${entry.mdOut}`, siteOrigin)}): ${entry.meta.description}`;
+  };
+
+  const storeLines = STORES.map(
+    ({ browser, platforms, url }) => `- [${browser} (${platforms})](${url})`
+  );
+
+  return [
+    "# Inference Bridge",
+    "",
+    `> Browser extension (v${version}) for Chrome, Firefox, and Safari that implements the [Inference Provider API (IPA)](https://inferenceproviderapi.com/). Connects compatible web apps via \`window.inference\` to user-chosen local or cloud AI providers, with per-site, per-capability approvals and local API key isolation.`,
+    "",
+    "All site pages are available as clean Markdown sibling files (for example `/` → `/index.md`, `/quickstart/` → `/quickstart.md`, and `/providers/ollama/` → `/providers/ollama.md`).",
+    "",
+    "## Documentation",
+    "",
+    ...docFiles.map(formatEntryLine),
+    "",
+    "## Provider Setup Guides",
+    "",
+    ...guideFiles.map(formatEntryLine),
+    "",
+    "## Full Context",
+    "",
+    `- [Full documentation bundle (llms-full.txt)](${formatSiteUrl("/llms-full.txt", siteOrigin)}): Combined single-file context containing all core pages, provider setup guides, capability tables, and the privacy policy.`,
+    "",
+    "## Optional",
+    "",
+    "- [GitHub Repository](https://github.com/SamSamskies/inference-bridge): Extension source code, unit/conformance tests, and release docs.",
+    ...storeLines,
+    "- [Inference Provider API (IPA)](https://inferenceproviderapi.com/): Vendor-neutral specification and developer documentation.",
+    "- [IPA Specification (SPEC.md)](https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md): Canonical normative specification.",
+    "",
+  ].join("\n");
+}
+
+export function renderLlmsFullTxt(docMarkdowns, siteOrigin, version) {
+  const sections = [
+    [
+      "# Inference Bridge — Full Documentation Context",
+      "",
+      `Combined machine-readable context generated from the Inference Bridge v${version} website documentation, synchronized provider capability tables, and canonical \`PRIVACY.md\`.`,
+    ].join("\n"),
+    ...docMarkdowns.map(({ route, mdOut, markdown }) =>
+      [
+        `Source: ${formatSiteUrl(`/${mdOut}`, siteOrigin)} (HTML: ${formatSiteUrl(route, siteOrigin)})`,
+        "",
+        markdown.trim(),
+      ].join("\n")
+    ),
+  ];
+  return `${sections.join("\n\n---\n\n")}\n`;
+}
+
+export async function buildSite(options = {}) {
+  const siteOrigin = (options.siteUrl ?? process.env.SITE_URL ?? DEFAULT_SITE_URL).replace(/\/+$/, "");
   const baseLayout = readFileSync(join(SRC_DIR, "layouts", "base.html"), "utf8");
   const sidebarLayout = readFileSync(join(SRC_DIR, "layouts", "sidebar.html"), "utf8");
   const metadata = loadExtensionMetadata();
   const providerById = new Map(metadata.providers.map((provider) => [provider.id, provider]));
 
+  const assetsSrcDir = join(SRC_DIR, "assets");
+  const ogSrcDir = join(assetsSrcDir, "site-og");
+
   rmSync(DIST_DIR, { recursive: true, force: true });
   mkdirSync(join(DIST_DIR, "assets"), { recursive: true });
-  cpSync(join(SRC_DIR, "assets"), join(DIST_DIR, "assets"), { recursive: true });
+  mkdirSync(join(DIST_DIR, "og"), { recursive: true });
+
+  cpSync(assetsSrcDir, join(DIST_DIR, "assets"), {
+    recursive: true,
+    filter: (src) => src !== ogSrcDir && !src.startsWith(`${ogSrcDir}/`) && !src.startsWith(`${ogSrcDir}\\`),
+  });
+  cpSync(ogSrcDir, join(DIST_DIR, "og"), {
+    recursive: true,
+    filter: (src) => src === ogSrcDir || src.endsWith(".png"),
+  });
 
   const highlighter = await createHighlighterInstance();
   const searchEntries = [];
+  const docMarkdowns = [];
+  const pageEntries = [];
+  let markdownFiles = 0;
 
   try {
     const knownFiles = new Set(ROUTES.map((entry) => entry.file));
@@ -268,6 +424,7 @@ export async function buildSite() {
     for (const entry of ROUTES) {
       const source = readFileSync(join(PAGES_DIR, entry.file), "utf8");
       const { meta, body } = parsePageMeta(source, entry.file);
+      pageEntries.push({ ...entry, meta });
 
       let preparedBody = body
         .replace("<!--@sidebar-->", markCurrentSidebar(sidebarLayout, entry.route))
@@ -288,18 +445,33 @@ export async function buildSite() {
           return renderProviderMetaBlockHtml(provider);
         });
 
+      const pageMarkdown = htmlToMarkdown(preparedBody, { title: meta.title });
+      const mdOutPath = join(DIST_DIR, entry.mdOut);
+      mkdirSync(dirname(mdOutPath), { recursive: true });
+      writeFileSync(mdOutPath, pageMarkdown, "utf8");
+      docMarkdowns.push({ route: entry.route, mdOut: entry.mdOut, markdown: pageMarkdown });
+      markdownFiles += 1;
+
       preparedBody = highlightCodeBlocks(preparedBody, highlighter);
 
       const pageTitle =
         entry.route === "/" ? meta.title : `${meta.title} — Inference Bridge`;
       const extraScripts = meta.extraScripts ? `\n  ${meta.extraScripts}` : "";
+      const canonicalUrl = formatSiteUrl(entry.route, siteOrigin);
+      const mdUrl = formatSiteUrl(`/${entry.mdOut}`, siteOrigin);
+      const ogImageUrl = formatSiteUrl(`/og/${entry.ogImage}`, siteOrigin);
+      const ogImageAlt = meta.ogImageAlt ?? pageTitle;
 
       let html = baseLayout
         .replaceAll("<!--@title-->", escapeHtml(pageTitle))
         .replaceAll("<!--@description-->", escapeHtml(meta.description ?? ""))
+        .replaceAll("<!--@canonical-->", escapeHtml(canonicalUrl))
+        .replaceAll("<!--@mdUrl-->", escapeHtml(mdUrl))
+        .replaceAll("<!--@ogImage-->", escapeHtml(ogImageUrl))
+        .replaceAll("<!--@ogImageAlt-->", escapeHtml(ogImageAlt))
         .replace("<!--@extraScripts-->", extraScripts)
         .replaceAll("<!--@version-->", escapeHtml(metadata.version))
-        .replace("<!--@install-links-dialog-->", dialogInstallHtml)
+        .replaceAll("<!--@install-links-dialog-->", dialogInstallHtml)
         .replace("<!--@content-->", preparedBody);
 
       html = replaceIconSlots(html);
@@ -322,12 +494,28 @@ export async function buildSite() {
       renderSitemapXml(ROUTES, siteOrigin),
       "utf8"
     );
+    writeFileSync(
+      join(DIST_DIR, "robots.txt"),
+      renderRobotsTxt(siteOrigin),
+      "utf8"
+    );
+    writeFileSync(
+      join(DIST_DIR, "llms.txt"),
+      renderLlmsTxt(pageEntries, siteOrigin, metadata.version),
+      "utf8"
+    );
+    writeFileSync(
+      join(DIST_DIR, "llms-full.txt"),
+      renderLlmsFullTxt(docMarkdowns, siteOrigin, metadata.version),
+      "utf8"
+    );
   } finally {
     highlighter.dispose();
   }
 
   return {
     routes: ROUTES.length,
+    markdownFiles,
     searchEntries: searchEntries.length,
     version: metadata.version,
   };
@@ -336,6 +524,6 @@ export async function buildSite() {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const result = await buildSite();
   console.log(
-    `Built ${result.routes} routes and ${result.searchEntries} search entries (v${result.version}) into site/dist/`
+    `Built ${result.routes} routes, ${result.markdownFiles} markdown files, and ${result.searchEntries} search entries (v${result.version}) into site/dist/`
   );
 }
