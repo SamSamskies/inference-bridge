@@ -1,0 +1,102 @@
+---
+name: ship-website
+description: >-
+  Deploy or update the Inference Bridge website (inferencebridge.app) via the
+  site-prod branch: sync after browser store releases go live, cherry-pick
+  site-only updates between releases, verify Vercel deployments, or roll back
+  premature feature claims. Use whenever the user asks to deploy the website,
+  publish site changes, update inferencebridge.app, sync site-prod, or check
+  what is live on the website.
+---
+
+# Ship Inference Bridge website (`inferencebridge.app`)
+
+`inferencebridge.app` deploys from the `site-prod` branch on Vercel, **not** `main`.
+
+- **`main`** deploys as an SSO-protected Vercel Preview so extension PRs can update `site/` alongside code (keeping `site/check.mjs` green) without advertising unreleased features publicly.
+- **`site-prod`** must always reflect the latest **shipped** browser store release, because `site/build.mjs` reads `manifest.json`, `PRIVACY.md`, `src/providers/`, and `ui/compat-presets.js` directly from the checked-out commit.
+
+## Choose the deployment path
+
+1. **Post-release sync** (after store review approves `vX.Y.Z`):
+   Bring `site-prod` up to the shipped tag `vX.Y.Z`. Confirm with the user that the targeted browser store(s) are actually live before publishing new capability claims.
+   - Fast-forward if `site-prod` has no diverging cherry-picks (`git merge --ff-only vX.Y.Z`).
+   - If `site-prod` received cherry-picked site-only commits since the last sync, merge normally (`git merge --no-edit vX.Y.Z`) and verify `git diff vX.Y.Z` is empty.
+2. **Site-only update between extension releases**:
+   Land the site-only fix on `main` first (via PR) so future post-release syncs retain it. Inspect `git show --stat <sha>` to confirm it only touches `site/` (or shipped-version-accurate docs, with no unreleased extension code or capability flags), then cherry-pick it onto `site-prod` (`git cherry-pick -x <sha>`).
+3. **Emergency restore / rollback**:
+   If premature claims or a broken build went live on `inferencebridge.app`, either promote the last clean `site-prod` Vercel deployment or revert on `site-prod` and push. Note that Vercel's instant rollback only covers recent production candidates; promoting a known-good production deployment ID (`vercel promote` or `request_promote`) works even for older builds.
+
+## Workflow
+
+Copy and track:
+
+```
+Website deploy progress:
+- [ ] 1. Inspect site-prod vs main and confirm shipped store version
+- [ ] 2. Update site-prod (sync tag vX.Y.Z or cherry-pick site-only commit)
+- [ ] 3. Validate locally (npm --prefix site ci && npm --prefix site run check)
+- [ ] 4. Push site-prod and switch back to main
+- [ ] 5. Verify Vercel production deployment and live inferencebridge.app pages
+```
+
+### 1. Inspect state and confirm shipped version
+
+```bash
+git fetch origin
+git log origin/site-prod..origin/main --oneline
+git show origin/site-prod:manifest.json
+git show origin/main:manifest.json
+git describe --tags --abbrev=0 origin/main
+```
+
+Confirm with the user which stores are live for the version/features being published.
+
+### 2. Update `site-prod`
+
+```bash
+git switch site-prod
+git pull --ff-only origin site-prod
+```
+
+- **Post-release sync:**
+  ```bash
+  git merge --ff-only vX.Y.Z
+  # If cherry-picks exist on site-prod since the last sync:
+  # git merge --no-edit vX.Y.Z && git diff --exit-code vX.Y.Z
+  ```
+- **Site-only update between releases:**
+  ```bash
+  git show --stat <sha>
+  git cherry-pick -x <sha>
+  ```
+
+### 3. Validate locally on `site-prod`
+
+```bash
+npm --prefix site ci
+npm --prefix site run check
+git diff origin/site-prod..HEAD --stat
+```
+
+Verify the built `manifest.json` version, provider cards, capability matrix, and setup guides match what users can actually install from the browser stores today.
+
+### 4. Push `site-prod`
+
+```bash
+git push origin site-prod
+git switch main
+```
+
+Always switch back to `main` after pushing so subsequent work does not land on `site-prod` by accident.
+
+### 5. Verify live deployment
+
+1. Confirm the Vercel deployment for `site-prod` reaches `READY` and `inferencebridge.app` (and `www.inferencebridge.app`) aliases the new deployment.
+2. Fetch affected live pages and sibling `.md` routes (for example `https://inferencebridge.app/providers.md` and `https://inferencebridge.app/providers/<provider>.md`) and verify the expected version and capabilities appear with no unreleased features.
+
+## Guardrails
+
+- Never deploy `main` directly to production while unreleased extension features sit on `main`.
+- Never force-push `site-prod` without explicit user approval.
+- Always land site-only fixes on `main` as well as cherry-picking to `site-prod` so the next post-release sync does not drop them.

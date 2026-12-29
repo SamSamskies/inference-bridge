@@ -57,4 +57,4 @@ Use the existing [Inference Bridge app in App Store Connect](https://appstorecon
 1. Prepare the macOS platform version in the existing App Store Connect app record (`6836825154`). Keep App Privacy disclosures aligned with [PRIVACY.md](../../../PRIVACY.md).
 2. Capture macOS screenshots (companion setup screen, Safari toolbar/approval popup, streaming reply, and Bridge Options) matching App Store Connect macOS screenshot specifications.
 3. Add App Review notes explaining how to enable the extension in **Safari → Settings → Extensions**, grant site access, configure a hosted provider (and click **Grant host access** if prompted), and trigger a website approval popup.
-4. Select the verified build and submit for App Review when authorized.
+4. Select the verified build and submit for App Review when authorized. Once approved and live, sync `inferencebridge.app` using [ship-website](../ship-website/SKILL.md) if website docs or version metadata changed.

@@ -93,6 +93,7 @@ Mozilla requires reviewable source and build instructions when an add-on include
 
 - Record the public AMO URL and add-on ID in `docs/firefox-amo.md`.
 - Update README Installation with the AMO listing link.
+- Once the release is live in the targeted stores, sync `inferencebridge.app` using [ship-website](../ship-website/SKILL.md).
 - If Chrome shipped in the same release, complete the Chrome submission using [ship-chrome-release](../ship-chrome-release/SKILL.md) and update its store link separately.
 - Keep signing credentials out of the repository. AMO submission remains a user-controlled dashboard step.
 
