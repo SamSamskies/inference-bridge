@@ -1626,7 +1626,7 @@ describe("Gemini image generation (output.images)", () => {
         { type: "image", mediaType: "image/png", data: jpgData },
       ]);
 
-      // Different origin falls back to portable model_output without leaking the signature.
+      // Different origin misses the signature cache and moves the image into user_input.
       installStream([
         start(),
         {
@@ -1646,8 +1646,118 @@ describe("Gemini image generation (output.images)", () => {
       expect(JSON.stringify(otherBody)).not.toContain("opaque-image-thought-signature");
       expect(JSON.stringify(otherBody)).not.toContain("opaque-part-signature");
       expect(otherBody.input.some((step) => step.type === "thought")).toBe(false);
+      expect(
+        otherBody.input
+          .filter((step) => step.type === "model_output")
+          .some((step) => step.content?.some((part) => part.type === "image"))
+      ).toBe(false);
+      expect(otherBody.input).toEqual([
+        { type: "user_input", content: [{ type: "text", text: "Draw a red panda" }] },
+        { type: "model_output", content: [{ type: "text", text: "First pass." }] },
+        {
+          type: "user_input",
+          content: [
+            { type: "text", text: "Generated image from the previous assistant turn:\n" },
+            { type: "image", data: pngData, mime_type: "image/png" },
+            { type: "text", text: "Give it a blue scarf." },
+          ],
+        },
+      ]);
     }
   );
+
+  it("moves uncached assistant images to user_input while preserving signed replayTurns verbatim", async () => {
+    const cachedSteps = [
+      { type: "thought", signature: "signed-turn", summary: [{ type: "text", text: "Thinking" }] },
+      {
+        type: "model_output",
+        content: [{ type: "image", mime_type: "image/png", data: jpgData, signature: "img-sig" }],
+      },
+    ];
+    const mapped = mapMessagesForGemini(
+      [
+        { role: "user", content: "Draw a red panda" },
+        {
+          role: "assistant",
+          content: [
+            { type: "text", text: "From another provider." },
+            { type: "image", mediaType: "image/png", data: pngData },
+          ],
+        },
+        { role: "user", content: "Make it smile." },
+        {
+          role: "assistant",
+          content: [{ type: "image", mediaType: "image/png", data: jpgData }],
+        },
+        { role: "user", content: "Add a hat." },
+      ],
+      new Map([[3, cachedSteps]])
+    );
+    expect(mapped.input).toEqual([
+      { type: "user_input", content: [{ type: "text", text: "Draw a red panda" }] },
+      { type: "model_output", content: [{ type: "text", text: "From another provider." }] },
+      {
+        type: "user_input",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image", data: pngData, mime_type: "image/png" },
+          { type: "text", text: "Make it smile." },
+        ],
+      },
+      ...cachedSteps,
+      { type: "user_input", content: [{ type: "text", text: "Add a hat." }] },
+    ]);
+
+    // Image-only uncached assistant turn keeps a non-empty text model_output placeholder.
+    const imageOnly = mapMessagesForGemini([
+      { role: "user", content: "Draw a red panda" },
+      { role: "assistant", content: [{ type: "image", mediaType: "image/png", data: pngData }] },
+      { role: "user", content: "Describe it." },
+    ]);
+    expect(imageOnly.input).toEqual([
+      { type: "user_input", content: [{ type: "text", text: "Draw a red panda" }] },
+      { type: "model_output", content: [{ type: "text", text: "[Generated image]" }] },
+      {
+        type: "user_input",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image", data: pngData, mime_type: "image/png" },
+          { type: "text", text: "Describe it." },
+        ],
+      },
+    ]);
+
+    // Simulated worker restart clears geminiCallState and falls back to user_input replay.
+    geminiCallState.clear();
+    installStream([
+      start(),
+      { event_type: "step.delta", index: 0, delta: { type: "image", mime_type: "image/png", data: jpgData } },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+    await chat({
+      origin: "https://images.example",
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+      messages: [
+        { role: "user", content: "Draw a red panda" },
+        { role: "assistant", content: [{ type: "image", mediaType: "image/png", data: pngData }] },
+        { role: "user", content: "Give it a blue scarf." },
+      ],
+    });
+    const restartedBody = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+    expect(restartedBody.input).toEqual([
+      { type: "user_input", content: [{ type: "text", text: "Draw a red panda" }] },
+      { type: "model_output", content: [{ type: "text", text: "[Generated image]" }] },
+      {
+        type: "user_input",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image", data: pngData, mime_type: "image/png" },
+          { type: "text", text: "Give it a blue scarf." },
+        ],
+      },
+    ]);
+  });
 
   it("merges google_search_call and google_search_result delta fields across multi-turn image edits", async () => {
     installStream([

@@ -101,7 +101,11 @@ describe("configured chat service assistant image replay", () => {
     storage = await import("../src/storage.js");
     ({ streamConfiguredChat: service } = await import("../src/chat-service.js"));
     await storage.saveSettings({
-      apiKeys: { openai: "private-openai-key", anthropic: "private-anthropic-key" },
+      apiKeys: {
+        openai: "private-openai-key",
+        anthropic: "private-anthropic-key",
+        gemini: "private-gemini-key",
+      },
     });
   });
 
@@ -201,6 +205,52 @@ describe("configured chat service assistant image replay", () => {
             type: "image",
             source: { type: "base64", media_type: "image/png", data: "aGVsbG8=" },
           },
+          { type: "text", text: "Describe the image" },
+        ],
+      },
+    ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("replays uncached assistant images on user_input turns for Gemini image generation", async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).includes("/v1beta/models/")) {
+        return Response.json({
+          name: "models/gemini-nano-banana-3",
+          supportedGenerationMethods: ["generateContent"],
+        });
+      }
+      return sse([
+        { event_type: "step.start", index: 0, step: { type: "model_output" } },
+        { event_type: "step.delta", index: 0, delta: { type: "text", text: "Updated." } },
+        {
+          event_type: "interaction.completed",
+          interaction: { status: "completed", model: "gemini-nano-banana-3" },
+        },
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await service({
+      providerId: "gemini",
+      model: "gemini-nano-banana-3",
+      messages: imageHistory,
+      imageOutput: true,
+      signal: new AbortController().signal,
+      onDelta: vi.fn(),
+    });
+    const interactionCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes("/v1beta/interactions")
+    );
+    expect(interactionCall).toBeDefined();
+    const body = JSON.parse(interactionCall[1].body);
+    expect(body.input).toEqual([
+      { type: "user_input", content: [{ type: "text", text: "Draw a lighthouse" }] },
+      { type: "model_output", content: [{ type: "text", text: "Here it is." }] },
+      {
+        type: "user_input",
+        content: [
+          { type: "text", text: "Generated image from the previous assistant turn:\n" },
+          { type: "image", data: "aGVsbG8=", mime_type: "image/png" },
           { type: "text", text: "Describe the image" },
         ],
       },
