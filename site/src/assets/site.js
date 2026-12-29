@@ -159,6 +159,9 @@ if (installStatusSlots.length) {
         renderLandingInstallStatus(slot);
       } else if (slot.dataset.installStatus === "quickstart") {
         renderQuickstartInstallStatus(slot, detected.features);
+        for (const el of document.querySelectorAll("[data-install-instructions]")) {
+          el.hidden = true;
+        }
       }
     }
   }

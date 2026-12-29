@@ -358,6 +358,11 @@ assert.match(
   /<div class="note install-status install-status-quickstart" data-install-status="quickstart" hidden><\/div>/,
   "/quickstart/ should include an empty hidden quickstart install-status mount"
 );
+assert.match(
+  quickstartHtml,
+  /<p data-install-instructions>/,
+  "/quickstart/ should mark the Step 1 install paragraph with data-install-instructions (visible by default)"
+);
 for (const store of STORES) {
   assert.ok(homeHtml.includes(store.url), `/ must preserve ${store.browser} install link`);
   assert.ok(quickstartHtml.includes(store.url), `/quickstart/ must preserve ${store.browser} install link`);
@@ -781,13 +786,19 @@ function runSiteInstallDetectionHarness(setupWindow) {
   quickstartSlot.dataset.installStatus = "quickstart";
   quickstartSlot.hidden = true;
 
+  const installInstructions = createMockElement("p");
+  installInstructions.hidden = false;
+
   const documentMock = {
     createElement: (tag) => createMockElement(tag),
     createElementNS: (_ns, tag) => createMockElement(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
     querySelector: () => null,
-    querySelectorAll: (selector) =>
-      selector === "[data-install-status]" ? [landingSlot, quickstartSlot] : [],
+    querySelectorAll: (selector) => {
+      if (selector === "[data-install-status]") return [landingSlot, quickstartSlot];
+      if (selector === "[data-install-instructions]") return [installInstructions];
+      return [];
+    },
     addEventListener() {},
   };
 
@@ -821,16 +832,17 @@ function runSiteInstallDetectionHarness(setupWindow) {
     { filename: "site/dist/assets/site.js" }
   );
 
-  return { landingSlot, quickstartSlot, collectElements };
+  return { landingSlot, quickstartSlot, installInstructions, collectElements };
 }
 
 // 1. Absent window.inference -> inert.
 {
-  const { landingSlot, quickstartSlot } = runSiteInstallDetectionHarness(() => {});
+  const { landingSlot, quickstartSlot, installInstructions } = runSiteInstallDetectionHarness(() => {});
   assert.equal(landingSlot.hidden, true);
   assert.equal(landingSlot.children.length, 0);
   assert.equal(quickstartSlot.hidden, true);
   assert.equal(quickstartSlot.children.length, 0);
+  assert.equal(installInstructions.hidden, false);
 }
 
 // 2. Non-function request or throwing window.inference getter -> inert without throwing.
@@ -846,11 +858,12 @@ for (const setup of [
     });
   },
 ]) {
-  const { landingSlot, quickstartSlot } = runSiteInstallDetectionHarness(setup);
+  const { landingSlot, quickstartSlot, installInstructions } = runSiteInstallDetectionHarness(setup);
   assert.equal(landingSlot.hidden, true);
   assert.equal(landingSlot.children.length, 0);
   assert.equal(quickstartSlot.hidden, true);
   assert.equal(quickstartSlot.children.length, 0);
+  assert.equal(installInstructions.hidden, false);
 }
 
 // 3. Installed with real content/inject.js getFeatures() snapshot + throwing request() spy.
@@ -866,7 +879,7 @@ for (const setup of [
   const realInference = injectWindow.inference;
 
   let requestCalled = false;
-  const { landingSlot, quickstartSlot, collectElements } = runSiteInstallDetectionHarness((w) => {
+  const { landingSlot, quickstartSlot, installInstructions, collectElements } = runSiteInstallDetectionHarness((w) => {
     w.inference = {
       request() {
         requestCalled = true;
@@ -879,6 +892,7 @@ for (const setup of [
   assert.equal(requestCalled, false, "site.js must not call window.inference.request()");
   assert.equal(landingSlot.hidden, false);
   assert.equal(quickstartSlot.hidden, false);
+  assert.equal(installInstructions.hidden, true);
   assert.match(landingSlot.textContent, /Compatible extension detected/);
   assert.equal(
     /Inference Bridge|window\.inference/.test(landingSlot.textContent),
@@ -940,9 +954,10 @@ for (const setup of [
     };
   },
 ]) {
-  const { landingSlot, quickstartSlot, collectElements } = runSiteInstallDetectionHarness(setup);
+  const { landingSlot, quickstartSlot, installInstructions, collectElements } = runSiteInstallDetectionHarness(setup);
   assert.equal(landingSlot.hidden, false);
   assert.equal(quickstartSlot.hidden, false);
+  assert.equal(installInstructions.hidden, true);
   assert.match(landingSlot.textContent, /Compatible extension detected/);
   assert.match(quickstartSlot.textContent, /Inference Provider API detected/);
   assert.equal(
