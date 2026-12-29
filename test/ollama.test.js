@@ -150,6 +150,153 @@ describe("ollamaProvider", () => {
   });
 });
 
+describe("ollamaProvider.listModels", () => {
+  it("uses /api/tags capabilities directly and keeps only completion chat models", async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith("/api/tags")) {
+        return jsonResponse({
+          models: [
+            { name: "gemma4:e4b", capabilities: ["completion", "vision", "audio", "tools", "thinking"] },
+            { name: "qwen3:8b", capabilities: ["completion", "tools", "thinking"] },
+            { name: "x/z-image-turbo:latest", capabilities: ["image"] },
+            { name: "nomic-embed-text:latest", capabilities: ["embedding"] },
+            { name: "embeddinggemma-2:latest", capabilities: ["embedding", "vision", "audio"] },
+            { name: "qwen3-embedding:0.6b", capabilities: ["tools", "thinking", "embedding"] },
+            { name: "custom-decision:latest", capabilities: ["decision"] },
+            { name: "clef:latest", capabilities: ["decision", "vision"] },
+            { name: "custom-speech:latest", capabilities: ["speech"] },
+            { name: "lfm3-audio:latest", capabilities: ["completion", "tools", "audio", "speech"] },
+            { name: "empty-caps:latest", capabilities: [] },
+          ],
+        });
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const models = await ollamaProvider.listModels();
+    expect(models).toEqual([{ id: "gemma4:e4b" }, { id: "qwen3:8b" }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${OLLAMA_BASE_URL}/api/tags`);
+  });
+
+  it("remembers custom decision and speech models from /api/tags for streamChat rejection", async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith("/api/tags")) {
+        return jsonResponse({
+          models: [
+            { name: "gemma4:e4b", capabilities: ["completion"] },
+            { name: "alias-decider:latest", capabilities: ["decision"] },
+            { name: "alias-tts:latest", capabilities: ["speech"] },
+          ],
+        });
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(ollamaProvider.listModels()).resolves.toEqual([{ id: "gemma4:e4b" }]);
+    fetchMock.mockClear();
+
+    await expect(
+      ollamaProvider.streamChat({
+        model: "alias-decider:latest",
+        messages: [{ role: "user", content: "hi" }],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      })
+    ).rejects.toMatchObject({
+      code: "unavailable",
+      message: expect.stringContaining("decide"),
+    });
+
+    await expect(
+      ollamaProvider.streamChat({
+        model: "alias-tts:latest",
+        messages: [{ role: "user", content: "hi" }],
+        signal: new AbortController().signal,
+        onDelta: () => {},
+      })
+    ).rejects.toMatchObject({
+      code: "unavailable",
+      message: expect.stringContaining("synthesize"),
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("falls back to /api/show when /api/tags omits capabilities and excludes non-completion models", async () => {
+    const capsByModel = new Map([
+      ["gemma4:latest", ["completion", "vision"]],
+      ["x/z-image-turbo:latest", ["image"]],
+      ["nomic-embed-text:latest", ["embedding"]],
+      ["custom-decider:latest", ["decision"]],
+      ["custom-tts:latest", ["speech"]],
+    ]);
+    const fetchMock = vi.fn(async (url, init) => {
+      if (String(url).endsWith("/api/tags")) {
+        return jsonResponse({
+          models: [...capsByModel.keys()].map((name) => ({ name })),
+        });
+      }
+      if (String(url).endsWith("/api/show")) {
+        const model = JSON.parse(init.body).model;
+        return jsonResponse({ capabilities: capsByModel.get(model) });
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(ollamaProvider.listModels()).resolves.toEqual([{ id: "gemma4:latest" }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1 + capsByModel.size);
+  });
+
+  it("keeps models (except known decision/speech names) when both /api/tags and /api/show omit capabilities", async () => {
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith("/api/tags")) {
+        return jsonResponse({
+          models: [
+            { name: "llama3.2:latest" },
+            { name: "nimble:latest" },
+            { name: "phonon:latest" },
+          ],
+        });
+      }
+      if (String(url).endsWith("/api/show")) {
+        return jsonResponse({ details: { format: "gguf" } });
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(ollamaProvider.listModels()).resolves.toEqual([{ id: "llama3.2:latest" }]);
+  });
+
+  it("propagates aborted if aborted during /api/show probing", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith("/api/tags")) {
+        return jsonResponse({ models: [{ name: "llama3.2:latest" }] });
+      }
+      if (String(url).endsWith("/api/show")) {
+        controller.abort();
+        const err = new Error("Aborted");
+        err.name = "AbortError";
+        throw err;
+      }
+      throw new Error(`Unexpected fetch to ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      ollamaProvider.listModels({ signal: controller.signal })
+    ).rejects.toMatchObject({
+      name: "InferenceError",
+      code: "aborted",
+    });
+  });
+});
+
 describe("ollamaProvider.streamChat", () => {
   it("streams message content deltas and maps usage from the done chunk", async () => {
     const body = [

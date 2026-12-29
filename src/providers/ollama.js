@@ -34,6 +34,7 @@ import {
   ollamaModelSupportsSynthesis,
   ollamaModelSupportsTranscription,
   ollamaTranscriptionMediaTypesForModel,
+  rememberOllamaSpeechModel,
   synthesizeOllama,
   transcribeOllama,
 } from "./ollama-speech.js";
@@ -144,13 +145,6 @@ async function filterOllamaDecisionModels(models, args) {
   return checks.filter(({ supported }) => supported).map(({ model }) => decisionImageModelIds.has(model.id) ? { ...model, inputModalities: ["text", "image"] } : model);
 }
 
-/** Probe `/api/show` so custom speech names are excluded from chat. */
-async function rememberOllamaSpeechModels(models, args) {
-  await Promise.all(
-    models.map((model) => ollamaModelSupportsSynthesis(model.id, args))
-  );
-}
-
 export async function listOllamaDecisionModels(args = {}) {
   return filterOllamaDecisionModels(await listOllamaModels(args), args);
 }
@@ -215,11 +209,11 @@ export function parseArgumentsForOllama(args) {
 }
 
 /**
- * List locally installed Ollama models.
+ * List locally installed Ollama tag entries with optional capabilities from `/api/tags`.
  * @param {{ signal?: AbortSignal }} [args]
- * @returns {Promise<import("./types.js").ModelInfo[]>}
+ * @returns {Promise<Array<{ id: string, capabilities: string[] | null }>>}
  */
-export async function listOllamaModels({ signal } = {}) {
+async function listOllamaTagEntries({ signal } = {}) {
   await ensureOllamaOriginBypass();
 
   let response;
@@ -252,8 +246,8 @@ export async function listOllamaModels({ signal } = {}) {
   }
 
   const models = Array.isArray(body?.models) ? body.models : [];
-  /** @type {import("./types.js").ModelInfo[]} */
-  const names = [];
+  /** @type {Array<{ id: string, capabilities: string[] | null }>} */
+  const entries = [];
   for (const entry of models) {
     const name =
       typeof entry?.name === "string"
@@ -261,10 +255,70 @@ export async function listOllamaModels({ signal } = {}) {
         : typeof entry?.model === "string"
           ? entry.model
           : "";
-    if (name) names.push({ id: name });
+    if (!name) continue;
+    const capabilities = Array.isArray(entry?.capabilities)
+      ? entry.capabilities.filter((cap) => typeof cap === "string")
+      : null;
+    entries.push({ id: name, capabilities });
   }
-  names.sort((a, b) => a.id.localeCompare(b.id));
-  return names;
+  entries.sort((a, b) => a.id.localeCompare(b.id));
+  return entries;
+}
+
+/**
+ * List locally installed Ollama models.
+ * @param {{ signal?: AbortSignal }} [args]
+ * @returns {Promise<import("./types.js").ModelInfo[]>}
+ */
+export async function listOllamaModels({ signal } = {}) {
+  return (await listOllamaTagEntries({ signal })).map(({ id }) => ({ id }));
+}
+
+/**
+ * Probe `/api/show` for capabilities when `/api/tags` omits them.
+ * @param {string} model
+ * @param {{ signal?: AbortSignal }} [args]
+ * @returns {Promise<string[] | null>}
+ */
+async function probeOllamaCapabilities(model, { signal } = {}) {
+  if (!model) return null;
+  await ensureOllamaOriginBypass();
+  try {
+    const response = await fetch(`${OLLAMA_BASE_URL}/api/show`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, name: model }),
+      signal,
+    });
+    if (signal?.aborted) throwInference("aborted", "Request aborted");
+    if (!response.ok) return null;
+    const payload = await response.json();
+    if (signal?.aborted) throwInference("aborted", "Request aborted");
+    return Array.isArray(payload?.capabilities)
+      ? payload.capabilities.filter((cap) => typeof cap === "string")
+      : null;
+  } catch (err) {
+    if (
+      signal?.aborted ||
+      err?.name === "AbortError" ||
+      err?.code === "aborted"
+    ) {
+      throwInference("aborted", "Request aborted");
+    }
+    return null;
+  }
+}
+
+/**
+ * @param {string[]} capabilities
+ * @returns {boolean}
+ */
+function isOllamaChatCapabilities(capabilities) {
+  return (
+    capabilities.includes("completion") &&
+    !capabilities.includes("decision") &&
+    !capabilities.includes("speech")
+  );
 }
 
 /**
@@ -805,14 +859,29 @@ export const ollamaProvider = {
   },
   synthesize: synthesizeOllama,
 
-  async listModels(args) {
-    const models = await listOllamaModels(args);
-    await filterOllamaDecisionModels(models, args);
-    await rememberOllamaSpeechModels(models, args);
-    return models.filter(
-      (model) =>
-        !isOllamaDecisionModel(model.id) && !isOllamaSpeechModel(model.id)
+  async listModels(args = {}) {
+    const entries = await listOllamaTagEntries(args);
+    const resolved = await Promise.all(
+      entries.map(async (entry) => ({
+        entry,
+        capabilities:
+          entry.capabilities ?? (await probeOllamaCapabilities(entry.id, args)),
+      }))
     );
+    for (const { entry, capabilities } of resolved) {
+      if (!Array.isArray(capabilities)) continue;
+      if (capabilities.includes("decision")) decisionModelIds.add(entry.id);
+      else decisionModelIds.delete(entry.id);
+      rememberOllamaSpeechModel(entry.id, capabilities.includes("speech"));
+    }
+    return resolved
+      .filter(
+        ({ entry, capabilities }) =>
+          !isOllamaDecisionModel(entry.id) &&
+          !isOllamaSpeechModel(entry.id) &&
+          (capabilities === null || isOllamaChatCapabilities(capabilities))
+      )
+      .map(({ entry }) => ({ id: entry.id }));
   },
   decisions: { ...DECISION_LIMITS["ollama"], defaultModel: "nimble", listModels: listOllamaDecisionModels },
   preflightDecide: (args) => preflightSystemOne({ ...args, providerId: "ollama", label: "Ollama" }),
