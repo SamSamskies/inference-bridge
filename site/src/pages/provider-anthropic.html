@@ -33,7 +33,7 @@
       <h2><span>3</span> Capabilities &amp; unsupported features</h2>
       <ul>
         <li><b>Chat, vision, tools &amp; web search:</b> Supports streaming chat, reasoning summaries, model-dependent passthrough image input, function tools, and hosted <code>web_search</code> (mapped to Anthropic’s <code>web_search_20250305</code> server tool). Anthropic requires at least one non-system message and requires the first non-system message to come from the user.</li>
-        <li><b>Reasoning effort &amp; temperature:</b> Adaptive thinking maps best-effort from your reasoning setting; Claude Fable 5, Opus 5.5/5.6, and Sonnet 5.6 cannot disable thinking, and the curated Claude 5 models omit deprecated <code>temperature</code> automatically.</li>
+        <li><b>Reasoning effort &amp; temperature:</b> Adaptive thinking maps best-effort from your reasoning setting; Claude Fable 5 / 5.1 / 5.2, Opus 5.5 / 5.6, and Sonnet 5.6 cannot disable thinking, and the curated Claude 5 models omit deprecated <code>temperature</code> automatically.</li>
         <li><b>Not supported on Anthropic:</b> <b>Typed decisions</b> (<code>method: "decide"</code>), <b>Speech</b> (transcription and synthesis), and <b>image output</b> (<code>output: { images: true }</code>) are <b>not supported</b> on Anthropic. Choose another provider under <b>Options → Decisions</b> or <b>Options → Speech</b>, or pick OpenAI or OpenRouter when a site requests image generation.</li>
         <li><b>Privacy:</b> Approved chat messages, images, and your key are sent directly to <code>https://api.anthropic.com</code>; API keys stay in local extension storage. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
       </ul>
