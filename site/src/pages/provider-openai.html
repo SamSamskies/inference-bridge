@@ -20,7 +20,7 @@
       <ol>
         <li>Open <b>Options → Providers</b> and set <b>Default provider</b> to <b>OpenAI</b>.</li>
         <li>Paste your key into <b>OpenAI API key</b>.</li>
-        <li>Choose a model under <b>Default model</b> from the curated GPT list (<code>gpt-6.3-astra</code>, <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>, <code>gpt-6-astra</code>, <code>gpt-6.1-sol</code>, <code>gpt-6.1-terra</code>, or default <code>gpt-6-luna</code>) or enter a valid OpenAI model ID without a <code>/</code>, then click <b>Save</b>.</li>
+        <li>Choose a model under <b>Default model</b> from the curated GPT-6 list (<code>gpt-6.3-astra</code>, <code>gpt-6.2-astra</code>, <code>gpt-6.2-sol</code>, <code>gpt-6-astra</code>, <code>gpt-6.1-sol</code>, <code>gpt-6.1-terra</code>, or default <code>gpt-6-luna</code>) and click <b>Save</b>.</li>
         <li>Test with <b>Open Chat</b> in Options (or the Chrome Side Panel / Firefox sidebar), or try a <a href="/apps/">compatible web app</a>.</li>
       </ol>
       <aside class="note">
@@ -32,7 +32,7 @@
     <section id="capabilities">
       <h2><span>3</span> Capabilities, Decisions &amp; Speech</h2>
       <ul>
-        <li><b>Chat, vision &amp; image output:</b> Supports streaming chat, function tools, hosted <code>web_search</code>, and passthrough image input (model-dependent). Image generation (<code>output: { images: true }</code>) is supported on <code>gpt-4o</code>, <code>gpt-4.1</code>, <code>gpt-5</code>, <code>gpt-6</code>, and <code>o3</code> models behind separate per-site approval.</li>
+        <li><b>Chat, vision &amp; image output:</b> Supports streaming chat, function tools, hosted <code>web_search</code>, and passthrough image input (model-dependent). Image generation (<code>output: { images: true }</code>) is supported across the curated <code>gpt-6</code> models behind separate per-site approval.</li>
         <li><b>Typed decisions:</b> Configured separately under <b>Options → Decisions</b> using the OpenAI Decisions beta service (<code>https://api.openai.com/v1/decisions</code>) with model <code>gpt-6-luna</code> and the same saved OpenAI API key. Supports text (JSON objects and arrays are serialized as text) and image attachments, up to 400 questions per request.</li>
         <li><b>Speech:</b> Configured separately under <b>Options → Speech</b> using dedicated audio endpoints and the same saved OpenAI key — transcription (<code>gpt-transcribe</code>, <code>gpt-4o-transcribe</code>, <code>gpt-4o-mini-transcribe</code>; accepts <code>audio/mpeg</code>, <code>audio/mp4</code>, <code>audio/wav</code>, <code>audio/webm</code>, <code>video/mp4</code>, and <code>video/webm</code> up to 24 MB, uploading full container bytes even though only the audio track is transcribed) and synthesis (<code>gpt-4o-mini-tts</code> with 13 voices, or <code>tts-1</code> / <code>tts-1-hd</code> with 9 legacy voices; returns MP3 or WAV). Speech never falls back silently to chat models.</li>
         <li><b>Privacy:</b> Requests go directly from the extension to <code>https://api.openai.com</code>; API keys stay in local extension storage and are never exposed to websites. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
@@ -46,12 +46,8 @@
         <p>Check your key under <b>Options → Providers</b> and confirm active API credits, billing, and rate limits at <a href="https://platform.openai.com/api-keys">platform.openai.com/api-keys <i data-icon="external"></i></a>. A ChatGPT Plus or Pro subscription does not include API credits.</p>
       </details>
       <details>
-        <summary>An OpenAI model ID is rejected on Save</summary>
-        <p>OpenAI model IDs must not include a <code>/</code> (namespaced slugs such as <code>openai/gpt-4o</code> belong to <a href="/providers/openrouter/">OpenRouter</a>). Pick a curated GPT model or enter the bare OpenAI model ID.</p>
-      </details>
-      <details>
         <summary>Image output or speech fails on a site</summary>
-        <p>Verify the selected model family supports image generation (<code>gpt-4o</code>, <code>gpt-4.1</code>, <code>gpt-5</code>, <code>gpt-6</code>, or <code>o3</code>), and configure transcription or synthesis models separately under <b>Options → Speech</b>.</p>
+        <p>Verify the selected <code>gpt-6</code> chat model is configured for the site and configure transcription or synthesis models separately under <b>Options → Speech</b>.</p>
       </details>
       <details>
         <summary>Options shows “Grant host access” in Firefox or Safari</summary>

@@ -79,7 +79,7 @@ const PROVIDER_PRESENTATION = Object.freeze({
     auth: "OpenAI API key",
     catalogNote: "Curated GPT models",
     imageInput: "Model-dependent (passthrough)",
-    imageOutput: "GPT-4o / 4.1 / 5 / 6 / o3",
+    imageOutput: "GPT-6 models",
     pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
   },
   anthropic: {

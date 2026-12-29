@@ -436,7 +436,7 @@ for (const entry of ROUTES) {
 
 // Verify provider guide wiring, Options accuracy, and capability grounding.
 const EXPECTED_GUIDE_IMAGE_OUTPUT = Object.freeze({
-  "/providers/openai/": "Output: GPT-4o / 4.1 / 5 / 6 / o3",
+  "/providers/openai/": "Output: GPT-6 models",
   "/providers/openrouter/": "Output: Catalog-gated",
 });
 
@@ -481,6 +481,18 @@ for (const snippet of [
 ]) {
   assert.ok(openaiGuide.includes(snippet), `/providers/openai/ missing "${snippet}"`);
 }
+for (const unsupported of ["gpt-4.1", "gpt-5", "o3"]) {
+  assert.equal(
+    openaiGuide.includes(unsupported),
+    false,
+    `/providers/openai/ must not cite unsupported chat model ${unsupported}`
+  );
+}
+assert.equal(
+  /\bgpt-4o\b(?!-(?:mini-)?(?:transcribe|tts))/.test(openaiGuide),
+  false,
+  "/providers/openai/ must not cite unsupported bare gpt-4o chat model"
+);
 
 const anthropicGuide = pageHtml.get("/providers/anthropic/");
 for (const snippet of [
@@ -493,6 +505,11 @@ for (const snippet of [
 ]) {
   assert.ok(anthropicGuide.includes(snippet), `/providers/anthropic/ missing "${snippet}"`);
 }
+assert.equal(
+  /Claude 4\.\d/i.test(anthropicGuide),
+  false,
+  "/providers/anthropic/ must not cite unsupported Claude 4.x models"
+);
 
 const openrouterGuide = pageHtml.get("/providers/openrouter/");
 for (const snippet of [
