@@ -93,4 +93,124 @@ describe("private Gemini function state", () => {
       })
     ).rejects.toMatchObject({ code: "provider_error" });
   });
+
+  it("retains and rehydrates native image steps without storing multi-megabyte pixels twice", async () => {
+    let clock = 0;
+    const cache = createGeminiCallState({
+      imageMaxEntries: 2,
+      imageMaxBytes: 2_000,
+      ttlMs: 100,
+      now: () => clock,
+    });
+    const imageScope = { ...scope, model: "gemini-nano-banana-3" };
+    const bigBase64 = "A".repeat(2_500_000);
+    const message = {
+      role: "assistant",
+      reasoning: "Planning composition",
+      content: [
+        { type: "text", text: "Generated." },
+        { type: "image", mediaType: "image/png", data: bigBase64 },
+      ],
+    };
+    const steps = [
+      {
+        type: "thought",
+        signature: "opaque-thought-sig",
+        summary: [{ type: "text", text: "Planning composition" }],
+      },
+      {
+        type: "model_output",
+        content: [
+          { type: "text", text: "Generated." },
+          {
+            type: "image",
+            mime_type: "image/png",
+            data: bigBase64,
+            signature: "opaque-image-sig",
+          },
+        ],
+      },
+    ];
+
+    await cache.rememberImageTurn(imageScope, { message, steps });
+
+    // Replays with full message or stripped reasoning.
+    expect(await cache.replayImageTurn(imageScope, message)).toEqual(steps);
+    expect(
+      await cache.replayImageTurn(imageScope, {
+        role: "assistant",
+        content: structuredClone(message.content),
+      })
+    ).toEqual(steps);
+
+    // Enforces scope isolation and tampering checks.
+    for (const other of [
+      { ...imageScope, origin: "https://other.example" },
+      { ...imageScope, model: "gemini-helium" },
+      { ...imageScope, apiKey: "other-key" },
+    ]) {
+      expect(await cache.replayImageTurn(other, message)).toBeNull();
+    }
+    expect(
+      await cache.replayImageTurn(imageScope, {
+        role: "assistant",
+        content: [
+          { type: "text", text: "Edited text" },
+          { type: "image", mediaType: "image/png", data: bigBase64 },
+        ],
+      })
+    ).toBeNull();
+
+    // Expires on TTL and clears on clear().
+    clock = 100;
+    expect(await cache.replayImageTurn(imageScope, message)).toBeNull();
+    await cache.rememberImageTurn(imageScope, { message, steps });
+    expect(await cache.replayImageTurn(imageScope, message)).toEqual(steps);
+    cache.clear();
+    expect(await cache.replayImageTurn(imageScope, message)).toBeNull();
+  });
+
+  it("uses a multi-megabyte default budget for image thought signatures independent of tool maxBytes", async () => {
+    const cache = createGeminiCallState({
+      maxEntries: 1,
+      maxBytes: 128,
+    });
+    const imageScope = {
+      model: "gemini-nano-banana-3",
+      apiKey: "k1",
+      baseUrl: "https://example.invalid",
+    };
+    const bigSignature = "sig-".repeat(750_000); // 3 MB thought signature (> 2 MB tool cap)
+    const message = {
+      role: "assistant",
+      content: [
+        { type: "text", text: "Generated." },
+        { type: "image", data: "PIXEL_DATA", mime_type: "image/png" },
+      ],
+    };
+
+    await cache.rememberImageTurn(imageScope, {
+      message,
+      steps: [
+        { type: "thought", signature: bigSignature },
+        {
+          type: "model_output",
+          content: [
+            { type: "text", text: "Generated." },
+            {
+              type: "image",
+              data: "PIXEL_DATA",
+              mime_type: "image/png",
+              signature: "part-sig",
+            },
+          ],
+        },
+      ],
+    });
+
+    const replayed = await cache.replayImageTurn(imageScope, message);
+    expect(replayed).toHaveLength(2);
+    expect(replayed[0].signature).toBe(bigSignature);
+    expect(replayed[1].content[1].data).toBe("PIXEL_DATA");
+  });
 });

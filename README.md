@@ -61,7 +61,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **OpenAI** | API key | Curated list; vision passthrough | Responses (GPT-6) or Chat Completions | Responses API | GPT-4o / 4.1 / 5 / 6 / o3 | `gpt-6-luna` (yes) | Dedicated audio endpoints (MP3, WAV) |
 | **Anthropic** | API key | Curated Claude list; vision passthrough | Messages API | Messages server tool | — | — | — |
-| **Google Gemini** | AI Studio key | Curated list (default `gemini-helium`); verified vision | Native Interactions | Native `google_search` | — | `gemini-decision-2` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
+| **Google Gemini** | AI Studio key | Curated list (default `gemini-helium`); verified vision | Native Interactions | Native `google_search` | `gemini-nano-banana-3` | `gemini-decision-2` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
 | **OpenRouter** | API key | Live catalog (default `openrouter/auto`); catalog vision | Chat Completions | `openrouter:web_search` | Catalog-gated models | Live catalog (catalog vision) | Dedicated audio endpoints (MP3) |
 | **PayPerQ** | API key | Live catalog (default `auto`); catalog vision | Chat Completions | Auto server tool | — | Live catalog (no) | Live audio catalogs (MP3) |
 | **Ollama (local)** | Optional key (search only) | Local `/api/tags`; `/api/show` vision | `/api/chat` | Bridge loop via `ollama.com` (requires key) | — | Local `decision` models (if `vision`) | Local `audio`+`completion` (WAV; MP3 on `gemma4:e4b`) / `speech` (WAV) |
@@ -163,7 +163,7 @@ Stable `request()` accepts `options.reasoningEffort` (`"auto" | "none" | "low" |
 | IPA `temperature` | OpenAI / OpenRouter / PayPerQ / OpenAI-compat | Anthropic | Google Gemini | Ollama (local & Cloud) | On-device |
 | --- | --- | --- | --- | --- | --- |
 | omitted | omit | omit | omit | omit | ignored |
-| `0`–`2` | top-level `temperature` (omitted on OpenAI GPT-6.2 Astra/Sol and GPT-6.3 Astra) | clamped to `[0, 1]` on Claude 4.6 & earlier; omitted on Claude 4.7+ | `generation_config.temperature` (omitted on `gemini-4-neon`, `gemini-helium`) | `options.temperature` | ignored |
+| `0`–`2` | top-level `temperature` (omitted on OpenAI GPT-6.2 Astra/Sol and GPT-6.3 Astra) | clamped to `[0, 1]` on Claude 4.6 & earlier; omitted on Claude 4.7+ | `generation_config.temperature` (omitted on `gemini-4-neon`, `gemini-helium`, and image models) | `options.temperature` | ignored |
 
 ### Tools and hosted `web_search`
 
@@ -310,7 +310,7 @@ for await (const chunk of window.inference.request({
 }
 ```
 
-#### Image generation example (OpenAI / OpenRouter)
+#### Image generation example (OpenAI / Google Gemini / OpenRouter)
 
 Generated images arrive as `{ type: "image", mediaType, data }` parts on `done.message.content` (a text-only `done` is also valid if the model chooses not to draw):
 

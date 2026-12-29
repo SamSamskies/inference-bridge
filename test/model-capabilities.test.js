@@ -52,9 +52,13 @@ describe("shared model capability lookup", () => {
   it("uses Gemini verified profiles without granting unknown names image capabilities", async () => {
     const provider = getProvider("gemini");
     expect(await resolveModelCapabilities(provider, { model: "gemini-3.8-flash" })).toEqual({ imageInput: true, imageOutput: false });
+    const caps = await resolveModelCapabilities(provider, { model: "gemini-nano-banana-3" });
+    expect(caps).toEqual({ imageInput: true, imageOutput: true });
+    expect(blocksAllowForImages(caps, { imageOutput: true })).toBe(false);
     const unknown = await resolveModelCapabilities(provider, { model: "gemini-future-unverified" });
     expect(unknown).toEqual({ imageInput: null, imageOutput: false });
     expect(blocksAllowForImages(unknown, { imageInput: true })).toBe(true);
+    expect(blocksAllowForImages(unknown, { imageOutput: true })).toBe(true);
   });
 
   it.each(["available", "downloadable", "downloading", "missing", "unavailable"])(

@@ -67,8 +67,8 @@ const PROVIDER_PRESENTATION = Object.freeze({
     auth: "Google AI Studio API key",
     catalogNote: "Curated Gemini & Gemma models",
     imageInput: "Verified models",
-    imageOutput: "No",
-    pills: ["Chat", "Vision", "Tools", "Web search", "Decisions", "Speech"],
+    imageOutput: "gemini-nano-banana-3",
+    pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
   },
   openai: {
     name: "OpenAI",
@@ -194,9 +194,18 @@ export function loadExtensionMetadata() {
     }
 
     const staticModels = provider ? formatStaticModels(provider.models) : [];
+    const imageOutputModels = provider?.imageOutputModels
+      ? formatStaticModels(provider.imageOutputModels)
+      : [];
     const verifiedGeminiImage =
       id === "gemini"
         ? staticModels.some((m) => geminiCapabilities(m.id).image === true)
+        : false;
+    const verifiedGeminiImageOutput =
+      id === "gemini"
+        ? [...staticModels, ...imageOutputModels].some(
+            (m) => geminiCapabilities(m.id).imageOutput === true
+          )
         : false;
     const verifiedOpenAIImageOut =
       id === "openai"
@@ -220,9 +229,13 @@ export function loadExtensionMetadata() {
                 : "No"
               : presentation.imageInput,
           imageOutput:
-            id === "openai" && verifiedOpenAIImageOut
-              ? presentation.imageOutput
-              : presentation.imageOutput,
+            id === "gemini"
+              ? verifiedGeminiImageOutput
+                ? presentation.imageOutput
+                : "No"
+              : id === "openai" && verifiedOpenAIImageOut
+                ? presentation.imageOutput
+                : presentation.imageOutput,
           transcriptionMediaTypes: provider.transcription?.acceptedMediaTypes ?? [],
           synthesisMediaTypes: provider.synthesis?.outputMediaTypes ?? [],
         }

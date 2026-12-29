@@ -272,8 +272,17 @@ let compatEditingId = "";
 /** Preset id currently selected in the custom server form, or "". */
 let selectedCompatPresetId = "";
 
-/** @type {Map<string, { models: Array<{ id: string, label?: string }>, error?: string }>} */
+/** @type {Map<string, { models: Array<{ id: string, label?: string }>, defaultModel?: string, error?: string }>} */
 const modelCache = new Map();
+
+/**
+ * Clear both normal chat and image-output cached catalogs for a provider.
+ * @param {string} providerId
+ */
+function clearCachedModels(providerId) {
+  modelCache.delete(providerId);
+  modelCache.delete(`${providerId}:imageOutput`);
+}
 
 /**
  * In-memory drafts for every key-capable provider. Survives provider
@@ -432,7 +441,7 @@ async function refreshOllamaStatus() {
       message:
         "Local Ollama is not available in Safari. Choose Ollama Cloud or another hosted provider.",
     };
-    modelCache.delete("ollama");
+    clearCachedModels("ollama");
     return ollamaStatus;
   }
 
@@ -454,7 +463,7 @@ async function refreshOllamaStatus() {
         response?.error?.message ||
         "Ollama is unavailable at http://localhost:11434, so this option is disabled. Install and start Ollama, then refresh these settings.",
     };
-    modelCache.delete("ollama");
+    clearCachedModels("ollama");
     return ollamaStatus;
   }
 
@@ -466,7 +475,7 @@ async function refreshOllamaStatus() {
       message:
         "Ollama is running but has no models installed, so this option is disabled. Run ollama pull gemma4, then refresh these settings.",
     };
-    modelCache.delete("ollama");
+    clearCachedModels("ollama");
     return ollamaStatus;
   }
 
@@ -476,7 +485,7 @@ async function refreshOllamaStatus() {
     message:
       "Ollama is available at http://localhost:11434. Models are listed from your local install.",
   };
-  modelCache.delete("ollama");
+  clearCachedModels("ollama");
   return ollamaStatus;
 }
 
@@ -896,7 +905,7 @@ function allowUnknownFor(providerId) {
  * @param {string} providerId
  * @returns {Promise<{ models: Array<{ id: string, label?: string }>, error?: string }>}
  */
-async function fetchModels(providerId) {
+async function fetchModels(providerId, { imageOutput = false } = {}) {
   if (providerId === "ollama") {
     if (!ollamaStatus.available) {
       return { models: [], error: ollamaStatus.message };
@@ -904,12 +913,14 @@ async function fetchModels(providerId) {
     return { models: ollamaStatus.models };
   }
 
-  const cached = modelCache.get(providerId);
+  const cacheKey = imageOutput ? `${providerId}:imageOutput` : providerId;
+  const cached = modelCache.get(cacheKey);
   if (cached) return cached;
 
   const response = await chrome.runtime.sendMessage({
     type: "list-models",
     providerId,
+    ...(imageOutput ? { imageOutput: true } : {}),
   });
 
   if (!response?.ok) {
@@ -923,8 +934,11 @@ async function fetchModels(providerId) {
 
   const result = {
     models: normalizeModels(response.models),
+    ...(typeof response.defaultModel === "string"
+      ? { defaultModel: response.defaultModel }
+      : {}),
   };
-  modelCache.set(providerId, result);
+  modelCache.set(cacheKey, result);
   return result;
 }
 
@@ -1662,6 +1676,11 @@ function createChatGrantControl(grant, originChatReasoningEfforts) {
     originModelInput.disabled = true;
   }
 
+  /** Last provider/model written for this row — skip no-op rewrites. */
+  let persistedProviderId = grant.providerId;
+  let persistedModel =
+    typeof grant.model === "string" ? grant.model.trim() : "";
+
   /**
    * @param {string} providerId
    * @param {string | undefined} selectedModel
@@ -1702,7 +1721,9 @@ function createChatGrantControl(grant, originChatReasoningEfforts) {
       disabled: true,
     });
     modelStatus.textContent = "Loading models…";
-    const { models, error } = await fetchModels(providerId);
+    const { models, defaultModel, error } = await fetchModels(providerId, {
+      imageOutput: grant.imageOutput === true,
+    });
     // Ignore stale responses after the user switches providers mid-flight.
     if (
       loadId !== originModelsLoadId ||
@@ -1729,7 +1750,34 @@ function createChatGrantControl(grant, originChatReasoningEfforts) {
 
     originModels = models;
     const allowUnknown = allowUnknownFor(providerId);
-    populateOriginModelControl(providerId, models, selectedModel, {
+    const trimmedSelected =
+      typeof selectedModel === "string" ? selectedModel.trim() : "";
+    const isMissingPersisted =
+      !allowUnknown &&
+      models.length > 0 &&
+      Boolean(trimmedSelected) &&
+      providerId === persistedProviderId &&
+      trimmedSelected === persistedModel &&
+      !models.some((m) => m.id === trimmedSelected);
+    const displayModels = isMissingPersisted
+      ? [
+          {
+            id: trimmedSelected,
+            label: `${trimmedSelected} (unavailable for chat)`,
+          },
+          ...models,
+        ]
+      : models;
+    const effectiveSelected =
+      !allowUnknown &&
+      trimmedSelected &&
+      !models.some((m) => m.id === trimmedSelected) &&
+      !isMissingPersisted &&
+      defaultModel &&
+      models.some((m) => m.id === defaultModel)
+        ? defaultModel
+        : selectedModel;
+    populateOriginModelControl(providerId, displayModels, effectiveSelected, {
       allowUnknown,
       disabled: models.length === 0 && !allowUnknown,
     });
@@ -1737,16 +1785,14 @@ function createChatGrantControl(grant, originChatReasoningEfforts) {
       modelStatus.textContent = error;
     } else if (models.length === 0) {
       modelStatus.textContent = "No models available.";
+    } else if (isMissingPersisted) {
+      modelStatus.textContent =
+        "Saved model is not available for plain chat. Choose a model from the list.";
     } else {
       modelStatus.textContent = "";
     }
     return true;
   }
-
-  /** Last provider/model written for this row — skip no-op rewrites. */
-  let persistedProviderId = grant.providerId;
-  let persistedModel =
-    typeof grant.model === "string" ? grant.model.trim() : "";
 
   /**
    * @returns {Promise<boolean>}
@@ -1799,6 +1845,16 @@ function createChatGrantControl(grant, originChatReasoningEfforts) {
       if (ok) {
         persistedProviderId = providerId;
         persistedModel = model;
+        if (
+          !allowUnknownFor(providerId) &&
+          originModelSelect.options.length !== originModels.length
+        ) {
+          populateOriginModelControl(providerId, originModels, model, {
+            allowUnknown: false,
+            disabled: originModels.length === 0,
+          });
+          modelStatus.textContent = "";
+        }
         setSiteAccessStatus(`Updated ${grant.origin}`, "ok");
         return true;
       }
@@ -2553,8 +2609,8 @@ ppqTransferForm.addEventListener("submit", async (event) => {
     delete apiKeyDrafts[review.source.id];
     delete modelDrafts[review.source.id];
     apiKeyBoundProviderId = "";
-    modelCache.delete(review.source.id);
-    modelCache.delete("ppq");
+    clearCachedModels(review.source.id);
+    clearCachedModels("ppq");
     if (compatEditingId === review.source.id) resetCompatForm();
     compatEndpoints = settings.compatEndpoints;
     savedDefaultProviderId = settings.defaultProviderId;
@@ -2680,7 +2736,7 @@ function renderCompatEndpoints() {
         await saveCompatEndpoints(next);
         delete apiKeyDrafts[endpoint.id];
         await saveSettings({ apiKeys: { [endpoint.id]: "" } });
-        modelCache.delete(endpoint.id);
+        clearCachedModels(endpoint.id);
         if (compatEditingId === endpoint.id) resetCompatForm();
         const settings = await getSettings();
         compatEndpoints = settings.compatEndpoints;
@@ -2792,7 +2848,7 @@ compatSaveButton.addEventListener("click", async () => {
     apiKeyDrafts[id] = key;
     await saveSettings({ apiKeys: { [id]: key } });
 
-    modelCache.delete(id);
+    clearCachedModels(id);
     const settings = await getSettings();
     compatEndpoints = settings.compatEndpoints;
     await loadProviders();
@@ -2894,7 +2950,7 @@ async function persistDefaultSettings(providerId, model) {
     const prev = (previousSettings.apiKeys[provider.id] || "").trim();
     const next = (apiKeys[provider.id] || "").trim();
     if (prev === next) continue;
-    modelCache.delete(provider.id);
+    clearCachedModels(provider.id);
     if (provider.id === providerId) refreshModelsAfterKeyChange = true;
   }
 
@@ -3114,7 +3170,7 @@ saveButton.addEventListener("click", async () => {
       // if the key/catalog fails. The key stays in extension-local storage.
       syncApiKeyDraftFromInput();
       await saveSettings({ apiKeys: { gemini: apiKeyDrafts.gemini || "" } });
-      modelCache.delete("gemini");
+      clearCachedModels("gemini");
       await refreshDefaultModels("gemini", model || preferredDefaultModel("gemini"));
       // The shared model control is rebound on provider change. Do not re-read
       // it unless this tab is still showing Gemini — otherwise another

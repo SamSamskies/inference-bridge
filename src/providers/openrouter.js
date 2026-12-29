@@ -273,13 +273,22 @@ export async function listOpenRouterModels(args = {}) {
     if (!id || isOpenRouterBatchModel(id) || isOpenRouterDecisionModel(id))
       continue;
     rememberModalities(id, entry?.architecture);
+    const input = stringList(entry?.architecture?.input_modalities);
+    const output = stringList(entry?.architecture?.output_modalities);
+    const isRouter = entry?.architecture?.tokenizer === "Router";
+    if (args.imageOutput === true) {
+      if (!output.includes("image")) continue;
+    } else if (
+      !isRouter &&
+      (output.includes("image") || (output.length > 0 && !output.includes("text")))
+    ) {
+      continue;
+    }
     const label =
       typeof entry?.name === "string" && entry.name ? entry.name : undefined;
     /** @type {import("./types.js").ModelInfo} */
     const info = { id };
     if (label) info.label = label;
-    const input = stringList(entry?.architecture?.input_modalities);
-    const output = stringList(entry?.architecture?.output_modalities);
     if (input.length) info.inputModalities = input;
     if (output.length) info.outputModalities = output;
     models.push(info);

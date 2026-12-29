@@ -125,7 +125,10 @@ export async function geminiJson(path, args) {
 }
 
 /** Dispatch complete SSE records (including multiline data and a final record). */
-export async function readGeminiEvents(response, { signal, onEvent }) {
+export async function readGeminiEvents(
+  response,
+  { signal, onEvent, maxBufferLength = 2_000_000 }
+) {
   if (!response.body)
     throw geminiError("provider_error", "Google Gemini response had no stream");
   const reader = response.body.getReader();
@@ -173,7 +176,7 @@ export async function readGeminiEvents(response, { signal, onEvent }) {
         buffer = buffer.slice(match.index + match[0].length);
         if (complete) return;
       }
-      if (buffer.length > 2_000_000)
+      if (buffer.length > maxBufferLength)
         throw geminiError(
           "provider_error",
           "Google Gemini stream event exceeded the size limit"
