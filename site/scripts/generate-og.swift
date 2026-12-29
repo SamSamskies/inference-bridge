@@ -34,7 +34,7 @@ let cards: [CardSpec] = [
         eyebrow: "BROWSER EXTENSION",
         title: "Your AI, on your terms.",
         subtitle: "Connect compatible web apps to local or cloud AI models. You pick the provider, approve each site, and keep API keys private.",
-        pathLabel: "inference-bridge.vercel.app",
+        pathLabel: "inferencebridge.app",
         panelTitle: "approval & routing",
         panelMode: .home
     ),
@@ -43,7 +43,7 @@ let cards: [CardSpec] = [
         eyebrow: "QUICKSTART",
         title: "Install and connect in minutes.",
         subtitle: "Install in Chrome, Firefox, or Safari, configure a provider, and approve your first compatible web app.",
-        pathLabel: "inference-bridge.vercel.app/quickstart/",
+        pathLabel: "inferencebridge.app/quickstart/",
         panelTitle: "getting started",
         panelMode: .quickstart
     ),
@@ -52,7 +52,7 @@ let cards: [CardSpec] = [
         eyebrow: "PROVIDERS DIRECTORY",
         title: "Local, cloud & custom providers.",
         subtitle: "Compare built-in providers, capabilities, auth options, and browser support before connecting an app.",
-        pathLabel: "inference-bridge.vercel.app/providers/",
+        pathLabel: "inferencebridge.app/providers/",
         panelTitle: "capability overview",
         panelMode: .providers
     ),
@@ -61,7 +61,7 @@ let cards: [CardSpec] = [
         eyebrow: "PROVIDER SETUP",
         title: "Google AI Studio (Gemini)",
         subtitle: "Connect Gemini and Gemma models in Chrome, Firefox, and Safari using your Google AI Studio API key.",
-        pathLabel: "inference-bridge.vercel.app/providers/google-ai-studio/",
+        pathLabel: "inferencebridge.app/providers/google-ai-studio/",
         panelTitle: "gemini setup",
         panelMode: .providerGoogleAIStudio
     ),
@@ -70,7 +70,7 @@ let cards: [CardSpec] = [
         eyebrow: "PROVIDER SETUP",
         title: "Ollama (local server)",
         subtitle: "Run local models on your own computer in Chrome or Firefox with automatic loopback header stripping.",
-        pathLabel: "inference-bridge.vercel.app/providers/ollama/",
+        pathLabel: "inferencebridge.app/providers/ollama/",
         panelTitle: "local ollama",
         panelMode: .providerOllama
     ),
@@ -79,7 +79,7 @@ let cards: [CardSpec] = [
         eyebrow: "PROVIDER SETUP",
         title: "Ollama Cloud",
         subtitle: "Connect hosted Ollama Cloud models over HTTPS across Chrome, Firefox, and Safari with no local daemon.",
-        pathLabel: "inference-bridge.vercel.app/providers/ollama-cloud/",
+        pathLabel: "inferencebridge.app/providers/ollama-cloud/",
         panelTitle: "ollama cloud",
         panelMode: .providerOllamaCloud
     ),
@@ -88,7 +88,7 @@ let cards: [CardSpec] = [
         eyebrow: "PROVIDER SETUP",
         title: "PayPerQ (PPQ)",
         subtitle: "Access PayPerQ's hosted chat, typed decisions, speech, and search-enabled models with one API key.",
-        pathLabel: "inference-bridge.vercel.app/providers/payperq/",
+        pathLabel: "inferencebridge.app/providers/payperq/",
         panelTitle: "payperq (ppq)",
         panelMode: .providerPayPerQ
     ),
@@ -97,7 +97,7 @@ let cards: [CardSpec] = [
         eyebrow: "PROVIDER SETUP",
         title: "OpenAI-compatible servers",
         subtitle: "Connect LM Studio, llama.cpp, vLLM, Maple AI, or hosted HTTPS gateways using named endpoints.",
-        pathLabel: "inference-bridge.vercel.app/providers/openai-compatible/",
+        pathLabel: "inferencebridge.app/providers/openai-compatible/",
         panelTitle: "custom endpoints",
         panelMode: .providerOpenAICompatible
     ),
@@ -106,7 +106,7 @@ let cards: [CardSpec] = [
         eyebrow: "PRIVACY & SECURITY",
         title: "Privacy, site by site.",
         subtitle: "Local key isolation, per-capability site grants, fail-closed approvals, and zero middleman servers.",
-        pathLabel: "inference-bridge.vercel.app/privacy/",
+        pathLabel: "inferencebridge.app/privacy/",
         panelTitle: "security model",
         panelMode: .privacy
     ),
@@ -115,7 +115,7 @@ let cards: [CardSpec] = [
         eyebrow: "TROUBLESHOOTING & FAQ",
         title: "Troubleshooting & FAQ",
         subtitle: "Practical answers for connectivity, API keys, provider errors, local CORS, and browser compatibility.",
-        pathLabel: "inference-bridge.vercel.app/faq/",
+        pathLabel: "inferencebridge.app/faq/",
         panelTitle: "common questions",
         panelMode: .faq
     ),
@@ -124,7 +124,7 @@ let cards: [CardSpec] = [
         eyebrow: "COMPATIBLE APPS",
         title: "Compatible web apps",
         subtitle: "Try web apps built on window.inference and explore the open Inference Provider API ecosystem.",
-        pathLabel: "inference-bridge.vercel.app/apps/",
+        pathLabel: "inferencebridge.app/apps/",
         panelTitle: "window.inference",
         panelMode: .apps
     ),

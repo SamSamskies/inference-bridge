@@ -31,8 +31,8 @@ const SRC_DIR = join(SITE_DIR, "src");
 const PAGES_DIR = join(SRC_DIR, "pages");
 const DIST_DIR = join(SITE_DIR, "dist");
 
-// Default production origin; override via SITE_URL env var or update here once a custom domain is attached.
-export const DEFAULT_SITE_URL = "https://inference-bridge.vercel.app";
+// Production origin; overridable via SITE_URL env var.
+export const DEFAULT_SITE_URL = "https://inferencebridge.app";
 
 export const ROUTES = Object.freeze([
   {

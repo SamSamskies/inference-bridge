@@ -83,14 +83,14 @@ Web AI API (window.inference)
 • Note: Firefox does not include Chrome's On-device Prompt API
 
 Website & setup guides:
-https://inference-bridge.vercel.app/
+https://inferencebridge.app/
 
 Open-source (MIT) reference implementation of the Inference Provider API:
 https://inferenceproviderapi.com
 ```
 - **License:** MIT
-- **Homepage:** `https://inference-bridge.vercel.app/`
-- **Privacy policy:** `https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md` (or `https://inference-bridge.vercel.app/privacy/`)
+- **Homepage:** `https://inferencebridge.app/`
+- **Privacy policy:** `https://github.com/SamSamskies/inference-bridge/blob/main/PRIVACY.md` (or `https://inferencebridge.app/privacy/`)
 - **Support site:** `https://github.com/SamSamskies/inference-bridge/issues`
 - **Categories, support contact, screenshots, experimental status, and pricing disclosure:** review in AMO Developer Hub before each submission.
 
@@ -116,7 +116,7 @@ To exercise without an account, start local Ollama at `http://localhost:11434`, 
   - [ ] Verify tab-based approvals (Allow once, Always allow, Deny, closing/navigating approval tab), return-to-opener tab focus after Allow/Deny, and event-page suspension during approval/streaming.
   - [ ] Verify local Ollama (`http://localhost:11434`) shows the Android local-server / hosted-provider hint when unreachable and works if a local server is running.
   - [ ] Audit touch and narrow-screen mobile layout of `ui/options.html`, `ui/approval.html`, and `ui/chat.html`.
-- [ ] Confirm Mozilla developer account and distribution agreement, listing metadata/screenshots (including updating the live AMO listing Homepage and Description to link `https://inference-bridge.vercel.app/`), policy classification, reviewer notes, and a source archive that reproduces the submitted ZIP.
+- [ ] Confirm Mozilla developer account and distribution agreement, listing metadata/screenshots (including updating the live AMO listing Homepage and Description to link `https://inferencebridge.app/`), policy classification, reviewer notes, and a source archive that reproduces the submitted ZIP.
 - [ ] Upload the new version to the existing AMO listing and verify the signed build after approval.
 
 For limited beta testing, use a separately signed unlisted XPI. To restore prior code, publish it at a higher version.

@@ -6,7 +6,7 @@ Inference Bridge is a browser extension for Chrome, Firefox, and Safari (macOS, 
 
 The [IPA specification](https://github.com/SamSamskies/inference-provider-api/blob/main/SPEC.md) defines the portable API. Bridge implements stable chat, tools, hosted web search, images, request options, typed decisions, and bounded speech, plus an experimental DevTools tool-loop helper and a built-in side-panel chat.
 
-**Website & user guides:** [inference-bridge.vercel.app](https://inference-bridge.vercel.app/) ([Quickstart](https://inference-bridge.vercel.app/quickstart/), [Providers](https://inference-bridge.vercel.app/providers/), [Privacy & security](https://inference-bridge.vercel.app/privacy/), [FAQ](https://inference-bridge.vercel.app/faq/)).
+**Website & user guides:** [inferencebridge.app](https://inferencebridge.app/) ([Quickstart](https://inferencebridge.app/quickstart/), [Providers](https://inferencebridge.app/providers/), [Privacy & security](https://inferencebridge.app/privacy/), [FAQ](https://inferencebridge.app/faq/)).
 
 ## Highlights
 
@@ -53,7 +53,7 @@ Safari supports all cloud providers, HTTPS custom OpenAI-compatible servers, typ
 
 ## Providers
 
-Configure providers and defaults in **Options → Providers** (chat), **Options → Decisions**, and **Options → Speech**. Step-by-step setup guides for end users live at [inference-bridge.vercel.app/providers/](https://inference-bridge.vercel.app/providers/).
+Configure providers and defaults in **Options → Providers** (chat), **Options → Decisions**, and **Options → Speech**. Step-by-step setup guides for end users live at [inferencebridge.app/providers/](https://inferencebridge.app/providers/).
 
 ### Capability matrix
 
