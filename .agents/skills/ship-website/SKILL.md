@@ -20,12 +20,13 @@ description: >-
 
 1. **Post-release sync** (after store review approves `vX.Y.Z`):
    Bring `site-prod` up to the shipped tag `vX.Y.Z`. Confirm with the user that the targeted browser store(s) are actually live before publishing new capability claims.
-   - Fast-forward if `site-prod` has no diverging cherry-picks (`git merge --ff-only vX.Y.Z`).
-   - If `site-prod` received cherry-picked site-only commits since the last sync, merge normally (`git merge --no-edit vX.Y.Z`) and verify `git diff vX.Y.Z` is empty.
+   - Fast-forward if `site-prod` has no diverging commits (`git merge --ff-only vX.Y.Z`), and still inspect `git diff --stat vX.Y.Z` afterward (catches the case where `vX.Y.Z` was previously merged and reverted, leaving `git merge --ff-only` reporting `Already up to date.`).
+   - If `site-prod` received cherry-picked site-only commits since the last sync, merge normally (`git merge --no-edit vX.Y.Z`) and inspect `git diff --stat vX.Y.Z`. Because tags are pushed before store submission, site fixes cherry-picked during store review sit on `origin/main` after `vX.Y.Z` and are missing from the tag. Do **not** drop them to force an empty diff: allow differences only from site-only cherry-picks whose source commits (recorded by `git cherry-pick -x`) sit on `origin/main` after `vX.Y.Z`.
 2. **Site-only update between extension releases**:
    Land the site-only fix on `main` first (via PR) so future post-release syncs retain it. Inspect `git show --stat <sha>` to confirm it only touches `site/` (or shipped-version-accurate docs, with no unreleased extension code or capability flags), then cherry-pick it onto `site-prod` (`git cherry-pick -x <sha>`).
 3. **Emergency restore / rollback**:
    If premature claims or a broken build went live on `inferencebridge.app`, either promote the last clean `site-prod` Vercel deployment or revert on `site-prod` and push. Note that Vercel's instant rollback only covers recent production candidates; promoting a known-good production deployment ID (`vercel promote` or `request_promote`) works even for older builds.
+   - If you rolled back by reverting commits on `site-prod`, those commits stay in `site-prod`'s git ancestry — a later `git merge --ff-only vX.Y.Z` will say `Already up to date.` and merging a later tag will keep the revert active. Before syncing `vX.Y.Z` (or a later tag) once it goes live, undo the rollback revert first (`git revert <revert-sha>`) and verify `git diff --stat vX.Y.Z` matches the tag plus only intentional post-tag site cherry-picks.
 
 ## Workflow
 
@@ -61,10 +62,19 @@ git pull --ff-only origin site-prod
 
 - **Post-release sync:**
   ```bash
+  # First check if a prior rollback revert is in site-prod history; if so, undo it:
+  git log vX.Y.Z..HEAD --oneline
+  # git revert <revert-sha>
+
+  # Fast-forward when site-prod has no diverging commits, or merge when cherry-picks exist:
   git merge --ff-only vX.Y.Z
-  # If cherry-picks exist on site-prod since the last sync:
-  # git merge --no-edit vX.Y.Z && git diff --exit-code vX.Y.Z
+  # git merge --no-edit vX.Y.Z
+
+  # Always verify history and diff against the tag after either path:
+  git log vX.Y.Z..HEAD --oneline
+  git diff --stat vX.Y.Z
   ```
+  Confirm `git diff --stat vX.Y.Z` is empty, or that any remaining differences come solely from post-tag site-only commits cherry-picked with `-x` whose source commits sit on `origin/main` after `vX.Y.Z`.
 - **Site-only update between releases:**
   ```bash
   git show --stat <sha>
