@@ -51,7 +51,7 @@
     <section id="capabilities">
       <h2><span>4</span> Capabilities &amp; limits</h2>
       <ul>
-        <li><b>Chat &amp; vision:</b> Streams text responses in Chrome’s Prompt API supported languages (<code>en</code>, <code>es</code>, <code>ja</code>, <code>de</code>, <code>fr</code>) and allows a <code>system</code> message only as the first message. Image input is device-dependent and may require a separate vision install or be unavailable on devices where text works.</li>
+        <li><b>Chat &amp; vision:</b> Streams text responses in Chrome’s Prompt API supported languages (<code>en</code>, <code>es</code>, <code>ja</code>, <code>de</code>, <code>fr</code>) and allows a <code>system</code> message only as the first message. Image input is device-dependent and may be unavailable or not yet downloaded in Chrome on devices where text works.</li>
         <li><b>Not supported on On-device:</b> <b>Image output</b> (<code>output: { images: true }</code>), <b>hosted <code>web_search</code></b>, and <b>Speech</b> (transcription and synthesis) are not supported.</li>
         <li><b>Privacy:</b> Chat prompts, images, and decision requests stay on your device and are processed locally by Chrome without an API key or remote upload. See the <a href="/privacy/#data-sent-to-third-parties">Privacy Policy</a> for details.</li>
       </ul>
@@ -65,7 +65,7 @@
       </details>
       <details>
         <summary>Text chat works, but function tools or image input fail</summary>
-        <p>Enable <code>chrome://flags/#prompt-api-tool-use</code> and relaunch Chrome for function calling. For vision, re-run <b>Install</b> under <b>Options → Providers</b> if vision support is downloadable, or switch to a vision-capable cloud or local <a href="/providers/ollama/">Ollama</a> model if your device does not support Prompt API image input.</p>
+        <p>Enable <code>chrome://flags/#prompt-api-tool-use</code> and relaunch Chrome for function calling. For vision, check <code>chrome://on-device-internals</code> to see whether Prompt API multimodal image input is available on your device (Options hides <b>Install</b> once the text model is ready), or switch to a vision-capable cloud or local <a href="/providers/ollama/">Ollama</a> model.</p>
       </details>
       <details>
         <summary>On-device decisions show unavailable or fail above 16 questions</summary>
