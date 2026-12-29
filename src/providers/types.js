@@ -133,10 +133,12 @@
  *   requiresApiKey: boolean,
  *   optionalApiKey?: boolean,
  *   defaultModel: string,
+ *   defaultImageOutputModel?: string,
  *   supportsFunctionTools?: boolean,
  *   getModelCapabilities?: (args: { model: string, apiKey?: string, signal?: AbortSignal }) => ModelCapabilities | Promise<ModelCapabilities>,
  *   hostedTools?: readonly string[],
  *   models?: readonly (string | ModelInfo)[],
+ *   imageOutputModels?: readonly (string | ModelInfo)[],
  *   listModels?: (args?: { signal?: AbortSignal, apiKey?: string }) => Promise<ModelInfo[]>,
  *   decisions?: {
  *     maxQuestions?: number,

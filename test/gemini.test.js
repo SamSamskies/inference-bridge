@@ -115,6 +115,15 @@ describe("Gemini curated models and capability boundaries", () => {
     expect(geminiProvider.defaultModel).toBe(helium);
     expect(fetch).not.toHaveBeenCalled();
   });
+  it.each([undefined, key])("lists curated image-output models only when imageOutput is requested (key: %s)", async (apiKey) => {
+    const models = await resolveProviderModels(geminiProvider, { apiKey, imageOutput: true });
+    expect(models.map((entry) => entry.id)).toEqual(["gemini-nano-banana-3"]);
+    expect(models.map((entry) => entry.label)).toEqual(["Gemini Nano Banana 3"]);
+    expect(models.every((entry) => entry.inputModalities.includes("image"))).toBe(true);
+    expect(models.every((entry) => entry.outputModalities.join() === "text,image")).toBe(true);
+    expect(geminiProvider.defaultImageOutputModel).toBe("gemini-nano-banana-3");
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("rejects removed saved routes before acceptance", async () => {
     await expect(
       geminiProvider.preflightChat({
@@ -1132,5 +1141,361 @@ describe("Gemini credentials and errors", () => {
       code: "aborted",
     });
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Gemini image generation (output.images)", () => {
+  const pngData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const jpgData = "/9j/4AAQSkZJRgABAQAAAQABAAD/";
+
+  it.each([
+    ["none", "minimal"],
+    ["minimal", "minimal"],
+    ["low", undefined],
+    ["medium", "medium"],
+    ["high", "high"],
+    ["xhigh", undefined],
+  ])("supports output.images on gemini-nano-banana-3 with reasoningEffort %s", async (reasoningEffort, expectedThinking) => {
+    const imageModel = "gemini-nano-banana-3";
+    const request = {
+      model: imageModel,
+      messages: [{ role: "user", content: "Draw a red panda" }],
+      options: { reasoningEffort, temperature: 0.4 },
+      output: { images: true },
+    };
+    await expect(geminiProvider.preflightChat(request)).resolves.toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+
+    installStream([
+      start(),
+      delta("Here is a red panda."),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/png", data: pngData },
+      },
+      end({
+        model: imageModel,
+        steps: [
+          {
+            type: "model_output",
+            content: [
+              { type: "text", text: "Here is a red panda." },
+              { type: "image", mime_type: "image/png", data: pngData },
+            ],
+          },
+        ],
+      }),
+    ]);
+
+    const onDelta = vi.fn();
+    const result = await chat({ ...request, onDelta });
+    const body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+    expect(body).toMatchObject({
+      model: imageModel,
+      store: false,
+      stream: true,
+      response_modalities: ["text", "image"],
+    });
+    expect(body.generation_config).not.toHaveProperty("temperature");
+    if (expectedThinking) {
+      expect(body.generation_config.thinking_level).toBe(expectedThinking);
+    } else {
+      expect(body.generation_config).not.toHaveProperty("thinking_level");
+    }
+    expect(onDelta).toHaveBeenCalledWith("Here is a red panda.");
+    expect(result.model).toBe(imageModel);
+    expect(result.message.content).toEqual([
+      { type: "text", text: "Here is a red panda." },
+      { type: "image", mediaType: "image/png", data: pngData },
+    ]);
+  });
+
+  it.each(["step.start", "step.delta", "interaction.completed"])(
+    "supports image-only responses via %s",
+    async (source) => {
+      const events =
+        source === "step.start"
+          ? [
+              start({
+                type: "model_output",
+                content: [{ type: "image", mime_type: "image/png", data: pngData }],
+              }),
+              end({ model: "gemini-nano-banana-3" }),
+            ]
+          : source === "step.delta"
+            ? [
+                start(),
+                {
+                  event_type: "step.delta",
+                  index: 0,
+                  delta: { type: "image", mime_type: "image/png", data: pngData },
+                },
+                end({ model: "gemini-nano-banana-3" }),
+              ]
+            : [
+                end({
+                  model: "gemini-nano-banana-3",
+                  steps: [
+                    {
+                      type: "model_output",
+                      content: [{ type: "image", mime_type: "image/png", data: pngData }],
+                    },
+                  ],
+                }),
+              ];
+      installStream(events);
+      const result = await chat({
+        model: "gemini-nano-banana-3",
+        output: { images: true },
+      });
+      expect(result.message.content).toEqual([
+        { type: "image", mediaType: "image/png", data: pngData },
+      ]);
+    }
+  );
+
+  it("preserves multiple distinct images in order and returns plain text when no image is generated", async () => {
+    installStream([
+      start(),
+      delta("Two variations."),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/png", data: pngData },
+      },
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/jpeg", data: jpgData },
+      },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+    const multi = await chat({
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+    });
+    expect(multi.message.content).toEqual([
+      { type: "text", text: "Two variations." },
+      { type: "image", mediaType: "image/png", data: pngData },
+      { type: "image", mediaType: "image/jpeg", data: jpgData },
+    ]);
+
+    installStream([start(), delta("Cannot draw that."), end({ model: "gemini-nano-banana-3" })]);
+    const textOnly = await chat({
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+    });
+    expect(textOnly.message.content).toBe("Cannot draw that.");
+  });
+
+  it("normalizes image mime_type, strips whitespace, decodes data URLs, sniffs missing types, and filters non-IPA types", async () => {
+    installStream([
+      start(),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "IMAGE/JPG; charset=utf-8", data: ` ${jpgData}\n ` },
+      },
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", data: `data:image/png;base64,${pngData}` },
+      },
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", data: "UklGRg==" },
+      },
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/svg+xml", data: "PHN2Zz48L3N2Zz4=" },
+      },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+    const result = await chat({
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+    });
+    expect(result.message.content).toEqual([
+      { type: "image", mediaType: "image/jpeg", data: jpgData },
+      { type: "image", mediaType: "image/png", data: pngData },
+      { type: "image", mediaType: "image/webp", data: "UklGRg==" },
+    ]);
+
+    installStream([
+      start(),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/svg+xml", data: "PHN2Zz48L3N2Zz4=" },
+      },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+    await expect(
+      chat({ model: "gemini-nano-banana-3", output: { images: true } })
+    ).rejects.toMatchObject({ code: "provider_error" });
+  });
+
+  it("supports image input editing and Google Search grounding on gemini-nano-banana-3, while blocking function tools", async () => {
+    const editMessages = [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Make the background blue." },
+          { type: "image", mediaType: "image/png", data: pngData },
+        ],
+      },
+    ];
+    installStream([
+      start({ type: "google_search_call", id: "s1", arguments: {} }),
+      start({ type: "model_output" }, 1),
+      {
+        event_type: "step.delta",
+        index: 1,
+        delta: { type: "image", mime_type: "image/png", data: pngData },
+      },
+      {
+        event_type: "step.delta",
+        index: 1,
+        delta: {
+          type: "text_annotation_delta",
+          annotations: [{ url: "https://example.com/ref", title: "Ref" }],
+        },
+      },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+    await expect(
+      geminiProvider.preflightChat({
+        apiKey: key,
+        model: "gemini-nano-banana-3",
+        messages: editMessages,
+        tools: [search],
+        output: { images: true },
+      })
+    ).resolves.toBeUndefined();
+    const result = await chat({
+      model: "gemini-nano-banana-3",
+      messages: editMessages,
+      tools: [search],
+      output: { images: true },
+    });
+    const body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+    expect(body.tools).toEqual([{ type: "google_search" }]);
+    expect(body.response_modalities).toEqual(["text", "image"]);
+    expect(result.message.content).toEqual([
+      { type: "text", text: "Sources:\n- [Ref](<https://example.com/ref>)" },
+      { type: "image", mediaType: "image/png", data: pngData },
+    ]);
+
+    await expect(
+      chat({
+        model: "gemini-nano-banana-3",
+        tools: [fn],
+        output: { images: true },
+      })
+    ).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("omits response_modalities and ignores image output parts when output.images is not requested", async () => {
+    installStream([
+      start(),
+      delta("Text only."),
+      {
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/png", data: pngData },
+      },
+      end({ model: "gemini-nano-banana-3" }),
+    ]);
+    const result = await chat({ model: "gemini-nano-banana-3" });
+    const body = JSON.parse(fetch.mock.calls.at(-1)[1].body);
+    expect(body).not.toHaveProperty("response_modalities");
+    expect(result.message.content).toBe("Text only.");
+  });
+
+  it.each([
+    helium,
+    model,
+    neon,
+    "gemini-4-hydrogen",
+    "gemma-4-26b-a4b-it",
+    "gemini-nano-banana-2.1",
+    "gemini-unknown-model",
+  ])("fail-closes output.images on unsupported model %s without fetching", async (unsupportedModel) => {
+    await expect(
+      geminiProvider.preflightChat({
+        apiKey: key,
+        model: unsupportedModel,
+        messages: [{ role: "user", content: "Draw a cat" }],
+        output: { images: true },
+      })
+    ).rejects.toMatchObject({ code: "unavailable" });
+    await expect(
+      chat({ model: unsupportedModel, output: { images: true } })
+    ).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("allows large SSE image events over 2MB when output.images is true while capping text-only streams", async () => {
+    const bigImage = "A".repeat(2_500_000);
+    const eventText =
+      `event: step.start\r\ndata: ${JSON.stringify(start())}\r\n\r\n` +
+      `event: step.delta\r\ndata: ${JSON.stringify({
+        event_type: "step.delta",
+        index: 0,
+        delta: { type: "image", mime_type: "image/png", data: bigImage },
+      })}\r\n\r\n` +
+      `event: interaction.completed\r\ndata: ${JSON.stringify(
+        end({ model: "gemini-nano-banana-3" })
+      )}\r\n\r\n`;
+    const bytes = new TextEncoder().encode(eventText);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) =>
+        url.includes("/models/")
+          ? Response.json(metadata("gemini-nano-banana-3"))
+          : new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(bytes.slice(0, 2_100_000));
+                  controller.enqueue(bytes.slice(2_100_000));
+                  controller.close();
+                },
+              })
+            )
+      )
+    );
+    const result = await chat({
+      model: "gemini-nano-banana-3",
+      output: { images: true },
+    });
+    expect(result.message.content).toEqual([
+      { type: "image", mediaType: "image/png", data: bigImage },
+    ]);
+
+    const oversized = new TextEncoder().encode(
+      `event: step.delta\r\ndata: {"event_type":"step.delta","index":0,"delta":{"type":"text","text":"${"x".repeat(2_100_000)}"}}`
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) =>
+        url.includes("/models/")
+          ? Response.json(metadata())
+          : new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(oversized);
+                  controller.close();
+                },
+              })
+            )
+      )
+    );
+    await expect(chat({ model })).rejects.toMatchObject({
+      code: "provider_error",
+      message: expect.stringMatching(/size limit/),
+    });
   });
 });

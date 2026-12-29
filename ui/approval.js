@@ -835,6 +835,9 @@ async function loadModelsForProvider(providerId, preferredModel) {
       type: "list-models",
       providerId,
       method: requestMethod,
+      ...(requestMethod === "chat" && requestImageOutput
+        ? { imageOutput: true }
+        : {}),
       ...(requestMethod === "transcribe" && requestMediaType
         ? { mediaType: requestMediaType }
         : {}),
@@ -861,7 +864,15 @@ async function loadModelsForProvider(providerId, preferredModel) {
     const models = normalizeModels(response.models);
     currentModels = models;
     const allowUnknown = allowUnknownFor(providerId);
-    populateModelControl(providerId, models, preferredModel, {
+    const selectedModel =
+      preferredModel &&
+      (models.some((m) => m.id === preferredModel) || allowUnknown)
+        ? preferredModel
+        : typeof response.defaultModel === "string" &&
+            models.some((m) => m.id === response.defaultModel)
+          ? response.defaultModel
+          : preferredModel;
+    populateModelControl(providerId, models, selectedModel, {
       allowUnknown,
       disabled: models.length === 0 && !allowUnknown,
     });

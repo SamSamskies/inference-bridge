@@ -225,6 +225,7 @@ export function providerMethodCatalog(provider, method) {
  * @param {{
  *   method?: InferenceMethod,
  *   mediaType?: string,
+ *   imageOutput?: boolean,
  *   signal?: AbortSignal,
  *   apiKey?: string,
  * }} [args]
@@ -232,6 +233,13 @@ export function providerMethodCatalog(provider, method) {
  */
 export async function resolveProviderModels(provider, args = {}) {
   const method = args.method || "chat";
+  if (
+    method === "chat" &&
+    args.imageOutput === true &&
+    Array.isArray(provider?.imageOutputModels)
+  ) {
+    return provider.imageOutputModels.map(toModelInfo);
+  }
   const catalog = providerMethodCatalog(provider, method);
   if (!catalog) return [];
   const catalogArgs = {

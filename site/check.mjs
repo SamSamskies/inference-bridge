@@ -530,6 +530,7 @@ for (const entry of ROUTES) {
 
 // Verify provider guide wiring, Options accuracy, and capability grounding.
 const EXPECTED_GUIDE_IMAGE_OUTPUT = Object.freeze({
+  "/providers/google-ai-studio/": "Output: gemini-nano-banana-3",
   "/providers/openai/": "Output: Curated GPT-6 models",
   "/providers/openrouter/": "Output: Catalog-gated",
 });

@@ -507,9 +507,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             message.method === "synthesize"
               ? message.method
               : "chat";
+          const imageOutput = method === "chat" && message.imageOutput === true;
           const models = await resolveProviderModels(provider, {
             apiKey: settings.apiKeys[provider.id],
             method,
+            ...(imageOutput ? { imageOutput: true } : {}),
             ...(method === "transcribe" &&
             typeof message.mediaType === "string"
               ? { mediaType: message.mediaType }
@@ -519,7 +521,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
             ok: true,
             providerId: provider.id,
             models,
-            defaultModel: providerMethodCatalog(provider, method)?.defaultModel,
+            defaultModel:
+              imageOutput && typeof provider.defaultImageOutputModel === "string"
+                ? provider.defaultImageOutputModel
+                : providerMethodCatalog(provider, method)?.defaultModel,
           });
         } catch (err) {
           sendResponse({

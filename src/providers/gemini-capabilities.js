@@ -112,6 +112,17 @@ const PROFILES = new Map([
     "gemini-3-flash-preview",
     { image: true, functions: true, search: true, mixed: true },
   ],
+  [
+    "gemini-nano-banana-3",
+    // https://aistudio.google.com/docs/models/gemini-nano-banana-3
+    {
+      image: true,
+      imageOutput: true,
+      search: true,
+      thinking: ["minimal", "medium", "high"],
+      temperature: false,
+    },
+  ],
 ]);
 
 export function geminiCapabilities(model) {
@@ -121,7 +132,7 @@ export function geminiCapabilities(model) {
 export function geminiModelCapabilities(model) {
   return {
     imageInput: geminiCapabilities(model).image === true ? true : null,
-    imageOutput: false,
+    imageOutput: geminiCapabilities(model).imageOutput === true,
   };
 }
 
@@ -146,8 +157,8 @@ export function geminiRequestWarning(model, request = {}) {
   const search = activeTools.some((tool) => tool.type === "web_search");
   const functions = activeTools.some((tool) => tool.type === "function");
   const choose = "Choose a model with verified support in Inference Bridge.";
-  if (request.imageOutput)
-    return "Google Gemini image generation is not supported by this adapter.";
+  if (request.imageOutput && geminiModelCapabilities(model).imageOutput !== true)
+    return `Image generation is not supported for ${model}. ${choose}`;
   if (request.imageInput && geminiModelCapabilities(model).imageInput !== true)
     return `Image input is not verified for ${model}. ${choose}`;
   if (search && !caps.search)

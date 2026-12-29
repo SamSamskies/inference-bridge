@@ -54,6 +54,8 @@ const cases = [
   ["Gemini Hydrogen image output", "gemini", "gemini-4-hydrogen", { imageOutput: true }, true],
   ["Gemini Helium image input", "gemini", "gemini-helium", { imageInput: true }, false],
   ["Gemini Helium image output", "gemini", "gemini-helium", { imageOutput: true }, true],
+  ["Gemini Nano Banana 3 image output", "gemini", "gemini-nano-banana-3", { imageOutput: true }, false],
+  ["Gemini Nano Banana 3 images both ways", "gemini", "gemini-nano-banana-3", { imageInput: true, imageOutput: true }, false],
   ["Gemini unknown model", "gemini", "gemini-unverified", { imageInput: true }, true],
   ["Gemini native output restriction", "gemini", "gemini-3.8-flash", { imageOutput: true }, true],
 ];
@@ -117,5 +119,28 @@ describe("approval UI and permissions share model capability results", () => {
     await vi.waitFor(() => expect(permissions.getPendingApproval("separate-images")).not.toBeNull());
     permissions.cancelApproval("separate-images"); await pending;
     expect(await storage.getOriginOperationGrant(origin, "synthesize")).toMatchObject({ model: "tts-1" });
+  });
+
+  it("scopes Gemini image models to imageOutput list-models requests", async () => {
+    const chatList = await chrome.runtime.sendMessage({
+      type: "list-models",
+      providerId: "gemini",
+      method: "chat",
+    });
+    expect(chatList.ok).toBe(true);
+    expect(chatList.defaultModel).toBe("gemini-helium");
+    expect(chatList.models.some((m) => m.id === "gemini-nano-banana-3")).toBe(false);
+
+    const imageList = await chrome.runtime.sendMessage({
+      type: "list-models",
+      providerId: "gemini",
+      method: "chat",
+      imageOutput: true,
+    });
+    expect(imageList).toMatchObject({
+      ok: true,
+      defaultModel: "gemini-nano-banana-3",
+    });
+    expect(imageList.models.map((m) => m.id)).toEqual(["gemini-nano-banana-3"]);
   });
 });

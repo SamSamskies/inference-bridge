@@ -1,6 +1,13 @@
 /** Native Gemini Interactions adapter; no OpenAI compatibility or search loop. */
 import { withChatErrorBoundary } from "./chat-errors.js";
-import { messagesHaveImageParts } from "../image-parts.js";
+import {
+  assembleAssistantContent,
+  imagePartFromDataUrl,
+  isImageMediaType,
+  messagesHaveImageParts,
+  requestWantsImageOutput,
+  sniffImageMediaType,
+} from "../image-parts.js";
 import {
   geminiCapabilities,
   geminiModelCapabilities,
@@ -25,7 +32,9 @@ import { geminiCallState } from "./gemini-call-state.js";
 import { geminiDecisions, decideGemini, preflightGeminiDecide } from "./gemini-decisions.js";
 
 export const GEMINI_DEFAULT_MODEL = "gemini-helium";
+export const GEMINI_DEFAULT_IMAGE_OUTPUT_MODEL = "gemini-nano-banana-3";
 const MAX_FALLBACK_SOURCES = 5;
+const GEMINI_IMAGE_MAX_BUFFER_LENGTH = 48_000_000;
 
 // Curated chat picker, available before credentials are saved. Google checks
 // model/account availability when a request runs.
@@ -40,11 +49,21 @@ const CHAT_MODELS = new Map([
   ["gemini-helium", "Gemini Helium"],
 ]);
 
+// Dedicated image generation/editing model, surfaced only when a page requests
+// `output: { images: true }`.
+const IMAGE_OUTPUT_MODELS = new Map([
+  ["gemini-nano-banana-3", "Gemini Nano Banana 3"],
+]);
+
+function isKnownGeminiModel(id) {
+  return CHAT_MODELS.has(id) || IMAGE_OUTPUT_MODELS.has(id);
+}
+
 function isChatModel(model) {
   return (
     typeof model?.name === "string" &&
     model.name.startsWith("models/") &&
-    CHAT_MODELS.has(model.name.slice(7)) &&
+    isKnownGeminiModel(model.name.slice(7)) &&
     Array.isArray(model.supportedGenerationMethods) &&
     model.supportedGenerationMethods.includes("generateContent")
   );
@@ -58,6 +77,33 @@ const GEMINI_MODELS = Object.freeze(
     outputModalities: ["text"],
   }))
 );
+
+const GEMINI_IMAGE_OUTPUT_MODELS = Object.freeze(
+  [...IMAGE_OUTPUT_MODELS].map(([id, label]) => ({
+    id,
+    label,
+    inputModalities: ["text", "image"],
+    outputModalities: ["text", "image"],
+  }))
+);
+
+function imagePartFromGemini(part) {
+  if (!part || typeof part !== "object" || typeof part.data !== "string")
+    return null;
+  const trimmed = part.data.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("data:")) return imagePartFromDataUrl(trimmed);
+  const data = trimmed.replace(/\s/g, "");
+  if (!data) return null;
+  const rawMime =
+    typeof part.mime_type === "string"
+      ? part.mime_type.split(";")[0].trim().toLowerCase()
+      : "";
+  const normalizedMime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
+  if (normalizedMime && !isImageMediaType(normalizedMime)) return null;
+  const mediaType = normalizedMime || sniffImageMediaType(data);
+  return { type: "image", mediaType, data };
+}
 
 export function mapMessagesForGemini(messages, replayTurns = new Map()) {
   const system = [];
@@ -206,7 +252,9 @@ export const geminiProvider = {
   label: "Google Gemini",
   requiresApiKey: true,
   defaultModel: GEMINI_DEFAULT_MODEL,
+  defaultImageOutputModel: GEMINI_DEFAULT_IMAGE_OUTPUT_MODEL,
   models: GEMINI_MODELS,
+  imageOutputModels: GEMINI_IMAGE_OUTPUT_MODELS,
   supportsFunctionTools: true,
   getModelCapabilities({ model }) {
     return geminiModelCapabilities(model);
@@ -220,7 +268,7 @@ export const geminiProvider = {
   synthesis: geminiSynthesis,
   synthesize: geminiSynthesize,
   async preflightChat({ model, messages, apiKey, origin, ...request }) {
-    if (!CHAT_MODELS.has(model))
+    if (!isKnownGeminiModel(model))
       throw geminiError(
         "unavailable",
         "Choose a Gemini model from the current catalog."
@@ -228,7 +276,7 @@ export const geminiProvider = {
     const warning = geminiRequestWarning(model, {
       ...request,
       imageInput: messagesHaveImageParts(messages),
-      imageOutput: request.output?.images === true,
+      imageOutput: requestWantsImageOutput(request.output),
     });
     if (warning) throw geminiError("unavailable", warning);
     await prepareMessages(messages, { model, apiKey, origin });
@@ -247,12 +295,13 @@ export const geminiProvider = {
     onDelta,
     onReasoningDelta,
   }) {
+    const wantImages = requestWantsImageOutput(output);
     const warning = geminiRequestWarning(model, {
       tools,
       toolChoice,
       options,
       imageInput: messagesHaveImageParts(messages),
-      imageOutput: output?.images === true,
+      imageOutput: wantImages,
     });
     if (warning) throw geminiError("unavailable", warning);
     if (!/^[a-zA-Z0-9._-]+$/.test(model))
@@ -298,6 +347,7 @@ export const geminiProvider = {
       ...mapped,
       stream: true,
       store: false,
+      ...(wantImages ? { response_modalities: ["text", "image"] } : {}),
       generation_config: generation,
     };
     if (activeTools.length)
@@ -330,8 +380,14 @@ export const geminiProvider = {
     const calls = new Map(),
       citedSources = new Map(),
       searchSources = new Map(),
+      generatedImages = new Map(),
       steps = new Map(),
       nativeSteps = new Map();
+    const collectImage = (part) => {
+      if (!wantImages) return;
+      const image = imagePartFromGemini(part);
+      if (image) generatedImages.set(`${image.mediaType}:${image.data}`, image);
+    };
     const emit = (text) => {
       if (typeof text !== "string")
         throw geminiError(
@@ -367,6 +423,7 @@ export const geminiProvider = {
       } else if (step.type === "model_output") {
         for (const part of step.content || []) {
           if (emitText && part.type === "text") emit(part.text);
+          else if (wantImages && part.type === "image") collectImage(part);
           collectSources(citedSources, part.annotations);
         }
       } else if (step.type === "google_search_result")
@@ -374,6 +431,7 @@ export const geminiProvider = {
     }
     await readGeminiEvents(response, {
       signal,
+      ...(wantImages ? { maxBufferLength: GEMINI_IMAGE_MAX_BUFFER_LENGTH } : {}),
       async onEvent(event) {
         checkGeminiAbort(signal);
         if (event.event_type === "error")
@@ -393,6 +451,8 @@ export const geminiProvider = {
           const stepType = steps.get(event.index);
           if (delta.type === "text" && stepType === "model_output")
             emit(delta.text);
+          else if (wantImages && delta.type === "image" && stepType === "model_output")
+            collectImage(delta);
           else if (delta.type === "arguments_delta" && calls.has(event.index))
             calls.get(event.index).argumentText += delta.arguments || "";
           else if (delta.type === "text_annotation_delta")
@@ -501,10 +561,13 @@ export const geminiProvider = {
           function: { name: call.name, arguments: JSON.stringify(args) },
         };
       });
-    if (!content && !toolCalls.length)
+    const images = wantImages ? [...generatedImages.values()] : [];
+    if (!content && !toolCalls.length && !images.length)
       throw geminiError(
         "provider_error",
-        "Google Gemini returned no text or function calls; the response may have been blocked"
+        wantImages
+          ? "Google Gemini returned no text, images, or function calls; the response may have been blocked"
+          : "Google Gemini returned no text or function calls; the response may have been blocked"
       );
     // IPA has no structured citation field. Use plain-text titles as link labels
     // while preserving Google's URLs, including grounding redirect destinations.
@@ -517,14 +580,14 @@ export const geminiProvider = {
       : [...searchSources.entries()].slice(0, MAX_FALLBACK_SOURCES);
     if (emittedSources.length)
       emit(
-        `\n\nSources:\n${emittedSources
+        `${content ? "\n\n" : ""}Sources:\n${emittedSources
           .map(([url, title], index) => `- [${sourceLabel(title, index)}](<${url}>)`)
           .join("\n")}`
       );
     checkGeminiAbort(signal);
     const message = {
       role: "assistant",
-      content,
+      content: wantImages ? assembleAssistantContent(content, images) : content,
       ...(reasoning ? { reasoning } : {}),
       ...(toolCalls.length ? { toolCalls } : {}),
     };
