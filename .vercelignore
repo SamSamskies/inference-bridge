@@ -1,0 +1,12 @@
+node_modules/
+site/node_modules/
+build/
+dist/
+site/dist/
+.firecrawl/
+.vercel/
+.env
+.env.*
+*.zip
+*.log
+.DS_Store
