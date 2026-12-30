@@ -829,10 +829,10 @@ describe("chat interface", () => {
     await vi.waitFor(() => expect($("model").value).toBe("img-model"));
     await vi.waitFor(() => expect($("imageOutput").disabled).toBe(false));
     expect($("imageOutput").textContent).toContain("Create image");
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("false");
     expect($("prompt").placeholder).toBe("Message your model");
     $("imageOutput").click();
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("true");
     expect($("prompt").placeholder).toBe("Describe an image");
     expect($("imageOutputHint").hidden).toBe(false);
     expect($("imageOutputHint").textContent).toContain("Image generation enabled");
@@ -849,7 +849,7 @@ describe("chat interface", () => {
     $("model").value = "text-model";
     $("model").dispatchEvent(new Event("change"));
     await vi.waitFor(() => expect($("imageOutput").disabled).toBe(true));
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("false");
     expect($("prompt").placeholder).toBe("Message your model");
     expect($("imageOutputHint").hidden).toBe(true);
   });
@@ -899,7 +899,7 @@ describe("chat interface", () => {
     $("imageOutput").click();
     await vi.waitFor(() => expect($("modelInput").value).toBe("text/model"));
     expect(listModelsCalls.at(-1)).toEqual({ providerId: "openrouter", imageOutput: false });
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("false");
   });
   it.each([
     { label: "text and image", content: [{ type: "text", text: "Here is your image" }, { type: "image", mediaType: "image/png", data: "aGVsbG8=" }], expectText: true },
@@ -991,20 +991,20 @@ describe("chat interface", () => {
 
     // Reopen from history and confirm imageOutput stays enabled after model reload.
     $("newChat").click();
-    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-pressed")).toBe("false"));
+    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-checked")).toBe("false"));
     $("toggleHistory").click();
     await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
     $("chatList").querySelector(".chat-title").click();
     await vi.waitFor(() => expect($("model").value).toBe("img-model"));
     await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("Image generation enabled"));
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("true");
     expect($("prompt").placeholder).toBe("Describe an image");
 
     // Provider settings refresh reloads models and still preserves imageOutput.
     chrome.storage.onChanged.emit({ apiKeys: {} }, "local");
     await vi.waitFor(() => expect($("provider").disabled).toBe(false));
     await vi.waitFor(() => expect($("imageOutputHint").textContent).toContain("Image generation enabled"));
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("true");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("true");
 
     finish = undefined;
     await type("Draw another star");
@@ -1061,11 +1061,11 @@ describe("chat interface", () => {
     document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
     vi.resetModules(); await import("../ui/chat.js");
     await vi.waitFor(() => expect($(controlId).value).toBe(imageModel));
-    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-pressed")).toBe("true"));
+    await vi.waitFor(() => expect($("imageOutput").getAttribute("aria-checked")).toBe("true"));
 
     $("imageOutput").click();
     await vi.waitFor(() => expect($(controlId).value).toBe(defaultModel));
-    expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("false");
   });
   it("shows the requested model while streaming and updates to the resolved router model", async () => {
     chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
@@ -1185,5 +1185,233 @@ describe("chat interface", () => {
     const article = $("messages").lastElementChild;
     expect(article.querySelector(".message-model")?.textContent).toBe("saved-model");
     expect(article.querySelector(".message-note")?.textContent).toContain(error);
+  });
+  it("lists reasoning effort options once without a duplicate Default entry and reflects global settings", async () => {
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "saved-model", hostedTools: [] }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai", chatReasoningEffort: "high" };
+      return { ok: true, models: [{ id: "saved-model" }], defaultModel: "saved-model" };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("reasoningEffort").disabled).toBe(false));
+    expect([...$("reasoningEffort").options].map((o) => o.value)).toEqual(["auto", "none", "low", "medium", "high", "xhigh"]);
+    expect($("reasoningEffort").querySelector('[value="global"]')).toBeNull();
+    expect($("reasoningEffort").value).toBe("high");
+    expect($("reasoningControl").dataset.active).toBe("true");
+
+    // Global updates reflect immediately while the chat has not explicitly overridden effort.
+    chrome.storage.onChanged.emit({ chatReasoningEffort: { newValue: "low" } }, "local");
+    expect($("reasoningEffort").value).toBe("low");
+    expect($("reasoningControl").dataset.active).toBe("true");
+
+    chrome.storage.onChanged.emit({ chatReasoningEffort: { newValue: "page" } }, "local");
+    expect($("reasoningEffort").value).toBe("auto");
+    expect($("reasoningControl").dataset.active).toBe("false");
+
+    // Explicit per-chat selection stays intact when global settings change.
+    $("reasoningEffort").value = "medium";
+    $("reasoningEffort").dispatchEvent(new Event("change"));
+    chrome.storage.onChanged.emit({ chatReasoningEffort: { newValue: "high" } }, "local");
+    expect($("reasoningEffort").value).toBe("medium");
+    expect($("reasoningControl").dataset.active).toBe("true");
+  });
+  it("persists per-chat reasoningEffort across history, keeps it across route changes, resets on New Chat, and disables while busy or unconfigured", async () => {
+    const cloud = { id: "anthropic", label: "Anthropic", defaultModel: "claude", requiresApiKey: true, hasApiKey: false };
+    chrome.runtime.sendMessage.mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [
+          { id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "saved-model", hostedTools: [] },
+          cloud,
+        ],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai", chatReasoningEffort: "page" };
+      if (message.type === "list-models") return { ok: true, models: [{ id: message.providerId === "openai" ? "saved-model" : "claude" }, { id: "alt-model" }] };
+      return { ok: true };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("reasoningEffort").disabled).toBe(false));
+    expect($("reasoningEffort").value).toBe("auto");
+    expect($("reasoningControl").dataset.active).toBe("false");
+
+    $("reasoningEffort").value = "xhigh";
+    $("reasoningEffort").dispatchEvent(new Event("change"));
+    expect($("reasoningControl").dataset.active).toBe("true");
+    // Unsaved draft selection does not write to IndexedDB.
+    expect(await history.listChats()).toEqual([]);
+
+    // Changing model preserves reasoningEffort.
+    $("model").value = "alt-model";
+    $("model").dispatchEvent(new Event("change"));
+    expect($("reasoningEffort").value).toBe("xhigh");
+
+    // Unconfigured provider disables the selector while preserving the value.
+    $("provider").value = "anthropic";
+    $("provider").dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect($("reasoningEffort").disabled).toBe(true));
+    expect($("reasoningEffort").value).toBe("xhigh");
+
+    $("provider").value = "openai";
+    $("provider").dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect($("reasoningEffort").disabled).toBe(false));
+    expect($("reasoningEffort").value).toBe("xhigh");
+
+    await type("Use extra high");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect($("reasoningEffort").disabled).toBe(true);
+    const savedId = (await history.listChats())[0].id;
+    expect((await history.getChat(savedId)).reasoningEffort).toBe("xhigh");
+    await finish();
+    await vi.waitFor(() => expect($("reasoningEffort").disabled).toBe(false));
+
+    // New chat resets to the effective global default.
+    $("newChat").click();
+    await vi.waitFor(() => expect($("reasoningEffort").value).toBe("auto"));
+    expect($("reasoningControl").dataset.active).toBe("false");
+
+    // Reopening from history restores saved reasoningEffort.
+    $("toggleHistory").click();
+    await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
+    $("chatList").querySelector(".chat-title").click();
+    await vi.waitFor(() => expect($("reasoningEffort").value).toBe("xhigh"));
+    expect($("reasoningControl").dataset.active).toBe("true");
+  });
+  it("normalizes legacy saved chats without reasoningEffort to the effective global default", async () => {
+    const saved = history.newChat("openai", "saved-model");
+    delete saved.reasoningEffort;
+    saved.messages.push({ role: "user", content: "Legacy" }, { role: "assistant", content: "Reply", status: "complete" });
+    await history.saveChat(saved);
+    await history.setChatPreference("activeChatId", saved.id);
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("messages").querySelectorAll("article")).toHaveLength(2));
+    expect($("reasoningEffort").value).toBe("auto");
+    expect($("reasoningControl").dataset.active).toBe("false");
+  });
+  it("persists an updated reasoningEffort on Retry and reconciles remote updates", async () => {
+    chrome.runtime.connect = () => {
+      port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
+        if (m.type !== "start") return;
+        const chat = await history.getChat(m.chatId);
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
+        chat.messages.push(assistant); await history.saveChat(chat);
+        finish = async (ok = true) => {
+          if (ok) {
+            assistant.content = "Recovered"; assistant.status = "complete";
+          } else {
+            assistant.status = "error"; assistant.error = "Failed.";
+          }
+          chat.updatedAt++;
+          await history.saveChat(chat);
+          port.onMessage.emit(ok ? { type: "done", chatId: chat.id } : { type: "error", error: "Failed." });
+        };
+      }) }; return port;
+    };
+    await type("First try");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    await finish(false);
+    await vi.waitFor(() => expect($("retry").hidden).toBe(false));
+
+    finish = undefined;
+    $("reasoningEffort").value = "low";
+    $("reasoningEffort").dispatchEvent(new Event("change"));
+    $("retry").click();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const savedId = (await history.listChats())[0].id;
+    expect((await history.getChat(savedId)).reasoningEffort).toBe("low");
+    await finish(true);
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+
+    // Remote panel saves a different reasoningEffort.
+    const latest = await history.getChat(savedId);
+    latest.reasoningEffort = "medium";
+    latest.updatedAt += 10;
+    await history.saveChat(latest);
+    await vi.waitFor(() => expect($("reasoningEffort").value).toBe("medium"));
+    expect($("reasoningControl").dataset.active).toBe("true");
+  });
+  it("opens the Tools popover, toggles tools with active chips, hides unavailable search hints, and closes when disabled", async () => {
+    const cloud = { id: "ollama", label: "Ollama", defaultModel: "llama", requiresApiKey: false, hasApiKey: false, hostedTools: [] };
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [
+          { id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "img-model", hostedTools: ["web_search"], hasImageOutputCatalog: false },
+          cloud,
+        ],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai", chatReasoningEffort: "page" };
+      if (message.type === "list-models") return { ok: true, models: [{ id: message.providerId === "openai" ? "img-model" : "llama" }] };
+      if (message.type === "model-capabilities") return {
+        ok: true,
+        capabilities: { imageInput: true, imageOutput: message.model === "img-model" },
+      };
+      return { ok: true };
+    });
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("toolsButton").disabled).toBe(false));
+    await vi.waitFor(() => expect($("imageOutput").disabled).toBe(false));
+    expect($("activeTools").hidden).toBe(true);
+    expect($("toolsButton").dataset.active).toBe("false");
+    expect($("toolsButton").getAttribute("aria-expanded")).toBe("false");
+
+    // Open Tools menu and enable Web search.
+    $("toolsButton").click();
+    await vi.waitFor(() => expect($("toolsButton").getAttribute("aria-expanded")).toBe("true"));
+    $("webSearch").click();
+    await vi.waitFor(() => expect($("toolsButton").getAttribute("aria-expanded")).toBe("false"));
+    expect($("webSearch").getAttribute("aria-checked")).toBe("true");
+    expect($("toolsButton").dataset.active).toBe("true");
+    expect($("activeTools").hidden).toBe(false);
+    expect($("activeWebSearch").hidden).toBe(false);
+    expect($("activeImageOutput").hidden).toBe(true);
+    expect($("searchHint").hidden).toBe(false);
+
+    // Enable Create image via Tools menu.
+    $("toolsButton").click();
+    await vi.waitFor(() => expect($("toolsButton").getAttribute("aria-expanded")).toBe("true"));
+    $("imageOutput").click();
+    await vi.waitFor(() => expect($("toolsButton").getAttribute("aria-expanded")).toBe("false"));
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("true");
+    expect($("activeImageOutput").hidden).toBe(false);
+
+    // Dismissing chips disables each tool in one click and hides the strip when empty.
+    $("activeWebSearch").click();
+    expect($("webSearch").getAttribute("aria-checked")).toBe("false");
+    expect($("activeWebSearch").hidden).toBe(true);
+    expect($("activeTools").hidden).toBe(false);
+    expect($("searchHint").hidden).toBe(true);
+
+    $("activeImageOutput").click();
+    expect($("imageOutput").getAttribute("aria-checked")).toBe("false");
+    expect($("activeImageOutput").hidden).toBe(true);
+    expect($("activeTools").hidden).toBe(true);
+    expect($("toolsButton").dataset.active).toBe("false");
+
+    // Switching to a provider without hosted search keeps #searchHint hidden and explains inside the menu.
+    $("provider").value = "ollama";
+    $("provider").dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect($("toolsButton").disabled).toBe(false));
+    expect($("searchHint").hidden).toBe(true);
+    expect($("webSearch").disabled).toBe(true);
+    expect($("webSearchDescription").textContent).toBe("Unavailable with this provider");
+
+    // Disabling toolsButton while streaming closes an open menu.
+    $("provider").value = "openai";
+    $("provider").dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect($("toolsButton").disabled).toBe(false));
+    $("toolsButton").click();
+    await vi.waitFor(() => expect($("toolsMenu").matches(":popover-open")).toBe(true));
+    await type("Generate");
+    await submit();
+    await vi.waitFor(() => expect($("toolsButton").disabled).toBe(true));
+    await vi.waitFor(() => expect($("toolsMenu").matches(":popover-open")).toBe(false));
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    await finish();
   });
 });

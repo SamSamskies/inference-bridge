@@ -67,6 +67,48 @@ describe("configured chat service", () => {
     expect(provider.streamChat).not.toHaveBeenCalled();
     probe.mockRestore();
   });
+  it("uses global chatReasoningEffort when per-chat reasoningEffort is omitted or global", async () => {
+    await service(request());
+    expect(provider.streamChat.mock.calls[0][0].options).toEqual({ reasoningEffort: "high" });
+    await service({ ...request(), reasoningEffort: "global" });
+    expect(provider.streamChat.mock.calls[1][0].options).toEqual({ reasoningEffort: "high" });
+    await storage.saveSettings({ chatReasoningEffort: "page" });
+    await service({ ...request(), reasoningEffort: "global" });
+    expect(provider.streamChat.mock.calls[2][0].options).toBeUndefined();
+  });
+  it.each(["auto", "none", "low", "medium", "high", "xhigh"])("overrides global reasoning setting with per-chat reasoningEffort %s", async (reasoningEffort) => {
+    await service({ ...request(), reasoningEffort });
+    expect(provider.streamChat).toHaveBeenCalledWith(expect.objectContaining({
+      options: { reasoningEffort },
+    }));
+  });
+  it.each(["extreme", "page", "", null])("rejects invalid per-chat reasoningEffort %j", async (reasoningEffort) => {
+    await expect(service({ ...request(), reasoningEffort })).rejects.toThrow(/reasoningEffort/);
+    expect(provider.streamChat).not.toHaveBeenCalled();
+  });
+  it("keeps provider reasoningEffort mapping and auto omission consistent", async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ model: "gpt-5", choices: [{ delta: { content: "ok" } }] })}\n\n`));
+          controller.close();
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } }
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.resetModules();
+    installChromeMock();
+    chrome.permissions = { contains: vi.fn(async () => true) };
+    storage = await import("../src/storage.js");
+    ({ streamConfiguredChat: service } = await import("../src/chat-service.js"));
+    await storage.saveSettings({ apiKeys: { openai: "private-test-key" }, chatReasoningEffort: "high" });
+    await service({ ...request(), model: "gpt-5", reasoningEffort: "none" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).reasoning_effort).toBe("minimal");
+    await service({ ...request(), model: "gpt-5", reasoningEffort: "auto" });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).not.toHaveProperty("reasoning_effort");
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("configured chat service assistant image replay", () => {

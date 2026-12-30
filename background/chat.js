@@ -1,5 +1,6 @@
 import { streamConfiguredChat } from "../src/chat-service.js";
 import { chatTitle, getChat, saveChat, withChatLock } from "../src/chat-history.js";
+import { normalizeBuiltInChatReasoningEffort } from "../src/chat-options.js";
 
 /**
  * True when the message came from a same-extension page at `pagePath`
@@ -89,6 +90,7 @@ export function connectChat(port) {
         const result = await streamConfiguredChat({
           providerId: chat.providerId, model: chat.model, messages, webSearch: chat.webSearch,
           imageOutput: chat.imageOutput === true,
+          reasoningEffort: normalizeBuiltInChatReasoningEffort(chat.reasoningEffort),
           signal: controller.signal,
           onDelta: (content) => {
             if (controller.signal.aborted) return;
