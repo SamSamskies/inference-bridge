@@ -1,6 +1,6 @@
 # Privacy Policy — Inference Bridge
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-30
 
 Inference Bridge is a browser extension that implements the experimental [Inference Provider API](https://inferenceproviderapi.com). This policy describes what data the extension handles in Chrome, Firefox, and Safari (macOS and iOS/iPadOS).
 
@@ -37,6 +37,7 @@ Inference Bridge is a browser extension that implements the experimental [Infere
 | Per-origin last-used provider and model | Pre-fill the approval UI without skipping permission prompts | Local extension storage |
 | Decisions default provider/model and per-origin decisions grants/last-used choices | Keep decisions authorization separate from chat and speech | Local extension storage |
 | Per-origin speech grants and provider/model/voice choices | Keep transcription and synthesis authorization separate from chat and from each other | Local extension storage |
+| Bounded activity log (up to 100 entries, metadata only: timestamp, origin, method, provider, model, reported usage, outcome/error code) | Show recent `window.inference` requests and usage in Options → Activity without storing prompt or response bodies; clearable via **Clear activity** | Local extension storage |
 | First-party chat messages, reasoning, image attachments, titles, pin status, provider/model/search choices, partial responses, and active-chat preference | Reopen, organize, and continue saved conversations | Extension-origin IndexedDB, confined to this browser profile |
 
 Settings and grants stay on the device unless the user clears extension storage or uninstalls the extension. API keys are sent to their selected provider when needed to authenticate a request. Local extension storage is not encrypted by Inference Bridge or Firefox.

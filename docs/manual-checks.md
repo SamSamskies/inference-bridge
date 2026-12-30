@@ -21,6 +21,12 @@ Automated unit tests (`npm test`) cover validation, storage, permissions, provid
 - [ ] Use **Revoke all access** on a mixed-capability site. Confirm subsequent chat (including tools/images), speech, and decisions requests require approval, other sites retain access, and blocked sites stay blocked.
 - [ ] At 320px width and with a long origin/model, confirm controls wrap without horizontal overflow. Use Tab and Enter/Space to expand a site and revoke access; confirm focus returns to its summary, a neighboring site, or the Allowed sites heading when the list becomes empty. Verify capability names and site-specific revoke labels with a screen reader.
 
+## Active-request indicator and activity log
+
+- [ ] Trigger a streaming `window.inference` request from an Always-allow site; verify the toolbar badge gently pulses `·` / `··` / `···` for a single active request, switches to a numeric count (`2`, …, `99+`) for concurrent requests, and clears back to empty when requests finish or fail. Verify the badge remains empty while only an approval popup is open.
+- [ ] In **Options → Activity → Recent activity**, verify chat, decisions, transcribe, and synthesize calls record metadata only (timestamp, origin, method, provider, model, reported usage, and outcome/error code) with no prompt or response bodies. Test per-site filtering and **Clear activity**.
+- [ ] Close or navigate an active tab, abort from the page, deny an approval prompt, and (in Firefox) revoke host access during a request; verify the badge clears and each outcome is logged accurately.
+
 ## Persistence failures
 
 Use an isolated test profile with dummy credentials. In the DevTools console for **Options**, temporarily replace `chrome.storage.local.set`:
