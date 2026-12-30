@@ -3,16 +3,19 @@ import {
   getChatPreference, setChatPreference, withChatLock, withClearHistoryLock, updateChatMetadata,
   CHAT_HISTORY_SYNC_CHANNEL,
 } from "../src/chat-history.js";
+import { normalizeBuiltInChatReasoningEffort, normalizeChatReasoningEffort, resolveBuiltInChatReasoningEffort } from "../src/chat-options.js";
 import { IMAGE_MEDIA_TYPES, rawImageBase64 } from "../src/image-parts.js";
 import { ON_DEVICE_MODEL_ID, ON_DEVICE_PROVIDER_ID } from "../src/prompt-api-core.js";
 import { UNKNOWN_MODEL_CAPABILITIES } from "../src/providers/model-capabilities.js";
 import { renderMarkdown } from "./chat-markdown.js";
 import { createChatActionsMenu } from "./chat-actions-menu.js";
+import { initToolsMenu } from "./chat-tools-menu.js";
 import { createModelCapabilityCheck } from "./model-capability-check.js";
 import { allowsUnknownChatModel, isModelValid, populateModelInput, populateModelSelect, usesModelAutosuggest } from "./model-input.js";
 
 const $ = (id) => document.getElementById(id);
 const retryButton = $("retry");
+const toolsMenu = initToolsMenu({ trigger: $("toolsButton"), menu: $("toolsMenu"), list: $("toolsMenuList") });
 let current = newChat();
 let providers = [];
 let summaries = [];
@@ -34,6 +37,7 @@ const sendMessage = (message) => chrome.runtime.sendMessage(message);
 let historyMenus = [];
 let renamingId = null;
 let renamingBusy = false;
+let globalReasoningEffort = "page";
 
 function report(error) {
   $("error").textContent = error instanceof Error ? error.message : String(error);
@@ -112,8 +116,13 @@ function updateControls() {
   $("model").disabled = pending || !providerReady || modelAutosuggest || current.providerId === ON_DEVICE_PROVIDER_ID || $("model").options.length === 0;
   $("modelInput").disabled = pending || !providerReady || !modelAutosuggest;
   $("clearModel").hidden = pending || !providerReady || !modelAutosuggest || !$("modelInput").value;
+  $("toolsButton").disabled = pending || !providerReady;
+  if ($("toolsButton").disabled && toolsMenu.isOpen()) toolsMenu.close({ restoreFocus: false });
+  $("activeWebSearch").disabled = pending;
+  $("activeImageOutput").disabled = pending;
   $("webSearch").disabled = pending || !providers.find((p) => p.id === current.providerId)?.hostedTools?.includes("web_search");
   $("imageOutput").disabled = pending || !providerReady || (!imageOutput && !imageOutputAvailable);
+  $("reasoningEffort").disabled = pending || !providerReady;
   $("attach").disabled = pending;
   $("send").hidden = busy();
   $("stop").hidden = !busy();
@@ -130,22 +139,36 @@ function updateControls() {
       ? "A response is running in another chat. Open it from history to stop."
       : "";
   retryButton.hidden = pending || Boolean(run) || !configured || imageOutputBlocked || !needsRetry;
+  syncToolsBar();
+}
+function syncToolsBar() {
+  const searchActive = Boolean(current.webSearch);
+  const imageActive = current.imageOutput === true;
+  $("activeWebSearch").hidden = !searchActive;
+  $("activeImageOutput").hidden = !imageActive;
+  $("activeTools").hidden = !searchActive && !imageActive;
+  $("toolsButton").dataset.active = String(searchActive || imageActive);
 }
 function applySearch() {
-  $("webSearch").setAttribute("aria-pressed", String(current.webSearch));
+  const active = Boolean(current.webSearch);
+  $("webSearch").setAttribute("aria-checked", String(active));
   const supported = providers.find((p) => p.id === current.providerId)?.hostedTools?.includes("web_search");
-  $("searchHint").hidden = supported && !current.webSearch;
-  $("searchHint").textContent = !supported
-    ? "Hosted web search is unavailable with this provider."
-    : "Your provider may search the web. Search terms are sent to its search service.";
+  $("webSearchDescription").textContent = supported ? "Source answers from the web" : "Unavailable with this provider";
+  $("searchHint").hidden = !active;
+  $("searchHint").textContent = active
+    ? "Your provider may search the web. Search terms are sent to its search service."
+    : "";
+  syncToolsBar();
 }
 function applyImageOutput() {
   const active = current.imageOutput === true;
-  $("imageOutput").setAttribute("aria-pressed", String(active));
+  $("imageOutput").setAttribute("aria-checked", String(active));
   $("prompt").placeholder = active ? "Describe an image" : "Message your model";
+  const available = active || (providerIsConfigured() && (providerHasImageOutputCatalog() || modelCapabilities.imageOutput === true));
+  $("imageOutputDescription").textContent = available ? "Turn text into images" : "Unavailable with this provider or model";
   $("imageOutput").title = active
     ? "Disable image generation"
-    : providerIsConfigured() && (providerHasImageOutputCatalog() || modelCapabilities.imageOutput === true)
+    : available
       ? "Generate images"
       : "Image generation is unavailable with this provider or model.";
   if (!active) {
@@ -161,6 +184,13 @@ function applyImageOutput() {
     $("imageOutputHint").hidden = false;
     $("imageOutputHint").textContent = "Image generation enabled. Generated images are saved in local chat history.";
   }
+  syncToolsBar();
+}
+function applyReasoningEffort() {
+  current.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
+  const effective = resolveBuiltInChatReasoningEffort(current.reasoningEffort, globalReasoningEffort);
+  $("reasoningEffort").value = effective;
+  $("reasoningControl").dataset.active = String(effective !== "auto");
 }
 
 function imageElement(part, alt) {
@@ -508,11 +538,12 @@ async function reconcileRemoteHistory() {
   if (saved.messages.at(-1)?.status !== "streaming") locallyStoppedStreams.delete(saved.id);
   if (saved.updatedAt === current.updatedAt) return;
   saved.imageOutput = saved.imageOutput === true;
+  saved.reasoningEffort = normalizeBuiltInChatReasoningEffort(saved.reasoningEffort);
   const routeChanged = saved.providerId !== current.providerId || saved.model !== current.model || Boolean(saved.imageOutput) !== Boolean(current.imageOutput);
   const previous = current.messages;
   current = saved;
   if (!patchRemoteStreamingView(previous, saved.messages)) renderMessages();
-  applySearch(); applyImageOutput(); updateControls();
+  applySearch(); applyImageOutput(); applyReasoningEffort(); updateControls();
   if (routeChanged) await chooseRoute({ keepModel: true });
 }
 let historySyncTimer = 0;
@@ -547,6 +578,7 @@ async function editChatMetadata(id, patch, { fromPointer = false, restoreFocus =
     } else {
       // Another panel changed the conversation. Do not give stale messages a
       // fresh revision that could overwrite that newer saved conversation.
+      chat.reasoningEffort = normalizeBuiltInChatReasoningEffort(chat.reasoningEffort);
       current = chat; renderMessages(); await chooseRoute({ keepModel: true });
     }
   }
@@ -560,6 +592,7 @@ async function chooseRoute({ keepModel = false, preferredModel = "" } = {}) {
   const request = ++routeRequest;
   const chat = current;
   chat.imageOutput = chat.imageOutput === true;
+  chat.reasoningEffort = normalizeBuiltInChatReasoningEffort(chat.reasoningEffort);
   const provider = providers.find((p) => p.id === chat.providerId);
   const useImageCatalog = Boolean(chat.imageOutput && provider?.hasImageOutputCatalog);
   updateConfigurationNotice(provider);
@@ -568,11 +601,11 @@ async function chooseRoute({ keepModel = false, preferredModel = "" } = {}) {
   populateChatModelControl(chat.providerId, [], chat.model);
   if (!providerIsConfigured(provider)) {
     $("modelStatus").textContent = "";
-    loading = false; void refreshModelCapabilities(); applySearch(); applyImageOutput(); updateControls();
+    loading = false; void refreshModelCapabilities(); applySearch(); applyImageOutput(); applyReasoningEffort(); updateControls();
     return;
   }
   $("modelStatus").textContent = "Loading models…";
-  loading = true; void refreshModelCapabilities(); applySearch(); applyImageOutput(); updateControls();
+  loading = true; void refreshModelCapabilities(); applySearch(); applyImageOutput(); applyReasoningEffort(); updateControls();
   try {
     const response = await sendMessage({
       type: "list-models",
@@ -622,6 +655,7 @@ async function selectChat(id) {
   if (!chat) throw new Error("This chat was deleted in another panel.");
   current = run?.chatId === id ? run.chat : await reclaimOrphanedStream(chat);
   current.imageOutput = current.imageOutput === true;
+  current.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
   populateProviders();
   attachments = []; $("prompt").value = ""; clearError(); renderAttachments(); renderMessages();
   closeHistory();
@@ -635,7 +669,7 @@ function startNewChat() {
   const resetDedicatedImageModel = current.imageOutput === true && providerHasImageOutputCatalog(providers.find((p) => p.id === providerId));
   const model = resetDedicatedImageModel ? "" : (current.model || providers.find((p) => p.id === providerId)?.defaultModel || "");
   current = newChat(providerId, model); attachments = []; $("prompt").value = "";
-  clearError(); closeHistory(); renderAttachments(); renderMessages(); renderHistory();
+  clearError(); closeHistory(); renderAttachments(); renderMessages(); renderHistory(); applyReasoningEffort();
   void setChatPreference("activeChatId", "").catch(report);
   void chooseRoute({ keepModel: !resetDedicatedImageModel }); $("prompt").focus();
 }
@@ -719,8 +753,9 @@ async function beginResponse(chat) {
             markAssistantStopped(saved, typeof error === "string" ? error : error?.message || "Response interrupted.");
             void persistStoppedStream(saved).catch(report);
           }
+          saved.reasoningEffort = normalizeBuiltInChatReasoningEffort(saved.reasoningEffort);
           current = saved;
-          renderMessages(); updateControls();
+          applyReasoningEffort(); renderMessages(); updateControls();
           const errorMessage = error instanceof Error ? error.message : String(error);
           const errorShownInChat = error && tip?.role === "assistant"
             && tip.status !== "complete" && tip.status !== "streaming" && tip.error === errorMessage;
@@ -784,6 +819,7 @@ $("composer").addEventListener("submit", (event) => {
     const chat = structuredClone(current);
     chat.model = readModelValue();
     chat.imageOutput = current.imageOutput === true;
+    chat.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
     const content = attachments.length ? [
       ...(text ? [{ type: "text", text }] : []),
       ...attachments.map(({ mediaType, data }) => ({ type: "image", mediaType, data })),
@@ -819,6 +855,7 @@ retryButton.addEventListener("click", () => {
       if (chat.messages.at(-1)?.role === "assistant") chat.messages.pop();
       chat.model = readModelValue();
       chat.imageOutput = current.imageOutput === true;
+      chat.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
       await storeCurrent(chat); current = chat;
       submitting = false; await beginResponse(chat); $("prompt").focus();
     } finally { submitting = false; updateControls(); }
@@ -843,8 +880,11 @@ $("clearModel").addEventListener("click", () => {
   $("modelInput").dispatchEvent(new Event("input"));
   $("modelInput").focus();
 });
-$("webSearch").addEventListener("click", () => { current.webSearch = !current.webSearch; applySearch(); });
-$("imageOutput").addEventListener("click", () => {
+function toggleWebSearch() {
+  current.webSearch = !current.webSearch;
+  applySearch();
+}
+function toggleImageOutput() {
   const wasImage = current.imageOutput === true;
   current.imageOutput = !wasImage;
   if (providerHasImageOutputCatalog()) {
@@ -856,6 +896,29 @@ $("imageOutput").addEventListener("click", () => {
     applyImageOutput();
     updateControls();
   }
+}
+$("webSearch").addEventListener("click", (event) => {
+  toggleWebSearch();
+  toolsMenu.close({ fromPointer: event.detail > 0 });
+});
+$("reasoningEffort").addEventListener("change", () => {
+  current.reasoningEffort = normalizeBuiltInChatReasoningEffort($("reasoningEffort").value);
+  applyReasoningEffort();
+});
+$("imageOutput").addEventListener("click", (event) => {
+  toggleImageOutput();
+  toolsMenu.close({ fromPointer: event.detail > 0 });
+});
+$("activeWebSearch").addEventListener("click", () => {
+  if (!current.webSearch) return;
+  current.webSearch = false;
+  applySearch();
+  $("prompt").focus();
+});
+$("activeImageOutput").addEventListener("click", () => {
+  if (current.imageOutput !== true) return;
+  toggleImageOutput();
+  $("prompt").focus();
 });
 $("attach").addEventListener("click", () => $("files").click());
 
@@ -973,6 +1036,10 @@ async function refreshProviders() {
 }
 
 chrome.storage?.onChanged.addListener((changes, area) => {
+  if (area === "local" && "chatReasoningEffort" in changes) {
+    globalReasoningEffort = normalizeChatReasoningEffort(changes.chatReasoningEffort.newValue);
+    applyReasoningEffort();
+  }
   if (area === "local" && ["apiKeys", "defaultModels", "defaultProviderId", "compatEndpoints"].some((key) => key in changes)) {
     void refreshProviders().catch(report);
   }
@@ -982,10 +1049,12 @@ async function initialize() {
   const [catalog, config, activeId] = await Promise.all([
     sendMessage({ type: "list-providers", method: "chat" }), sendMessage({ type: "chat-config" }), getChatPreference("activeChatId"),
   ]);
+  globalReasoningEffort = normalizeChatReasoningEffort(config?.chatReasoningEffort);
   providers = catalog?.providers || [];
   const saved = activeId ? await getChat(activeId) : undefined;
   current = saved || newChat(config?.defaultProviderId, "");
   current.imageOutput = current.imageOutput === true;
+  current.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
   // Match live delete reconcile: do not keep a preference that points at nothing.
   if (activeId && !saved) await setChatPreference("activeChatId", "");
   if (current.messages.length) current = await reclaimOrphanedStream(current);
@@ -993,6 +1062,7 @@ async function initialize() {
     current.providerId = providers[0]?.id || ""; current.model = "";
   }
   populateProviders();
+  applyReasoningEffort();
   renderMessages(); await refreshHistory();
   await chooseRoute({ keepModel: Boolean(current.model) });
 }

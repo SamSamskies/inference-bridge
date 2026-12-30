@@ -250,8 +250,11 @@ chrome.runtime.onConnect.addListener((port) => {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "chat-config") {
     if (!isChatSender(_sender)) return false;
-    void getSettings().then((settings) => sendResponse({ defaultProviderId: settings.defaultProviderId }))
-      .catch(() => sendResponse({ defaultProviderId: "" }));
+    void getSettings().then((settings) => sendResponse({
+      defaultProviderId: settings.defaultProviderId,
+      chatReasoningEffort: settings.chatReasoningEffort,
+    }))
+      .catch(() => sendResponse({ defaultProviderId: "", chatReasoningEffort: "page" }));
     return true;
   }
   // Offscreen Prompt API host + progress fan-out — not handled here.

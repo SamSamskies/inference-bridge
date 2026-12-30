@@ -1,4 +1,6 @@
 /** Extension-origin IndexedDB. History and image data never enter sync storage. */
+import { normalizeBuiltInChatReasoningEffort } from "./chat-options.js";
+
 const DB_NAME = "inference-bridge-chat";
 /** Same-origin panels refresh open history drawers from this channel. */
 export const CHAT_HISTORY_SYNC_CHANNEL = "inference-bridge-chat-history";
@@ -45,8 +47,20 @@ async function transaction(stores, mode, operation) {
   });
 }
 
-export function newChat(providerId = "", model = "") {
-  return { id: crypto.randomUUID(), title: "New chat", pinned: false, providerId, model, webSearch: false, imageOutput: false, messages: [], createdAt: Date.now(), updatedAt: Date.now() };
+export function newChat(providerId = "", model = "", reasoningEffort = "global") {
+  return {
+    id: crypto.randomUUID(),
+    title: "New chat",
+    pinned: false,
+    providerId,
+    model,
+    webSearch: false,
+    imageOutput: false,
+    reasoningEffort: normalizeBuiltInChatReasoningEffort(reasoningEffort),
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
 }
 
 export function chatTitle(content) {

@@ -11,11 +11,13 @@ import { toInferenceError } from "./errors.js";
 
 function fail(code, message) { throw toInferenceError({ code, message }); }
 
-export async function streamConfiguredChat({ providerId, model, messages, webSearch, imageOutput, signal, onDelta, onReasoningDelta }) {
+export async function streamConfiguredChat({ providerId, model, messages, webSearch, imageOutput, reasoningEffort, signal, onDelta, onReasoningDelta }) {
+  const hasExplicitReasoningEffort = reasoningEffort !== undefined && reasoningEffort !== "global";
   const validated = validateExperimentalInferenceRequest({
     method: "chat", messages,
     ...(webSearch ? { tools: [{ type: "web_search" }] } : {}),
     ...(imageOutput ? { output: { images: true } } : {}),
+    ...(hasExplicitReasoningEffort ? { options: { reasoningEffort } } : {}),
   });
   if (!validated.ok) fail("invalid_request", validated.message);
   if (typeof model !== "string" || !model.trim()) fail("invalid_request", "Choose a model before sending a message.");
@@ -35,7 +37,7 @@ export async function streamConfiguredChat({ providerId, model, messages, webSea
   }
   const args = {
     ...request, apiKey, model, signal,
-    options: applyChatReasoningEffort(request.options, settings.chatReasoningEffort),
+    options: applyChatReasoningEffort(request.options, settings.chatReasoningEffort, request.options?.reasoningEffort ?? "global"),
   };
   provider.preflightMessages?.(request.messages);
   await provider.preflightChat?.(args);

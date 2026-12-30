@@ -92,4 +92,15 @@ describe("local chat history", () => {
     await expect(history.updateChatMetadata(chat.id, { title: "Restored" })).rejects.toThrow("deleted");
     expect(await history.getChat(chat.id)).toBeUndefined();
   });
+  it("defaults, normalizes, and persists per-chat reasoningEffort without bloating summaries", async () => {
+    expect(history.newChat().reasoningEffort).toBe("global");
+    expect(history.newChat("openai", "gpt-5", "page").reasoningEffort).toBe("global");
+    expect(history.newChat("openai", "gpt-5", "extreme").reasoningEffort).toBe("global");
+    const chat = history.newChat("openai", "gpt-5", "high");
+    await history.saveChat(chat);
+    vi.resetModules();
+    const reopened = await import("../src/chat-history.js");
+    expect((await reopened.getChat(chat.id)).reasoningEffort).toBe("high");
+    expect((await reopened.listChats())[0]).not.toHaveProperty("reasoningEffort");
+  });
 });

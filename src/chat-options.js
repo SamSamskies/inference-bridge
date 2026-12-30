@@ -2,8 +2,12 @@
 
 /** @typedef {"page" | import("./providers/types.js").ReasoningEffort} ChatReasoningEffort */
 /** @typedef {"global" | ChatReasoningEffort} SiteChatReasoningEffort */
+/** @typedef {"global" | import("./providers/types.js").ReasoningEffort} BuiltInChatReasoningEffort */
+const REASONING_EFFORTS = new Set([
+  "auto", "none", "low", "medium", "high", "xhigh",
+]);
 const CHAT_REASONING_EFFORTS = new Set([
-  "page", "auto", "none", "low", "medium", "high", "xhigh",
+  "page", ...REASONING_EFFORTS,
 ]);
 
 /** @param {unknown} value @returns {ChatReasoningEffort} */
@@ -18,6 +22,26 @@ export function normalizeSiteChatReasoningEffort(value) {
   return CHAT_REASONING_EFFORTS.has(value)
     ? /** @type {ChatReasoningEffort} */ (value)
     : "global";
+}
+
+/** @param {unknown} value @returns {BuiltInChatReasoningEffort} */
+export function normalizeBuiltInChatReasoningEffort(value) {
+  return REASONING_EFFORTS.has(value)
+    ? /** @type {import("./providers/types.js").ReasoningEffort} */ (value)
+    : "global";
+}
+
+/**
+ * Resolve the effective effort shown and applied in built-in chat.
+ * @param {unknown} preference
+ * @param {unknown} globalPreference
+ * @returns {import("./providers/types.js").ReasoningEffort}
+ */
+export function resolveBuiltInChatReasoningEffort(preference, globalPreference) {
+  const chat = normalizeBuiltInChatReasoningEffort(preference);
+  if (chat !== "global") return chat;
+  const global = normalizeChatReasoningEffort(globalPreference);
+  return global === "page" ? "auto" : global;
 }
 
 /**

@@ -194,4 +194,22 @@ describe("first-party chat channel", () => {
       model: "openrouter/auto",
     });
   });
+  it.each([
+    { label: "explicit low", value: "low", expected: "low" },
+    { label: "explicit auto", value: "auto", expected: "auto" },
+    { label: "legacy missing", value: undefined, expected: "global" },
+    { label: "invalid", value: "extreme", expected: "global" },
+  ])("forwards normalized reasoningEffort ($label) to streamConfiguredChat", async ({ value, expected }) => {
+    const chat = history.newChat("openai", "vision-model");
+    if (value === undefined) delete chat.reasoningEffort;
+    else chat.reasoningEffort = value;
+    chat.messages.push({ role: "user", content: "Think carefully" });
+    await history.saveChat(chat);
+    const p = port();
+    p.onMessage.emit({ type: "start", chatId: chat.id });
+    await vi.waitFor(() => expect(p.messages.at(-1)?.type).toBe("done"));
+    expect(service).toHaveBeenCalledWith(expect.objectContaining({
+      reasoningEffort: expected,
+    }));
+  });
 });
