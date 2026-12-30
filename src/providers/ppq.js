@@ -6,7 +6,11 @@ import { DECISION_LIMITS } from "./decision-limits.js";
 import { withChatErrorBoundary } from "./chat-errors.js";
 import { streamOpenAICompatChat } from "./openai-compat-stream.js";
 import { omitHostedWebSearchIfNone } from "./hosted-tools.js";
-import { assertImagesSupported, messagesHaveImageParts } from "../image-parts.js";
+import {
+  assertImagesSupported,
+  messagesHaveImageParts,
+  requestWantsImageOutput,
+} from "../image-parts.js";
 import {
   PPQ_DEFAULT_DECISION_MODEL,
   decidePPQ,
@@ -45,7 +49,7 @@ function assertChatModel(model) {
 
 /** Public discovery never sends a stored key. Failed refreshes do not reuse
  * stale capability proof; callers can still manually enter a chat model ID. */
-export async function listPPQModels({ signal } = {}) {
+export async function listPPQModels({ signal, imageOutput } = {}) {
   checkAbort(signal);
   catalog = new Map();
   listedAt = 0;
@@ -74,22 +78,37 @@ export async function listPPQModels({ signal } = {}) {
     const id = typeof entry?.id === "string" ? entry.id.trim() : "";
     if (!id || (entry.type && entry.type !== "chat")) continue;
     try { assertChatModel(id); } catch { continue; }
-    const input = entry.architecture?.input_modalities;
-    const output = entry.architecture?.output_modalities;
-    if (Array.isArray(output) && !output.includes("text")) continue;
+    const rawInput = entry.architecture?.input_modalities;
+    const rawOutput = entry.architecture?.output_modalities;
+    const input = Array.isArray(rawInput) ? rawInput.filter((v) => typeof v === "string") : null;
+    const output = Array.isArray(rawOutput) ? rawOutput.filter((v) => typeof v === "string") : null;
+    const isRouter = entry.architecture?.tokenizer === "Router";
+    const imageInput = input ? input.includes("image") : null;
+    const modelImageOutput = output ? output.includes("image") : null;
+    const outputText = !output || output.length === 0 || output.includes("text");
     next.set(id, {
       info: {
         id,
         ...(typeof entry.name === "string" && entry.name ? { label: entry.name } : {}),
-        ...(Array.isArray(input) ? { inputModalities: input.filter((v) => typeof v === "string") } : {}),
-        ...(Array.isArray(output) ? { outputModalities: output.filter((v) => typeof v === "string") } : {}),
+        ...(input ? { inputModalities: input } : {}),
+        ...(output ? { outputModalities: output } : {}),
       },
-      imageInput: Array.isArray(input) ? input.includes("image") : null,
+      imageInput,
+      imageOutput: modelImageOutput,
+      outputText,
+      isRouter,
     });
   }
   catalog = next;
   listedAt = Date.now();
-  return [...next.values()].map(({ info }) => info).sort((a, b) => a.id.localeCompare(b.id));
+  return [...next.values()]
+    .filter((entry) =>
+      imageOutput === true
+        ? entry.imageOutput === true
+        : entry.isRouter || (entry.imageOutput !== true && entry.outputText)
+    )
+    .map(({ info }) => info)
+    .sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /** @type {import("./types.js").Provider} */
@@ -112,15 +131,22 @@ export const ppqProvider = {
   transcribe: transcribePPQ,
   synthesize: synthesizePPQ,
   listModels: listPPQModels,
+  imageOutputCatalog: true,
   async getModelCapabilities({ model, signal }) {
     if (!listedAt || Date.now() - listedAt >= CATALOG_MAX_AGE_MS) await listPPQModels({ signal });
-    return { imageInput: catalog.get(model)?.imageInput ?? null, imageOutput: false };
+    const entry = catalog.get(model);
+    return {
+      imageInput: entry?.imageInput ?? null,
+      imageOutput: entry?.imageOutput ?? null,
+    };
   },
   preflightChat({ model }) { assertChatModel(model); },
   streamChat: withChatErrorBoundary(async function (args) {
     assertChatModel(args.model);
     if (!args.apiKey?.trim()) fail("unavailable", "PayPerQ API key not configured. Add it in Options.");
-    const caps = messagesHaveImageParts(args.messages)
+    const wantImages = requestWantsImageOutput(args.output);
+    const wantImageInput = messagesHaveImageParts(args.messages);
+    const caps = wantImages || wantImageInput
       ? await this.getModelCapabilities(args)
       : { imageInput: false, imageOutput: false };
     assertImagesSupported(this, args.messages, args.output, caps);
@@ -128,6 +154,14 @@ export const ppqProvider = {
     const result = await streamOpenAICompatChat({
       ...args,
       tools,
+      ...(wantImages
+        ? {
+            extraBody: {
+              modalities: catalog.get(args.model)?.outputText === false ? ["image"] : ["image", "text"],
+            },
+          }
+        : {}),
+      includeAssistantImages: wantImages,
       url: `${PPQ_BASE_URL}/chat/completions`,
       label: "PayPerQ",
       mapStatus(status, detail) {

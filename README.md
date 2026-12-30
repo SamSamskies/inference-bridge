@@ -63,7 +63,7 @@ Configure providers and defaults in **Options → Providers** (chat), **Options 
 | **Anthropic** | API key | Curated Claude list; vision passthrough | Messages API | Messages server tool | — | — | — |
 | **Google Gemini** | AI Studio key | Curated list (default `gemini-helium`); verified vision | Native Interactions | Native `google_search` | `gemini-nano-banana-3` | `gemini-decision-2` (yes) | `gemini-transcribe-1` / `gemini-3.8-flash-tts` (WAV) |
 | **OpenRouter** | API key | Live catalog (default `openrouter/auto`); catalog vision | Chat Completions | `openrouter:web_search` | Catalog-gated models | Live catalog (catalog vision) | Dedicated audio endpoints (MP3) |
-| **PayPerQ** | API key | Live catalog (default `auto`); catalog vision | Chat Completions | Auto server tool | — | Live catalog (no) | Live audio catalogs (MP3) |
+| **PayPerQ** | API key | Live catalog (default `auto`); catalog vision | Chat Completions | Auto server tool | Catalog-gated models | Live catalog (no) | Live audio catalogs (MP3) |
 | **Ollama (local)** | Optional key (search only) | Local `/api/tags`; `/api/show` vision | `/api/chat` | Bridge loop via `ollama.com` (requires key) | — | Local `decision` models (if `vision`) | Local `audio`+`completion` (WAV; MP3 on `gemma4:e4b`) / `speech` (WAV) |
 | **Ollama Cloud** | Ollama key | Live `/api/tags` (default `deepseek-v4.1-flash:1017`); `/api/show` vision | `/api/chat` | Bridge loop via `ollama.com` | — | Cloud `decision` models (if `vision`) | Capability-filtered WAV when advertised |
 | **Chrome On-device** | None | Prompt API (`LanguageModel`); browser-chosen model | Native tool use (behind flag) | — | — | Experimental `DecisionModel` (no) | — |
@@ -310,7 +310,7 @@ for await (const chunk of window.inference.request({
 }
 ```
 
-#### Image generation example (OpenAI / Google Gemini / OpenRouter)
+#### Image generation example (OpenAI / Google Gemini / OpenRouter / PayPerQ)
 
 Generated images arrive as `{ type: "image", mediaType, data }` parts on `done.message.content` (a text-only `done` is also valid if the model chooses not to draw):
 

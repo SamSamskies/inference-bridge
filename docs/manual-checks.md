@@ -121,7 +121,7 @@ try {
 - [ ] `experimental.request` still works as an alias and logs a one-time deprecation `console.warn`.
 - [ ] `experimental.runTools` logs a one-time `console.warn` pointing at `ipa-tools` (not the request-deprecation warn).
 - [ ] Stable `{ type: "image", url }` vision Q&A: page fetch + Ollama/OpenRouter/Gemini; CORS failure is `invalid_request`.
-- [ ] Stable `output.images: true` on OpenAI / OpenRouter; approval lists image input/output separately.
+- [ ] Stable `output.images: true` on OpenAI / Google Gemini / OpenRouter / PayPerQ; approval lists image input/output separately.
 
 ## Decisions
 
