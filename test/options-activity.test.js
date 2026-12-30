@@ -156,4 +156,88 @@ describe("Options Activity tab", () => {
     });
     expect($("activityLog").textContent).toContain("https://valid.example");
   });
+
+  it("drops stale overlapping activity log reads so cleared entries do not reappear", async () => {
+    vi.resetModules();
+    document.documentElement.innerHTML = readFileSync("ui/options.html", "utf8");
+    location.hash = "#activity";
+
+    chromeMock = installChromeMock();
+    chrome.runtime.id = "test-id";
+    chrome.runtime.getManifest = vi.fn(() => ({ manifest_version: 3 }));
+    chrome.windows.getCurrent = vi.fn(async () => ({ id: 1 }));
+    chrome.permissions = {
+      contains: vi.fn(async () => true),
+      request: vi.fn(async () => true),
+      onAdded: { addListener: vi.fn(), removeListener: vi.fn() },
+      onRemoved: { addListener: vi.fn(), removeListener: vi.fn() },
+    };
+    chrome.runtime.sendMessage = vi.fn(async (message) => {
+      if (message.type === "list-providers") {
+        return {
+          providers: [
+            {
+              id: "openai",
+              label: "OpenAI",
+              requiresApiKey: true,
+              defaultModel: "gpt-6-luna",
+              models: [{ id: "gpt-6-luna" }],
+            },
+          ],
+        };
+      }
+      if (message.type === "list-models") {
+        return { ok: true, defaultModel: "gpt-6-luna", models: [{ id: "gpt-6-luna" }] };
+      }
+      return {};
+    });
+
+    let call = 0;
+    let releaseFirst;
+    const firstRead = new Promise((resolve) => {
+      releaseFirst = resolve;
+    });
+    const staleEntry = {
+      id: "stale",
+      timestamp: Date.now(),
+      origin: "https://stale.example",
+      method: "chat",
+      outcome: "ok",
+    };
+
+    const actualActivityLog = await vi.importActual("../src/activity-log.js");
+    vi.doMock("../src/activity-log.js", () => ({
+      ...actualActivityLog,
+      getActivityLog: vi.fn(() => {
+        call += 1;
+        if (call === 1) return firstRead;
+        return Promise.resolve([]);
+      }),
+      clearActivityLog: vi.fn(async () => {}),
+    }));
+
+    try {
+      await import("../ui/options.js");
+      await vi.waitFor(() => expect(call).toBe(1));
+      await vi.waitFor(() => expect($("chatReasoningEffort").disabled).toBe(false));
+
+      // Clear activity triggers a second read that resolves empty before the first read finishes.
+      $("clearActivity").disabled = false;
+      $("clearActivity").click();
+      await vi.waitFor(() => {
+        expect(call).toBe(2);
+        expect($("activityLog").hidden).toBe(true);
+        expect($("clearActivity").disabled).toBe(true);
+      });
+
+      // Releasing the earlier slow read must not restore the stale entry.
+      releaseFirst([staleEntry]);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect($("activityLog").hidden).toBe(true);
+      expect($("activityLog").querySelectorAll("li")).toHaveLength(0);
+      expect($("clearActivity").disabled).toBe(true);
+    } finally {
+      vi.doUnmock("../src/activity-log.js");
+    }
+  });
 });

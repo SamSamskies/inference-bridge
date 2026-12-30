@@ -364,6 +364,9 @@ let activityStatusClearTimer = 0;
 /** @type {import("../src/activity-log.js").ActivityEntry[]} */
 let activityEntries = [];
 
+/** Monotonic id so out-of-order activity reloads cannot overwrite newer UI. */
+let activityLogLoadId = 0;
+
 function stopOnDeviceDownloadPoll() {
   if (onDeviceDownloadPollTimer) {
     clearTimeout(onDeviceDownloadPollTimer);
@@ -523,11 +526,16 @@ function renderActivityLogRows() {
 
 async function renderActivityLog() {
   if (!activityLogEl || !activityOriginFilter || !clearActivityButton) return;
+  const loadId = ++activityLogLoadId;
+  let entries;
   try {
-    activityEntries = await getActivityLog();
+    entries = await getActivityLog();
   } catch {
-    activityEntries = [];
+    if (loadId !== activityLogLoadId) return;
+    entries = [];
   }
+  if (loadId !== activityLogLoadId) return;
+  activityEntries = entries;
   try {
     const previousOrigin = activityOriginFilter.value;
     const origins = listActivityOrigins(activityEntries);
