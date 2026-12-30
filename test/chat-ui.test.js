@@ -1414,4 +1414,64 @@ describe("chat interface", () => {
     await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
     await finish();
   });
+  it("keeps untouched chats inheriting global reasoningEffort after submit, retry, and reopening history", async () => {
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: "openai", label: "OpenAI", requiresApiKey: true, hasApiKey: true, defaultModel: "saved-model", hostedTools: [] }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openai", chatReasoningEffort: "page" };
+      return { ok: true, models: [{ id: "saved-model" }], defaultModel: "saved-model" };
+    });
+    chrome.runtime.connect = () => {
+      port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
+        if (m.type !== "start") return;
+        const chat = await history.getChat(m.chatId);
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
+        chat.messages.push(assistant); await history.saveChat(chat);
+        finish = async (ok = true) => {
+          if (ok) {
+            assistant.content = "Done"; assistant.status = "complete";
+          } else {
+            assistant.status = "error"; assistant.error = "Failed.";
+          }
+          chat.updatedAt++;
+          await history.saveChat(chat);
+          port.onMessage.emit(ok ? { type: "done", chatId: chat.id } : { type: "error", error: "Failed." });
+        };
+      }) }; return port;
+    };
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("reasoningEffort").disabled).toBe(false));
+    expect($("reasoningEffort").value).toBe("auto");
+
+    await type("First message");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const savedId = (await history.listChats())[0].id;
+    expect((await history.getChat(savedId)).reasoningEffort).toBe("global");
+    await finish(false);
+    await vi.waitFor(() => expect($("retry").hidden).toBe(false));
+
+    finish = undefined;
+    $("retry").click();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    expect((await history.getChat(savedId)).reasoningEffort).toBe("global");
+    await finish(true);
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+
+    // Global Options changes still apply live to the saved chat.
+    chrome.storage.onChanged.emit({ chatReasoningEffort: { newValue: "high" } }, "local");
+    expect($("reasoningEffort").value).toBe("high");
+    expect($("reasoningControl").dataset.active).toBe("true");
+
+    // Reopening from history still inherits the updated global setting.
+    $("newChat").click();
+    $("toggleHistory").click();
+    await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
+    $("chatList").querySelector(".chat-title").click();
+    await vi.waitFor(() => expect($("messages").querySelectorAll("article")).toHaveLength(2));
+    expect($("reasoningEffort").value).toBe("high");
+    expect((await history.getChat(savedId)).reasoningEffort).toBe("global");
+  });
 });

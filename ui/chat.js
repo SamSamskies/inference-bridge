@@ -819,7 +819,7 @@ $("composer").addEventListener("submit", (event) => {
     const chat = structuredClone(current);
     chat.model = readModelValue();
     chat.imageOutput = current.imageOutput === true;
-    chat.reasoningEffort = resolveBuiltInChatReasoningEffort(current.reasoningEffort, globalReasoningEffort);
+    chat.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
     const content = attachments.length ? [
       ...(text ? [{ type: "text", text }] : []),
       ...attachments.map(({ mediaType, data }) => ({ type: "image", mediaType, data })),
@@ -855,7 +855,7 @@ retryButton.addEventListener("click", () => {
       if (chat.messages.at(-1)?.role === "assistant") chat.messages.pop();
       chat.model = readModelValue();
       chat.imageOutput = current.imageOutput === true;
-      chat.reasoningEffort = resolveBuiltInChatReasoningEffort(current.reasoningEffort, globalReasoningEffort);
+      chat.reasoningEffort = normalizeBuiltInChatReasoningEffort(current.reasoningEffort);
       await storeCurrent(chat); current = chat;
       submitting = false; await beginResponse(chat); $("prompt").focus();
     } finally { submitting = false; updateControls(); }
