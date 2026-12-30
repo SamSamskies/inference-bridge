@@ -4,7 +4,7 @@ import {
   CHAT_HISTORY_SYNC_CHANNEL,
 } from "../src/chat-history.js";
 import { IMAGE_MEDIA_TYPES, rawImageBase64 } from "../src/image-parts.js";
-import { ON_DEVICE_PROVIDER_ID } from "../src/prompt-api-core.js";
+import { ON_DEVICE_MODEL_ID, ON_DEVICE_PROVIDER_ID } from "../src/prompt-api-core.js";
 import { UNKNOWN_MODEL_CAPABILITIES } from "../src/providers/model-capabilities.js";
 import { renderMarkdown } from "./chat-markdown.js";
 import { createChatActionsMenu } from "./chat-actions-menu.js";
@@ -217,6 +217,16 @@ function generatedImageElement(part, index, total) {
   return figure;
 }
 
+function formatAssistantModel(model) {
+  if (typeof model !== "string") return null;
+  const trimmed = model.trim();
+  if (!trimmed) return null;
+  if (trimmed === ON_DEVICE_MODEL_ID) {
+    return { text: "On-device", title: "Browser-chosen on-device model" };
+  }
+  return { text: trimmed };
+}
+
 function renderMessages() {
   $("empty").hidden = current.messages.length > 0;
   $("messages").replaceChildren();
@@ -225,7 +235,27 @@ function renderMessages() {
     article.className = `message ${message.role === "user" ? "user" : "assistant"}`;
     const role = document.createElement("h2");
     role.className = "role";
-    role.textContent = message.role === "user" ? "You" : "Assistant";
+    if (message.role === "user") {
+      role.textContent = "You";
+    } else {
+      const modelInfo = formatAssistantModel(message.model);
+      if (!modelInfo) {
+        role.textContent = "Assistant";
+      } else {
+        const label = document.createElement("span");
+        label.className = "role-label";
+        label.textContent = "Assistant";
+        const separator = document.createElement("span");
+        separator.className = "role-separator";
+        separator.setAttribute("aria-hidden", "true");
+        separator.textContent = "·";
+        const model = document.createElement("span");
+        model.className = "message-model";
+        model.textContent = modelInfo.text;
+        if (modelInfo.title) model.title = modelInfo.title;
+        role.append(label, " ", separator, " ", model);
+      }
+    }
     article.append(role);
     if (message.reasoning) {
       const details = document.createElement("details");
@@ -429,6 +459,7 @@ function patchRemoteStreamingView(previous, next) {
   const prevTip = previous.at(-1);
   if (tip?.role !== "assistant" || tip.status !== "streaming") return false;
   if (prevTip?.role !== "assistant" || prevTip.status !== "streaming") return false;
+  if ((prevTip.model || "") !== (tip.model || "")) return false;
   for (let i = 0; i < next.length - 1; i++) {
     if (previous[i].role !== next[i].role) return false;
     if (!sameMessageContent(previous[i].content, next[i].content)) return false;
@@ -634,7 +665,8 @@ async function beginResponse(chat) {
   const port = chrome.runtime.connect({ name: "bridge-chat" });
   const task = { chatId: chat.id, port, timer: null, ended: false, chat };
   run = task;
-  const assistant = { role: "assistant", content: "", status: "streaming" };
+  const model = typeof chat.model === "string" ? chat.model.trim() : "";
+  const assistant = { role: "assistant", content: "", status: "streaming", ...(model ? { model } : {}) };
   chat.messages.push(assistant);
   renderMessages(); updateControls();
   let frame;

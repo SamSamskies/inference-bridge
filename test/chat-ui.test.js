@@ -42,7 +42,7 @@ beforeEach(async () => {
       port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
         if (m.type !== "start") return;
         const chat = await history.getChat(m.chatId);
-        const assistant = { role: "assistant", content: "", status: "streaming" };
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
         chat.messages.push(assistant); await history.saveChat(chat);
         port.onMessage.emit({ type: "delta", content: "Streamed **answer**" });
         finish = async () => {
@@ -225,7 +225,7 @@ describe("chat interface", () => {
       port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
         if (m.type !== "start") return;
         const chat = await history.getChat(m.chatId);
-        const assistant = { role: "assistant", content: "", status: "streaming" };
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
         chat.messages.push(assistant); await history.saveChat(chat);
         finish = async (ok = true) => {
           if (ok) {
@@ -348,7 +348,7 @@ describe("chat interface", () => {
       port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
         if (m.type !== "start") return;
         const chat = await history.getChat(m.chatId);
-        const assistant = { role: "assistant", content: "", status: "streaming" };
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
         chat.messages.push(assistant); await history.saveChat(chat);
         port.onMessage.emit({ type: "reasoning_delta", content: "Plan step one" });
         finish = async () => {
@@ -454,7 +454,7 @@ describe("chat interface", () => {
       port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
         if (m.type !== "start") return;
         const chat = await history.getChat(m.chatId);
-        const assistant = { role: "assistant", content: "", status: "streaming" };
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
         chat.messages.push(assistant); await history.saveChat(chat);
         finish = async () => {
           assistant.status = "error"; assistant.error = "Background failed."; chat.updatedAt++;
@@ -909,7 +909,7 @@ describe("chat interface", () => {
       port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
         if (m.type !== "start") return;
         const chat = await history.getChat(m.chatId);
-        const assistant = { role: "assistant", content: "", status: "streaming" };
+        const assistant = { role: "assistant", content: "", status: "streaming", ...(chat.model ? { model: chat.model } : {}) };
         chat.messages.push(assistant); await history.saveChat(chat);
         finish = async () => {
           assistant.content = content;
@@ -1066,5 +1066,124 @@ describe("chat interface", () => {
     $("imageOutput").click();
     await vi.waitFor(() => expect($(controlId).value).toBe(defaultModel));
     expect($("imageOutput").getAttribute("aria-pressed")).toBe("false");
+  });
+  it("shows the requested model while streaming and updates to the resolved router model", async () => {
+    chrome.runtime.sendMessage.mockClear().mockImplementation(async (message) => {
+      if (message.type === "list-providers") return {
+        providers: [{ id: "openrouter", label: "OpenRouter", requiresApiKey: true, hasApiKey: true, defaultModel: "openrouter/auto", hostedTools: [] }],
+      };
+      if (message.type === "chat-config") return { defaultProviderId: "openrouter" };
+      if (message.type === "list-models") return { ok: true, models: [{ id: "openrouter/auto" }], defaultModel: "openrouter/auto" };
+      return { ok: true };
+    });
+    chrome.runtime.connect = () => {
+      port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
+        if (m.type !== "start") return;
+        const chat = await history.getChat(m.chatId);
+        const assistant = { role: "assistant", content: "", status: "streaming", model: chat.model };
+        chat.messages.push(assistant); await history.saveChat(chat);
+        port.onMessage.emit({ type: "delta", content: "Routed" });
+        finish = async () => {
+          assistant.content = "Routed answer";
+          assistant.status = "complete";
+          assistant.model = "anthropic/claude-sonnet-5-5";
+          chat.updatedAt++;
+          await history.saveChat(chat);
+          port.onMessage.emit({ type: "done", chatId: chat.id });
+        };
+      }) }; return port;
+    };
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("modelInput").value).toBe("openrouter/auto"));
+    await type("Route me");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    const streamingRole = $("messages").lastElementChild.querySelector(".role");
+    expect(streamingRole.textContent).toBe("Assistant · openrouter/auto");
+    expect(streamingRole.querySelector(".role-separator")?.getAttribute("aria-hidden")).toBe("true");
+    expect(streamingRole.querySelector(".message-model")?.textContent).toBe("openrouter/auto");
+    await finish();
+    await vi.waitFor(() => expect($("messages").lastElementChild.querySelector(".message-model")?.textContent).toBe("anthropic/claude-sonnet-5-5"));
+    expect($("messages").lastElementChild.querySelector(".role").textContent).toBe("Assistant · anthropic/claude-sonnet-5-5");
+  });
+  it("shows each turn's model in multi-model threads and preserves them after reopening history", async () => {
+    const saved = history.newChat("gemini", "gemini-helium");
+    saved.title = "Image then follow-up";
+    saved.messages.push(
+      { role: "user", content: "Draw a lighthouse" },
+      { role: "assistant", content: [{ type: "image", mediaType: "image/png", data: "aGVsbG8=" }], status: "complete", model: "gemini-nano-banana-3" },
+      { role: "user", content: "Describe it" },
+      { role: "assistant", content: "A coastal lighthouse.", status: "complete", model: "gemini-helium" },
+    );
+    await history.saveChat(saved);
+    await history.setChatPreference("activeChatId", saved.id);
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("messages").querySelectorAll("article")).toHaveLength(4));
+    const models = () => [...$("messages").querySelectorAll("article.assistant .message-model")].map((el) => el.textContent);
+    expect(models()).toEqual(["gemini-nano-banana-3", "gemini-helium"]);
+
+    $("newChat").click();
+    expect($("messages").children).toHaveLength(0);
+    $("toggleHistory").click();
+    await vi.waitFor(() => expect($("chatList").querySelector(".chat-title")).not.toBeNull());
+    $("chatList").querySelector(".chat-title").click();
+    await vi.waitFor(() => expect($("messages").querySelectorAll("article")).toHaveLength(4));
+    expect(models()).toEqual(["gemini-nano-banana-3", "gemini-helium"]);
+  });
+  it("renders a friendly label for on-device responses and omits metadata for user or legacy messages", async () => {
+    const saved = history.newChat("openai", "saved-model");
+    saved.messages.push(
+      { role: "user", content: "Hi" },
+      { role: "assistant", content: "Local reply", status: "complete", model: "on-device" },
+      { role: "user", content: "Older message" },
+      { role: "assistant", content: "No model field", status: "complete" },
+      { role: "assistant", content: "Blank model field", status: "complete", model: "   " },
+    );
+    await history.saveChat(saved);
+    await history.setChatPreference("activeChatId", saved.id);
+    document.documentElement.innerHTML = readFileSync("ui/chat.html", "utf8");
+    vi.resetModules(); await import("../ui/chat.js");
+    await vi.waitFor(() => expect($("messages").querySelectorAll("article")).toHaveLength(5));
+    const articles = [...$("messages").querySelectorAll("article")];
+    expect(articles[0].querySelector(".role").textContent).toBe("You");
+    expect(articles[0].querySelector(".message-model")).toBeNull();
+    expect(articles[0].querySelector(".role-separator")).toBeNull();
+
+    expect(articles[1].querySelector(".role").textContent).toBe("Assistant · On-device");
+    expect(articles[1].querySelector(".message-model").title).toBe("Browser-chosen on-device model");
+
+    for (const index of [3, 4]) {
+      expect(articles[index].querySelector(".role").textContent).toBe("Assistant");
+      expect(articles[index].querySelector(".message-model")).toBeNull();
+      expect(articles[index].querySelector(".role-separator")).toBeNull();
+    }
+  });
+  it.each(["stopped", "error"])("keeps the seeded model visible on %s assistant turns", async (status) => {
+    const error = status === "error" ? "Provider failed." : "Response stopped.";
+    chrome.runtime.connect = () => {
+      port = { onMessage: event(), onDisconnect: event(), disconnect: vi.fn(), postMessage: vi.fn(async (m) => {
+        if (m.type !== "start") return;
+        const chat = await history.getChat(m.chatId);
+        const assistant = { role: "assistant", content: "Partial", status: "streaming", model: chat.model };
+        chat.messages.push(assistant); await history.saveChat(chat);
+        finish = async () => {
+          assistant.status = status;
+          assistant.error = error;
+          chat.updatedAt++;
+          await history.saveChat(chat);
+          port.onMessage.emit({ type: "error", error });
+        };
+      }) }; return port;
+    };
+    await type("Stop or fail");
+    await submit();
+    await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+    await finish();
+    await vi.waitFor(() => expect($("stop").hidden).toBe(true));
+    const article = $("messages").lastElementChild;
+    expect(article.querySelector(".message-model")?.textContent).toBe("saved-model");
+    expect(article.querySelector(".message-note")?.textContent).toContain(error);
   });
 });

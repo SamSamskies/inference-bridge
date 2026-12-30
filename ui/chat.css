@@ -36,7 +36,9 @@ select option { background: var(--bg); color: var(--ink); }
 .empty h2 { font-size: clamp(24px, 6vw, 32px); line-height: 1.2; letter-spacing: -.04em; font-weight: 600; margin: 0; }
 .empty p { color: var(--muted); margin: 0; }
 .message { margin-block-end: 28px; min-inline-size: 0; overflow-wrap: anywhere; }
-.message .role { margin: 0 0 8px; color: var(--muted); font-weight: 600; font-size: 1rem; }
+.message .role { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; margin: 0 0 8px; color: var(--muted); font-weight: 600; font-size: 1rem; line-height: 1.35; }
+.message .role-separator { font-weight: 400; user-select: none; }
+.message .message-model { font-weight: 400; font-size: .875rem; min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
 .message.user { margin-inline-start: 22px; background: var(--surface); border-radius: 18px 18px 4px 18px; padding: 12px 16px; }
 .user .message-body { white-space: pre-wrap; }
 .message-body > :first-child { margin-block-start: 0; }
