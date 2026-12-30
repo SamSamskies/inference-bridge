@@ -533,6 +533,7 @@ const EXPECTED_GUIDE_IMAGE_OUTPUT = Object.freeze({
   "/providers/google-ai-studio/": "Output: gemini-nano-banana-3",
   "/providers/openai/": "Output: Curated GPT-6 models",
   "/providers/openrouter/": "Output: Catalog-gated",
+  "/providers/payperq/": "Output: Catalog-gated",
 });
 
 for (const route of Object.values(PROVIDER_GUIDES)) {

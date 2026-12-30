@@ -139,8 +139,8 @@ const PROVIDER_PRESENTATION = Object.freeze({
     auth: "PayPerQ API key",
     catalogNote: "Live /v1/models catalog",
     imageInput: "Catalog-gated",
-    imageOutput: "No",
-    pills: ["Chat", "Vision", "Tools", "Web search", "Decisions", "Speech"],
+    imageOutput: "Catalog-gated",
+    pills: ["Chat", "Vision", "Tools", "Image output", "Web search", "Decisions", "Speech"],
   },
   "openai-compatible": {
     name: "OpenAI-compatible",

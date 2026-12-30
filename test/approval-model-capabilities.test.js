@@ -45,7 +45,12 @@ const cases = [
   ["PPQ unknown model", "ppq", "cap/unknown", { imageInput: true }, true],
   ["PPQ missing metadata", "ppq", "cap/missing", { imageInput: true }, true],
   ["PPQ discovery failure", "ppq", "cap/network-error", { imageInput: true }, true],
-  ["PPQ image output unsupported", "ppq", "cap/both", { imageOutput: true }, true],
+  ["PPQ images both ways", "ppq", "cap/both", { imageInput: true, imageOutput: true }, false],
+  ["PPQ image output only", "ppq", "cap/output-only", { imageOutput: true }, false],
+  ["PPQ output without image input", "ppq", "cap/output-only", { imageInput: true, imageOutput: true }, true],
+  ["PPQ text-only image output", "ppq", "cap/vision", { imageOutput: true }, true],
+  ["PPQ missing metadata image output", "ppq", "cap/missing", { imageOutput: true }, true],
+  ["PPQ discovery failure image output", "ppq", "cap/network-error", { imageOutput: true }, true],
   ["OpenAI image output", "openai", "gpt-6-luna", { imageOutput: true }, false],
   ["OpenAI unknown image output", "openai", "unverified-model", { imageOutput: true }, true],
   ["Gemini verified model", "gemini", "gemini-3.8-flash", { imageInput: true }, false],
@@ -181,6 +186,43 @@ describe("approval UI and permissions share model capability results", () => {
       "google/gemini-2.5-flash-image",
       "openrouter/auto",
       "openrouter/auto-beta",
+    ]);
+  });
+
+  it("scopes PPQ image-output list-models results and preserves auto and router models", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      data: [
+        { id: "auto", type: "chat" },
+        { id: "google/gemini-nano-banana-3", type: "chat", architecture: { input_modalities: ["image", "text"], output_modalities: ["image", "text"] } },
+        { id: "image-only", type: "chat", architecture: { input_modalities: ["text"], output_modalities: ["image"] } },
+        { id: "anthropic/claude-sonnet-5.5", type: "chat", architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] } },
+        { id: "router/latest", type: "chat", architecture: { tokenizer: "Router", input_modalities: ["text", "image"], output_modalities: ["text", "image"] } },
+      ],
+    })));
+
+    const chatList = await chrome.runtime.sendMessage({
+      type: "list-models",
+      providerId: "ppq",
+      method: "chat",
+    });
+    expect(chatList.ok).toBe(true);
+    expect(chatList.models.map((m) => m.id)).toEqual([
+      "anthropic/claude-sonnet-5.5",
+      "auto",
+      "router/latest",
+    ]);
+
+    const imageList = await chrome.runtime.sendMessage({
+      type: "list-models",
+      providerId: "ppq",
+      method: "chat",
+      imageOutput: true,
+    });
+    expect(imageList.ok).toBe(true);
+    expect(imageList.models.map((m) => m.id)).toEqual([
+      "google/gemini-nano-banana-3",
+      "image-only",
+      "router/latest",
     ]);
   });
 

@@ -20,23 +20,33 @@ const sse = (...events) => new Response(events.map((e) => `data: ${JSON.stringif
 const chatResponse = () => sse({ model: "resolved-model", choices: [{ delta: { content: "Hello", reasoning_content: "Thinking" } }], usage: { prompt_tokens: 2, completion_tokens: 3 } });
 
 describe("PPQ chat catalog", () => {
-  it("uses public discovery, sorts/deduplicates aliases, and keeps non-chat methods separate", async () => {
+  it("uses public discovery, sorts/deduplicates aliases, scopes image-output models, and keeps non-chat methods separate", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [
       { id: "z/model", type: "chat", name: "Z model", architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] } },
       { id: "auto", type: "chat", name: "Auto" }, { id: "auto", name: "Auto" },
       { id: "typesafe/jev-1.13", type: "decisions" }, { id: "~typesafe/jev-latest" },
       { id: "nova-3", type: "transcription" }, { id: "deepgram_aura_2", type: "tts" },
+      { id: "google/gemini-nano-banana-3", type: "chat", name: "Nano Banana 3", architecture: { input_modalities: ["image", "text"], output_modalities: ["image", "text"] } },
+      { id: "router/latest", type: "chat", name: "Router Latest", architecture: { tokenizer: "Router", input_modalities: ["text", "image"], output_modalities: ["text", "image"] } },
       { id: "image-only", architecture: { output_modalities: ["image"] } },
       { id: "model:online" }, { id: "" }, {}, null,
     ] })));
     const signal = new AbortController().signal;
     expect(await listModels({ signal, apiKey: "must-not-send" })).toEqual([
       { id: "auto", label: "Auto" },
+      { id: "router/latest", label: "Router Latest", inputModalities: ["text", "image"], outputModalities: ["text", "image"] },
       { id: "z/model", label: "Z model", inputModalities: ["text", "image"], outputModalities: ["text"] },
     ]);
     expect(fetch).toHaveBeenCalledExactlyOnceWith("https://api.ppq.ai/v1/models", { signal });
+    expect(await listModels({ signal, imageOutput: true })).toEqual([
+      { id: "google/gemini-nano-banana-3", label: "Nano Banana 3", inputModalities: ["image", "text"], outputModalities: ["image", "text"] },
+      { id: "image-only", outputModalities: ["image"] },
+      { id: "router/latest", label: "Router Latest", inputModalities: ["text", "image"], outputModalities: ["text", "image"] },
+    ]);
     expect(await provider.getModelCapabilities({ model: "z/model" })).toEqual({ imageInput: true, imageOutput: false });
-    expect(await provider.getModelCapabilities({ model: "auto" })).toEqual({ imageInput: null, imageOutput: false });
+    expect(await provider.getModelCapabilities({ model: "auto" })).toEqual({ imageInput: null, imageOutput: null });
+    expect(await provider.getModelCapabilities({ model: "google/gemini-nano-banana-3" })).toEqual({ imageInput: true, imageOutput: true });
+    expect(await provider.getModelCapabilities({ model: "image-only" })).toEqual({ imageInput: null, imageOutput: true });
   });
 
   it.each([
@@ -52,16 +62,16 @@ describe("PPQ chat catalog", () => {
     expect((await provider.streamChat(args({ model: "manual-alias" }))).message.content).toBe("Hello");
   });
 
-  it("expires vision proof and fails closed after a failed refresh", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [{ id: "vision", architecture: { input_modalities: ["image"] } }] })));
+  it("expires vision and image-output proof and fails closed after a failed refresh", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [{ id: "vision", architecture: { input_modalities: ["image"], output_modalities: ["image", "text"] } }] })));
     const now = Date.now();
     const date = vi.spyOn(Date, "now").mockReturnValue(now);
-    expect((await provider.getModelCapabilities({ model: "vision" })).imageInput).toBe(true);
+    expect(await provider.getModelCapabilities({ model: "vision" })).toEqual({ imageInput: true, imageOutput: true });
     date.mockReturnValue(now + 60_001);
     fetch.mockRejectedValue(new TypeError("network"));
     await expect(provider.getModelCapabilities({ model: "vision" })).rejects.toMatchObject({ code: "unavailable" });
     fetch.mockResolvedValue(Response.json({ data: [] }));
-    expect((await provider.getModelCapabilities({ model: "vision" })).imageInput).toBe(null);
+    expect(await provider.getModelCapabilities({ model: "vision" })).toEqual({ imageInput: null, imageOutput: null });
   });
 
   it("aborts before discovery and while reading catalog JSON", async () => {
@@ -129,11 +139,125 @@ describe("PPQ chat transport and tools", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("requires an explicit key and rejects image output without a provider call", async () => {
-    vi.stubGlobal("fetch", vi.fn());
+  it("requires an explicit key before any network call and rejects unverified image output before chat", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      data: [
+        { id: "auto", type: "chat" },
+        { id: "text-only", type: "chat", architecture: { input_modalities: ["text"], output_modalities: ["text"] } },
+      ],
+    })));
     await expect(provider.streamChat(args({ apiKey: undefined }))).rejects.toMatchObject({ code: "unavailable" });
-    await expect(provider.streamChat(args({ output: { images: true } }))).rejects.toMatchObject({ code: "unavailable" });
     expect(fetch).not.toHaveBeenCalled();
+    await expect(provider.streamChat(args({ model: "auto", output: { images: true } }))).rejects.toMatchObject({ code: "unavailable" });
+    await expect(provider.streamChat(args({ model: "text-only", output: { images: true } }))).rejects.toMatchObject({ code: "unavailable" });
+    await expect(provider.streamChat(args({ model: "unknown", output: { images: true } }))).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe("https://api.ppq.ai/v1/models");
+  });
+
+  it("sends modalities, extracts streamed images, and replays assistant images on follow-up turns", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const dataUrl = `data:image/png;base64,${png}`;
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith("/models")) {
+        return Response.json({
+          data: [
+            {
+              id: "google/gemini-nano-banana-3",
+              type: "chat",
+              architecture: { input_modalities: ["image", "text"], output_modalities: ["image", "text"] },
+            },
+          ],
+        });
+      }
+      return sse(
+        { model: "google/gemini-nano-banana-3", choices: [{ delta: { content: "Here it is" } }] },
+        { choices: [{ delta: { images: [{ type: "image_url", image_url: { url: dataUrl } }] } }] },
+        { choices: [{ message: { images: [{ type: "image_url", image_url: { url: dataUrl } }] } }] },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onDelta = vi.fn();
+    const first = await provider.streamChat(args({
+      model: "google/gemini-nano-banana-3",
+      output: { images: true },
+      onDelta,
+    }));
+    const [chatUrl, firstInit] = fetchMock.mock.calls[1];
+    expect(chatUrl).toBe("https://api.ppq.ai/chat/completions");
+    expect(JSON.parse(firstInit.body).modalities).toEqual(["image", "text"]);
+    expect(onDelta).toHaveBeenCalledWith("Here it is");
+    expect(first.message.content).toEqual([
+      { type: "text", text: "Here it is" },
+      { type: "image", mediaType: "image/png", data: png },
+    ]);
+
+    await provider.streamChat(args({
+      model: "google/gemini-nano-banana-3",
+      output: { images: true },
+      messages: [
+        { role: "user", content: "Draw a red dot" },
+        first.message,
+        { role: "user", content: "Make it blue" },
+      ],
+    }));
+    const followUpBody = JSON.parse(fetchMock.mock.calls[2][1].body);
+    expect(followUpBody.modalities).toEqual(["image", "text"]);
+    expect(followUpBody.messages[1]).toEqual({ role: "assistant", content: "Here it is" });
+    expect(followUpBody.messages[2].role).toBe("user");
+    expect(followUpBody.messages[2].content).toEqual([
+      { type: "text", text: "Generated image from the previous assistant turn:\n" },
+      { type: "image_url", image_url: { url: dataUrl } },
+      { type: "text", text: "Make it blue" },
+    ]);
+  });
+
+  it("sends image-only modalities, omits modalities for plain chat, and enforces combined image input/output", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const dataUrl = `data:image/png;base64,${png}`;
+    const fetchMock = vi.fn(async (url) => {
+      if (String(url).endsWith("/models")) {
+        return Response.json({
+          data: [
+            {
+              id: "image-only",
+              type: "chat",
+              architecture: { input_modalities: ["text"], output_modalities: ["image"] },
+            },
+          ],
+        });
+      }
+      return sse(
+        { choices: [{ delta: { content: "Hi" } }] },
+        { choices: [{ delta: { images: [{ type: "image_url", image_url: { url: dataUrl } }] } }] },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const imageResult = await provider.streamChat(args({ model: "image-only", output: { images: true } }));
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).modalities).toEqual(["image"]);
+    expect(imageResult.message.content).toEqual([
+      { type: "text", text: "Hi" },
+      { type: "image", mediaType: "image/png", data: png },
+    ]);
+
+    const plainResult = await provider.streamChat(args({ model: "image-only" }));
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body)).not.toHaveProperty("modalities");
+    expect(plainResult.message.content).toBe("Hi");
+
+    await expect(provider.streamChat(args({
+      model: "image-only",
+      messages: [{ role: "user", content: [{ type: "image", mediaType: "image/png", data: png }] }],
+      output: { images: true },
+    }))).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("fails closed for image output when catalog discovery fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("network"); }));
+    await expect(provider.streamChat(args({ model: "google/gemini-nano-banana-3", output: { images: true } }))).rejects.toMatchObject({ code: "unavailable" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toBe("https://api.ppq.ai/v1/models");
   });
 
   it("maps verified vision input and blocks unknown vision models", async () => {
