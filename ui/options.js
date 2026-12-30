@@ -57,6 +57,7 @@ import {
 } from "../src/activity-log.js";
 import {
   filterActivityEntries,
+  formatActivityDateTimeAttr,
   formatActivityMethod,
   formatActivityOutcome,
   formatActivityTimestamp,
@@ -505,11 +506,15 @@ function renderActivityLogRows() {
       item.append(meta);
     }
 
-    const time = document.createElement("time");
-    time.className = "activity-time";
-    time.dateTime = new Date(entry.timestamp).toISOString();
-    time.textContent = formatActivityTimestamp(entry.timestamp);
-    item.append(time);
+    const formattedTime = formatActivityTimestamp(entry.timestamp);
+    if (formattedTime) {
+      const time = document.createElement("time");
+      time.className = "activity-time";
+      const isoTime = formatActivityDateTimeAttr(entry.timestamp);
+      if (isoTime) time.dateTime = isoTime;
+      time.textContent = formattedTime;
+      item.append(time);
+    }
 
     li.append(item);
     activityLogEl.append(li);
@@ -523,22 +528,29 @@ async function renderActivityLog() {
   } catch {
     activityEntries = [];
   }
-  const previousOrigin = activityOriginFilter.value;
-  const origins = listActivityOrigins(activityEntries);
-  activityOriginFilter.replaceChildren();
-  const allOption = document.createElement("option");
-  allOption.value = "";
-  allOption.textContent = "All sites";
-  activityOriginFilter.append(allOption);
-  for (const origin of origins) {
-    const option = document.createElement("option");
-    option.value = origin;
-    option.textContent = origin;
-    activityOriginFilter.append(option);
+  try {
+    const previousOrigin = activityOriginFilter.value;
+    const origins = listActivityOrigins(activityEntries);
+    activityOriginFilter.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "All sites";
+    activityOriginFilter.append(allOption);
+    for (const origin of origins) {
+      const option = document.createElement("option");
+      option.value = origin;
+      option.textContent = origin;
+      activityOriginFilter.append(option);
+    }
+    activityOriginFilter.value = origins.includes(previousOrigin) ? previousOrigin : "";
+    clearActivityButton.disabled = activityEntries.length === 0;
+    renderActivityLogRows();
+  } catch {
+    activityLogEl.replaceChildren();
+    activityLogEl.hidden = true;
+    activityLogEmpty.textContent = "Could not display recent activity.";
+    activityLogEmpty.hidden = false;
   }
-  activityOriginFilter.value = origins.includes(previousOrigin) ? previousOrigin : "";
-  clearActivityButton.disabled = activityEntries.length === 0;
-  renderActivityLogRows();
 }
 
 /**

@@ -6,10 +6,13 @@
 
 import { ensureTrustedStorageAccess } from "./storage-access.js";
 import { SettingsStorageError } from "./storage-errors.js";
+import { isValidOrigin } from "./validate.js";
 
 export const ACTIVITY_LOG_STORAGE_KEY = "activityLog";
 export const ACTIVITY_LOG_LOCK = "inference-bridge:activity-log";
 export const MAX_ACTIVITY_LOG_ENTRIES = 100;
+export const MAX_ACTIVITY_TIMESTAMP = 8_640_000_000_000_000;
+export const MAX_ACTIVITY_ORIGIN_LENGTH = 512;
 
 const ACTIVITY_METHODS = new Set(["chat", "decide", "transcribe", "synthesize"]);
 const ACTIVITY_OUTCOMES = new Set(["ok", "error", "aborted", "denied"]);
@@ -106,12 +109,12 @@ export function normalizeActivityEntry(raw) {
   const rawOrigin = typeof source.origin === "string" ? source.origin.trim() : "";
   if (
     !rawOrigin ||
-    rawOrigin === "null" ||
-    rawOrigin.startsWith("file:")
+    rawOrigin.length > MAX_ACTIVITY_ORIGIN_LENGTH ||
+    !isValidOrigin(rawOrigin)
   ) {
     return null;
   }
-  const origin = rawOrigin.slice(0, 256);
+  const origin = rawOrigin;
 
   const method = source.method;
   if (typeof method !== "string" || !ACTIVITY_METHODS.has(method)) {
@@ -124,7 +127,12 @@ export function normalizeActivityEntry(raw) {
   }
 
   const timestamp = source.timestamp;
-  if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp < 0) {
+  if (
+    typeof timestamp !== "number" ||
+    !Number.isFinite(timestamp) ||
+    timestamp < 0 ||
+    timestamp > MAX_ACTIVITY_TIMESTAMP
+  ) {
     return null;
   }
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installChromeMock } from "./helpers/chrome-mock.js";
 import { ACTIVITY_LOG_STORAGE_KEY, appendActivityEntry } from "../src/activity-log.js";
+import { formatActivityDateTimeAttr, formatActivityTimestamp } from "../ui/activity.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -125,5 +126,34 @@ describe("Options Activity tab", () => {
       expect($("clearActivity").disabled).toBe(true);
       expect($("activityStatus").textContent).toBe("Activity cleared.");
     });
+  });
+
+  it("handles out-of-range timestamps without breaking Options load", async () => {
+    expect(formatActivityDateTimeAttr(1e20)).toBe("");
+    expect(formatActivityTimestamp(1e20)).toBe("");
+
+    await mountOptions({
+      entries: [
+        {
+          id: "bad-ts",
+          timestamp: 1e20,
+          origin: "https://broken.example",
+          method: "chat",
+          outcome: "ok",
+        },
+        {
+          id: "valid-ts",
+          timestamp: Date.now(),
+          origin: "https://valid.example",
+          method: "chat",
+          outcome: "ok",
+        },
+      ],
+    });
+
+    await vi.waitFor(() => {
+      expect($("activityLog").querySelectorAll("li")).toHaveLength(1);
+    });
+    expect($("activityLog").textContent).toContain("https://valid.example");
   });
 });

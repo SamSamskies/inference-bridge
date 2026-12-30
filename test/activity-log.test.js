@@ -3,6 +3,7 @@ import { installChromeMock } from "./helpers/chrome-mock.js";
 import {
   ACTIVITY_LOG_STORAGE_KEY,
   MAX_ACTIVITY_LOG_ENTRIES,
+  MAX_ACTIVITY_TIMESTAMP,
   appendActivityEntry,
   boundActivityLog,
   clearActivityLog,
@@ -104,10 +105,36 @@ describe("activity log normalization and privacy", () => {
     expect(normalizeActivityEntry({ ...base, origin: "null" })).toBeNull();
     expect(normalizeActivityEntry({ ...base, origin: "file:///etc/passwd" })).toBeNull();
     expect(normalizeActivityEntry({ ...base, origin: "" })).toBeNull();
+    expect(normalizeActivityEntry({ ...base, origin: "https://app.example/path" })).toBeNull();
+    expect(normalizeActivityEntry({ ...base, origin: "not-a-url" })).toBeNull();
     expect(normalizeActivityEntry({ ...base, method: "embeddings" })).toBeNull();
     expect(normalizeActivityEntry({ ...base, outcome: "unknown" })).toBeNull();
     expect(normalizeActivityEntry({ ...base, timestamp: -1 })).toBeNull();
     expect(normalizeActivityEntry({ ...base, timestamp: NaN })).toBeNull();
+    expect(normalizeActivityEntry({ ...base, timestamp: 1e20 })).toBeNull();
+    expect(normalizeActivityEntry({ ...base, timestamp: MAX_ACTIVITY_TIMESTAMP + 1 })).toBeNull();
+    expect(normalizeActivityEntry({ ...base, timestamp: MAX_ACTIVITY_TIMESTAMP })).not.toBeNull();
+  });
+
+  it("preserves valid origins longer than 256 characters and prunes out-of-range timestamps", async () => {
+    const longOrigin = `https://${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}:8443`;
+    expect(longOrigin.length).toBeGreaterThan(256);
+
+    const normalized = normalizeActivityEntry({
+      timestamp: 1000,
+      origin: longOrigin,
+      method: "chat",
+      outcome: "ok",
+    });
+    expect(normalized?.origin).toBe(longOrigin);
+
+    mock.store.set(ACTIVITY_LOG_STORAGE_KEY, [
+      { id: "bad-ts", timestamp: 1e20, origin: "https://app.example", method: "chat", outcome: "ok" },
+      { id: "good-long", timestamp: 2000, origin: longOrigin, method: "chat", outcome: "ok" },
+    ]);
+    const entries = await getActivityLog();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ id: "good-long", origin: longOrigin });
   });
 
   it("keeps only valid non-negative finite usage metrics", () => {

@@ -60,12 +60,26 @@ export function formatActivityUsage(usage) {
 }
 
 /**
+ * Format a millisecond epoch timestamp as an ISO string for <time datetime>.
+ * Returns "" for invalid or out-of-range Date values instead of throwing.
+ * @param {number} timestamp
+ * @returns {string}
+ */
+export function formatActivityDateTimeAttr(timestamp) {
+  if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return "";
+  const date = new Date(timestamp);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : "";
+}
+
+/**
  * Format a millisecond epoch timestamp for compact display.
  * @param {number} timestamp
  * @returns {string}
  */
 export function formatActivityTimestamp(timestamp) {
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp)) return "";
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return "";
   try {
     return new Intl.DateTimeFormat(undefined, {
       month: "short",
@@ -73,9 +87,9 @@ export function formatActivityTimestamp(timestamp) {
       hour: "numeric",
       minute: "2-digit",
       second: "2-digit",
-    }).format(new Date(timestamp));
+    }).format(date);
   } catch {
-    return new Date(timestamp).toISOString();
+    return date.toISOString();
   }
 }
 
