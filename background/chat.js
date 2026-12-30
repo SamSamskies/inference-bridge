@@ -57,7 +57,13 @@ export function connectChat(port) {
       const chat = await getChat(message.chatId);
       if (!chat) throw new Error("Conversation no longer exists. Start a new chat.");
       if (!chat.messages.length || chat.messages.at(-1).role !== "user") throw new Error("Add a message before sending.");
-      const assistant = { role: "assistant", content: "", status: "streaming" };
+      const requestedModel = typeof chat.model === "string" ? chat.model.trim() : "";
+      const assistant = {
+        role: "assistant",
+        content: "",
+        status: "streaming",
+        ...(requestedModel ? { model: requestedModel } : {}),
+      };
       const messages = chat.messages
         .filter((m) => !(m.role === "assistant" && !m.content && m.status !== "complete"))
         .map(({ role, content, reasoning }) => ({ role, content, ...(reasoning ? { reasoning } : {}) }));
@@ -95,7 +101,13 @@ export function connectChat(port) {
           },
         });
         controller.signal.throwIfAborted();
-        Object.assign(assistant, result.message, { status: "complete", model: result.model });
+        const resolvedModel = typeof result.model === "string" && result.model.trim()
+          ? result.model.trim()
+          : requestedModel;
+        Object.assign(assistant, result.message, {
+          status: "complete",
+          ...(resolvedModel ? { model: resolvedModel } : {}),
+        });
       } catch (error) {
         assistant.status = controller.signal.aborted ? "stopped" : "error";
         assistant.error = controller.signal.aborted ? "Response stopped." : error.message;

@@ -69,13 +69,13 @@ describe("first-party chat channel", () => {
     if (action === "abort") p.onMessage.emit({ type: "abort" });
     else if (action === "permission removal") chrome.permissions.onRemoved.emit();
     else p.onDisconnect.emit();
-    await vi.waitFor(async () => expect((await history.getChat(chat.id)).messages.at(-1)).toMatchObject({ content: "Partial", status: "stopped" }));
+    await vi.waitFor(async () => expect((await history.getChat(chat.id)).messages.at(-1)).toMatchObject({ content: "Partial", status: "stopped", model: "vision-model" }));
   });
   it("keeps provider errors with the user message for retry", async () => {
     service.mockRejectedValueOnce(new Error("Model unavailable"));
     const p = port(); const chat = await start(p);
     await vi.waitFor(() => expect(p.messages.at(-1)).toMatchObject({ type: "error", error: "Model unavailable" }));
-    expect((await history.getChat(chat.id)).messages).toMatchObject([{ role: "user" }, { role: "assistant", status: "error", error: "Model unavailable" }]);
+    expect((await history.getChat(chat.id)).messages).toMatchObject([{ role: "user" }, { role: "assistant", status: "error", error: "Model unavailable", model: "vision-model" }]);
   });
   it.each(["", "Partial reply"])("continues after a failed turn without sending error text to the provider (partial: %s)", async (content) => {
     service.mockImplementationOnce(async ({ onDelta }) => {
@@ -154,5 +154,44 @@ describe("first-party chat channel", () => {
       { role: "assistant", content },
       { role: "user", content: "Make it smile" },
     ]);
+  });
+  it("seeds chat.model while streaming, updates to resolved result.model, and falls back when result.model is empty", async () => {
+    let release;
+    service.mockImplementationOnce(() => new Promise((resolve) => {
+      release = () => resolve({ model: "anthropic/claude-sonnet-5-5", message: { role: "assistant", content: "Routed reply" } });
+    }));
+    const chat = history.newChat("openrouter", "openrouter/auto");
+    chat.messages.push({ role: "user", content: "Route this" });
+    await history.saveChat(chat);
+    const first = port();
+    first.onMessage.emit({ type: "start", chatId: chat.id });
+    await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+    expect((await history.getChat(chat.id)).messages.at(-1)).toMatchObject({
+      role: "assistant",
+      status: "streaming",
+      model: "openrouter/auto",
+    });
+    release();
+    await vi.waitFor(() => expect(first.messages.at(-1)?.type).toBe("done"));
+    expect((await history.getChat(chat.id)).messages.at(-1)).toMatchObject({
+      role: "assistant",
+      status: "complete",
+      content: "Routed reply",
+      model: "anthropic/claude-sonnet-5-5",
+    });
+
+    service.mockImplementationOnce(async () => ({ model: "   ", message: { role: "assistant", content: "Fallback reply" } }));
+    const saved = await history.getChat(chat.id);
+    saved.messages.push({ role: "user", content: "Next turn" });
+    await history.saveChat(saved);
+    const second = port();
+    second.onMessage.emit({ type: "start", chatId: chat.id });
+    await vi.waitFor(() => expect(second.messages.at(-1)?.type).toBe("done"));
+    expect((await history.getChat(chat.id)).messages.at(-1)).toMatchObject({
+      role: "assistant",
+      status: "complete",
+      content: "Fallback reply",
+      model: "openrouter/auto",
+    });
   });
 });
