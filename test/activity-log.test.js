@@ -222,7 +222,11 @@ describe("activity log bounding and persistence", () => {
     expect(warn).toHaveBeenCalled();
 
     vi.spyOn(chrome.storage.local, "remove").mockRejectedValueOnce(new Error("disk error"));
-    await expect(clearActivityLog()).rejects.toBeInstanceOf(SettingsStorageError);
+    const clearError = await clearActivityLog().catch((error) => error);
+    expect(clearError).toBeInstanceOf(SettingsStorageError);
+    expect(clearError.code).toBe("unavailable");
+    expect(clearError.message).toContain("Could not clear activity log");
+    expect(clearError.message).not.toMatch(/settings or site permissions|disk error/i);
 
     vi.restoreAllMocks();
     await clearActivityLog();

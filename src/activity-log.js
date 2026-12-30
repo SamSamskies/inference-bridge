@@ -262,7 +262,9 @@ export async function clearActivityLog() {
     try {
       await chrome.storage.local.remove(ACTIVITY_LOG_STORAGE_KEY);
     } catch {
-      throw new SettingsStorageError();
+      throw new SettingsStorageError(
+        "Could not clear activity log. Storage may be unavailable; retry the change.",
+      );
     }
   });
 }
