@@ -1029,6 +1029,28 @@ function cleanupBinaryTransfers(entry, reason) {
 }
 
 /**
+ * Send a stream message to the page port, translating synchronous disconnect
+ * errors into an abort so Activity logs record `aborted` instead of `provider_error`.
+ * @param {any} entry
+ * @param {any} message
+ */
+function postStreamMessage(entry, message) {
+  if (!entry?.port) {
+    throw inferenceError("aborted", "Port disconnected");
+  }
+  try {
+    entry.port.postMessage(message);
+  } catch {
+    try {
+      entry.controller.abort();
+    } catch {
+      // ignore
+    }
+    throw inferenceError("aborted", "Port disconnected");
+  }
+}
+
+/**
  * @param {string} code
  * @param {string} message
  */
@@ -1065,7 +1087,7 @@ async function handleDecideStart({
     capable[0];
   if (!preferred)
     throw inferenceError("unavailable", "No provider supports decisions.");
-  port.postMessage({ type: "started", streamId });
+  postStreamMessage(activeStreams.get(streamId), { type: "started", streamId });
   const attachmentSummaries = await validateDecisionImages(request.attachments, { signal: controller.signal });
   if (controller.signal.aborted || !activeStreams.has(streamId)) return streamId;
   const permission = await ensureOperationPermission({
@@ -1149,7 +1171,7 @@ async function handleDecideStart({
   assertDecisionMediaSupported(provider, request.attachments, models.find((model) => model.id === permission.model));
   if (controller.signal.aborted || !activeStreams.has(streamId))
     return streamId;
-  entry.port.postMessage({ type: "chunk", chunk: { type: "accepted" } });
+  postStreamMessage(entry, { type: "chunk", chunk: { type: "accepted" } });
   const result = await provider.decide({
     apiKey: settings.apiKeys[provider.id],
     model: permission.model,
@@ -1160,7 +1182,7 @@ async function handleDecideStart({
   });
   if (controller.signal.aborted || !activeStreams.has(streamId))
     return streamId;
-  entry.port.postMessage({ type: "chunk", chunk: { type: "done", ...result } });
+  postStreamMessage(entry, { type: "chunk", chunk: { type: "done", ...result } });
   recordStreamActivity(entry, {
     outcome: "ok",
     model: result.model || permission.model,
@@ -1225,7 +1247,7 @@ async function handleSpeechStart({
 
   // Source bytes remain in the page. Announce the stream before opening UI so
   // the injector can bind its source and survive approval-phase rebind.
-  port.postMessage({ type: "started", streamId });
+  postStreamMessage(activeStreams.get(streamId), { type: "started", streamId });
   const permission = await ensureSpeechPermission({
     requestId: streamId,
     signal: controller.signal,
@@ -1364,7 +1386,7 @@ async function handleSpeechStart({
     }
   }
 
-  entry.port.postMessage({
+  postStreamMessage(entry, {
     type: "chunk",
     chunk: { type: "accepted" },
   });
@@ -1388,10 +1410,10 @@ async function handleSpeechStart({
       ...(request.language ? { language: request.language } : {}),
       signal: controller.signal,
       onDelta: async (content) => {
-        if (typeof content !== "string" || !content) return;
+        if (controller.signal.aborted || typeof content !== "string" || !content) return;
         emittedDelta = true;
         emitted += content;
-        entry.port.postMessage({
+        postStreamMessage(entry, {
           type: "chunk",
           chunk: { type: "delta", content },
         });
@@ -1404,7 +1426,7 @@ async function handleSpeechStart({
       );
     }
     speechResult = result;
-    entry.port.postMessage({
+    postStreamMessage(entry, {
       type: "chunk",
       chunk: {
         type: "done",
@@ -1470,7 +1492,7 @@ async function handleSpeechStart({
       );
     }
     speechResult = result;
-    entry.port.postMessage({
+    postStreamMessage(entry, {
       type: "chunk",
       chunk: {
         type: "done",
@@ -1593,7 +1615,7 @@ async function handleStart(port, msg, onStreamId) {
     // Acknowledge so the page can attach stream listeners before permission UI.
     // Do not set announced here — wait for started-ack so a disconnect in the
     // delivery gap aborts instead of orphaning an approval the page cannot rebind.
-    port.postMessage({ type: "started", streamId });
+    postStreamMessage(streamEntry, { type: "started", streamId });
 
     const permission = await ensurePermission({
       signal: controller.signal,
@@ -1655,7 +1677,6 @@ async function handleStart(port, msg, onStreamId) {
       providerId: permission.providerId,
       model: permission.model || "",
     });
-    const livePort = entry.port;
 
     const settings = await getSettings();
     const provider = await getProviderAsync(permission.providerId);
@@ -1726,7 +1747,7 @@ async function handleStart(port, msg, onStreamId) {
     });
 
     // SPEC: exactly one accepted chunk after permission/preflight, before provider work.
-    livePort.postMessage({
+    postStreamMessage(entry, {
       type: "chunk",
       chunk: { type: "accepted" },
     });
@@ -1776,7 +1797,7 @@ async function handleStart(port, msg, onStreamId) {
       return streamId;
     }
 
-    entry.port.postMessage({
+    postStreamMessage(entry, {
       type: "chunk",
       chunk: {
         type: "done",
@@ -1794,7 +1815,11 @@ async function handleStart(port, msg, onStreamId) {
     removeActiveStream(streamId);
     return streamId;
   } catch (err) {
-    const code = /** @type {any} */ (err)?.code || "provider_error";
+    const code =
+      /** @type {any} */ (err)?.code ||
+      (controller.signal.aborted || err?.name === "AbortError"
+        ? "aborted"
+        : "provider_error");
     const message = err instanceof Error ? err.message : "Inference failed";
     const outcome =
       code === "permission_denied"

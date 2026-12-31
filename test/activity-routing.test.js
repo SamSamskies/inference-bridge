@@ -4,7 +4,7 @@ import { DEFAULT_ACTION_TITLE } from "../src/action-badge.js";
 
 const origin = "https://app.example";
 const chatRoute = { providerId: "openai", model: "gpt-5-nano" };
-const decideRoute = { providerId: "openai", model: "gpt-5-nano" };
+const decideRoute = { providerId: "openai", model: "gpt-6-luna" };
 const speechRoutes = {
   transcribe: { providerId: "openai", model: "gpt-4o-mini-transcribe" },
   synthesize: { providerId: "openai", model: "tts-1", voice: "alloy" },
@@ -271,8 +271,8 @@ describe("activity tracking and toolbar badge routing", () => {
     vi.stubGlobal("fetch", vi.fn(async (url) => {
       if (url.endsWith("/decisions")) {
         return Response.json({
-          model: "gpt-5-nano",
-          answers: { ok: { type: "noul", noul: 0.8 } },
+          model: "gpt-6-luna",
+          answers: [{ type: "predicate", name: "ok", probability: 0.8 }],
           usage: { input_tokens: 9, output_tokens: 2 },
         });
       }
@@ -311,6 +311,9 @@ describe("activity tracking and toolbar badge routing", () => {
     const entries = await activityLog.getActivityLog();
     const methods = new Set(entries.map((e) => e.method));
     expect(methods).toEqual(new Set(["decide", "transcribe", "synthesize"]));
+    for (const entry of entries) {
+      expect(entry.outcome).toBe("ok");
+    }
     expect(JSON.stringify(entries)).not.toContain("secret state");
     expect(JSON.stringify(entries)).not.toContain("secret transcript");
     expect(JSON.stringify(entries)).not.toContain("secret speech text");
@@ -333,5 +336,95 @@ describe("activity tracking and toolbar badge routing", () => {
       outcome: "aborted",
       errorCode: "aborted",
     });
+  });
+
+  it("logs aborted (not provider_error) when port.postMessage throws synchronously on disconnect", async () => {
+    await storage.grantOriginAlways(origin, chatRoute);
+    await storage.grantOriginOperationAlways(origin, "decide", decideRoute);
+    await storage.grantOriginOperationAlways(origin, "transcribe", speechRoutes.transcribe);
+
+    vi.stubGlobal("fetch", vi.fn(async (url) => {
+      if (url.endsWith("/chat/completions")) {
+        return new Response(
+          'data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n',
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+      if (url.endsWith("/decisions")) {
+        return Response.json({
+          model: "gpt-6-luna",
+          answers: [{ type: "predicate", name: "ok", probability: 0.8 }],
+        });
+      }
+      if (url.endsWith("/audio/transcriptions")) {
+        return Response.json({ text: "hello" });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    }));
+
+    function startThrowingOnDone(request) {
+      let threw = false;
+      const port = {
+        name: "ipa-inference",
+        sender: { tab: { id: 50 } },
+        onMessage: event(),
+        onDisconnect: event(),
+        messages: [],
+        postMessage(message) {
+          if (message.type === "chunk" && message.chunk?.type === "done") {
+            threw = true;
+            throw new Error("Attempting to use a disconnected port object");
+          }
+          this.messages.push(message);
+          if (message.type === "started") {
+            this.streamId = message.streamId;
+            this.onMessage.emit({ type: "started-ack", streamId: this.streamId });
+          }
+          if (message.type === "binary-pull") {
+            this.onMessage.emit({
+              type: "binary-chunk",
+              streamId: this.streamId,
+              sequence: message.sequence,
+              byteLength: 3,
+              done: true,
+              data: btoa(String.fromCharCode(4, 5, 6)),
+            });
+          }
+        },
+      };
+      ports.push(port);
+      chrome.runtime.onConnect.emit(port);
+      port.onMessage.emit({
+        type: "start",
+        origin,
+        pageUrl: `${origin}/`,
+        request,
+      });
+      return { port, didThrow: () => threw };
+    }
+
+    const cases = [
+      { method: "chat", messages: [{ role: "user", content: "hi" }] },
+      { method: "decide", state: "s", questions: { ok: { type: "noul", instructions: "ok?" } } },
+      { method: "transcribe", media: { sourceId: "a1", mediaType: "audio/wav", byteLength: 3 } },
+    ];
+
+    for (const [index, req] of cases.entries()) {
+      const { port, didThrow } = startThrowingOnDone(req);
+      await vi.waitFor(() => expect(didThrow(), JSON.stringify(port.messages)).toBe(true));
+      port.onDisconnect.emit();
+      await vi.waitFor(async () => expect(await activityLog.getActivityLog()).toHaveLength(index + 1));
+    }
+
+    await vi.waitFor(() => expect(chrome.action.setBadgeText).toHaveBeenLastCalledWith({ text: "" }));
+    const entries = await activityLog.getActivityLog();
+    expect(entries).toHaveLength(3);
+    for (const entry of entries) {
+      expect(entry).toMatchObject({
+        outcome: "aborted",
+        errorCode: "aborted",
+      });
+    }
+    expect(new Set(entries.map((e) => e.method))).toEqual(new Set(["chat", "decide", "transcribe"]));
   });
 });
