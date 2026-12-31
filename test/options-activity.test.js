@@ -277,11 +277,16 @@ describe("Options Activity tab", () => {
     });
 
     const actualActivityLog = await vi.importActual("../src/activity-log.js");
+    const getActivityLogMock = vi.fn(async () => {
+      throw new Error("storage unavailable");
+    });
+    const clearActivityLogMock = vi.fn()
+      .mockRejectedValueOnce(new Error("Could not clear activity log. Storage may be unavailable; retry the change."))
+      .mockResolvedValueOnce(undefined);
     vi.doMock("../src/activity-log.js", () => ({
       ...actualActivityLog,
-      getActivityLog: vi.fn(async () => {
-        throw new Error("storage unavailable");
-      }),
+      getActivityLog: getActivityLogMock,
+      clearActivityLog: clearActivityLogMock,
     }));
 
     try {
@@ -292,7 +297,30 @@ describe("Options Activity tab", () => {
       });
       expect($("activityLogEmpty").hidden).toBe(false);
       expect($("activityLog").hidden).toBe(true);
+      expect($("activityOriginFilter").disabled).toBe(true);
+      expect($("activityOriginFilter").options).toHaveLength(1);
       expect($("clearActivity").disabled).toBe(false);
+
+      // Changing the filter must not replace the read error with an empty-log message.
+      $("activityOriginFilter").dispatchEvent(new Event("change"));
+      expect($("activityLogEmpty").textContent).toBe("Could not display recent activity.");
+
+      // Failed clear after failed read must keep Clear activity enabled for retry.
+      $("clearActivity").click();
+      await vi.waitFor(() => {
+        expect($("activityStatus").textContent).toContain("Could not clear activity log");
+      });
+      expect($("clearActivity").disabled).toBe(false);
+
+      // Retrying when storage recovers clears cleanly.
+      getActivityLogMock.mockResolvedValueOnce([]);
+      $("clearActivity").click();
+      await vi.waitFor(() => {
+        expect($("activityStatus").textContent).toBe("Activity cleared.");
+        expect($("activityLogEmpty").textContent).toBe("No recent activity yet.");
+        expect($("activityOriginFilter").disabled).toBe(false);
+        expect($("clearActivity").disabled).toBe(true);
+      });
     } finally {
       vi.doUnmock("../src/activity-log.js");
     }

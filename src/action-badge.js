@@ -7,6 +7,8 @@ export const ACTIVE_BADGE_BACKGROUND_COLOR = "#0f5c4c";
 export const ACTIVE_BADGE_TEXT_COLOR = "#f4fff9";
 export const ACTIVE_BADGE_FRAMES = Object.freeze(["·", "··", "···"]);
 export const ACTIVE_BADGE_INTERVAL_MS = 400;
+export const BADGE_RETRY_DELAY_MS = 250;
+export const MAX_BADGE_RETRIES = 2;
 export const MAX_BADGE_DISPLAY_COUNT = 99;
 
 /**
@@ -76,11 +78,15 @@ function safeCall(action, fn, arg) {
  * Pulses middle-dot frames for a single active request, displays the numeric
  * count for concurrent requests, and clears when idle.
  * @param {() => any} [getAction]
- * @param {{ intervalMs?: number }} [options]
+ * @param {{ intervalMs?: number, retryDelayMs?: number, maxRetries?: number }} [options]
  */
 export function createActionBadgeController(
   getAction = () => globalThis.chrome?.action,
-  { intervalMs = ACTIVE_BADGE_INTERVAL_MS } = {},
+  {
+    intervalMs = ACTIVE_BADGE_INTERVAL_MS,
+    retryDelayMs = BADGE_RETRY_DELAY_MS,
+    maxRetries = MAX_BADGE_RETRIES,
+  } = {},
 ) {
   /** @type {number | null} */
   let lastCommittedCount = null;
@@ -89,8 +95,12 @@ export function createActionBadgeController(
   let syncSeq = 0;
   let latestCount = 0;
   let frameIndex = 0;
+  let retryAttempts = 0;
+  let disposed = false;
   /** @type {ReturnType<typeof setInterval> | null} */
   let timer = null;
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let retryTimer = null;
   /** @type {Promise<void>} */
   let queue = Promise.resolve();
 
@@ -101,20 +111,27 @@ export function createActionBadgeController(
     }
   }
 
+  function stopRetry() {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+  }
+
   /**
    * @param {string} text
    */
   async function applyBadgeTextOnly(text) {
-    if (latestCount !== 1) return;
+    if (disposed || latestCount !== 1) return;
     const action = getAction();
     if (!action) return;
     await safeCall(action, action.setBadgeText, { text });
   }
 
   function startPulse() {
-    if (timer !== null || !(intervalMs > 0)) return;
+    if (disposed || timer !== null || !(intervalMs > 0)) return;
     timer = setInterval(() => {
-      if (latestCount !== 1) {
+      if (disposed || latestCount !== 1) {
         stopPulse();
         return;
       }
@@ -126,11 +143,11 @@ export function createActionBadgeController(
 
   /**
    * @param {ReturnType<typeof computeActionBadgeState>} state
-   * @returns {Promise<boolean>}
+   * @returns {Promise<{ ok: boolean, retryable: boolean }>}
    */
   async function applyState(state) {
     const action = getAction();
-    if (!action) return false;
+    if (!action) return { ok: false, retryable: false };
     let ok = await safeCall(action, action.setBadgeText, { text: state.text });
     if (state.activeCount > 0) {
       ok =
@@ -143,7 +160,7 @@ export function createActionBadgeController(
         })) && ok;
     }
     ok = (await safeCall(action, action.setTitle, { title: state.title })) && ok;
-    return ok;
+    return { ok, retryable: !ok };
   }
 
   /**
@@ -152,12 +169,15 @@ export function createActionBadgeController(
    * @returns {Promise<void>}
    */
   function sync(activeCount, { force = false } = {}) {
+    if (disposed) return queue;
     const normalizedCount =
       Number.isInteger(activeCount) && activeCount > 0 ? activeCount : 0;
     const effectiveCount = inFlightCount ?? lastCommittedCount;
     if (!force && effectiveCount === normalizedCount) {
       return queue;
     }
+    stopRetry();
+    retryAttempts = 0;
     if (normalizedCount !== 1) {
       stopPulse();
     }
@@ -167,18 +187,43 @@ export function createActionBadgeController(
     inFlightCount = normalizedCount;
     latestCount = normalizedCount;
     const seq = ++syncSeq;
-    const state = computeActionBadgeState(normalizedCount, frameIndex);
-    queue = queue.then(async () => {
-      const ok = await applyState(state);
+
+    async function attemptApply() {
+      if (disposed || seq !== syncSeq) return;
+      const state = computeActionBadgeState(normalizedCount, frameIndex);
+      const { ok, retryable } = await applyState(state);
       if (ok) {
         lastCommittedCount = normalizedCount;
-      } else if (lastCommittedCount === normalizedCount) {
+        retryAttempts = 0;
+        if (seq === syncSeq) {
+          inFlightCount = null;
+        }
+        return;
+      }
+      if (lastCommittedCount === normalizedCount) {
         lastCommittedCount = null;
+      }
+      if (
+        retryable &&
+        !disposed &&
+        seq === syncSeq &&
+        retryAttempts < maxRetries &&
+        retryDelayMs > 0
+      ) {
+        retryAttempts += 1;
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (disposed || seq !== syncSeq) return;
+          queue = queue.then(attemptApply);
+        }, retryDelayMs * retryAttempts);
+        return;
       }
       if (seq === syncSeq) {
         inFlightCount = null;
       }
-    });
+    }
+
+    queue = queue.then(attemptApply);
     if (normalizedCount === 1) {
       startPulse();
     }
@@ -190,7 +235,9 @@ export function createActionBadgeController(
   }
 
   function dispose() {
+    disposed = true;
     stopPulse();
+    stopRetry();
   }
 
   return { sync, getState, dispose };

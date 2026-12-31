@@ -4,8 +4,10 @@ import {
   ACTIVE_BADGE_FRAMES,
   ACTIVE_BADGE_INTERVAL_MS,
   ACTIVE_BADGE_TEXT_COLOR,
+  BADGE_RETRY_DELAY_MS,
   DEFAULT_ACTION_TITLE,
   MAX_BADGE_DISPLAY_COUNT,
+  MAX_BADGE_RETRIES,
   computeActionBadgeState,
   createActionBadgeController,
 } from "../src/action-badge.js";
@@ -149,7 +151,7 @@ describe("createActionBadgeController", () => {
     controller.dispose();
   });
 
-  it("serializes concurrent transitions in call order", async () => {
+  it("serializes concurrent transitions in call order and skips superseded queued writes", async () => {
     const order = [];
     let releaseFirst;
     const action = {
@@ -172,12 +174,18 @@ describe("createActionBadgeController", () => {
     };
     const controller = createActionBadgeController(() => action);
     const p1 = controller.sync(1);
-    const p2 = controller.sync(0);
     await vi.waitFor(() => expect(releaseFirst).toBeTypeOf("function"));
+    const p2 = controller.sync(0);
     expect(order).toEqual(["start:·"]);
     releaseFirst();
     await Promise.all([p1, p2]);
     expect(order).toEqual(["start:·", "end:·", "start:", "end:"]);
+    expect(controller.getState().text).toBe("");
+
+    // Queued sync(1) superseded synchronously by sync(0) skips the stale write.
+    order.length = 0;
+    await Promise.all([controller.sync(1), controller.sync(0)]);
+    expect(order).toEqual(["start:", "end:"]);
     expect(controller.getState().text).toBe("");
     controller.dispose();
   });
@@ -199,6 +207,7 @@ describe("createActionBadgeController", () => {
     expect(partial.setTitle).toHaveBeenCalledWith({
       title: "Inference Bridge — 3 active requests",
     });
+    controller.dispose();
   });
 
   it("retries failed badge writes on the next sync without requiring force", async () => {
@@ -210,7 +219,9 @@ describe("createActionBadgeController", () => {
       setBadgeTextColor: vi.fn(async () => {}),
       setTitle: vi.fn(async () => {}),
     };
-    const controller = createActionBadgeController(() => action);
+    const controller = createActionBadgeController(() => action, {
+      retryDelayMs: 0,
+    });
 
     // First clear fails — must not be cached as committed.
     await controller.sync(0);
@@ -225,6 +236,68 @@ describe("createActionBadgeController", () => {
     await controller.sync(0);
     expect(action.setBadgeText).toHaveBeenCalledTimes(2);
     controller.dispose();
+  });
+
+  it("automatically retries a failed idle clear with bounded backoff and cancels on new sync or dispose", async () => {
+    vi.useFakeTimers();
+    const action = {
+      setBadgeText: vi.fn()
+        .mockRejectedValueOnce(new Error("transient clear failure"))
+        .mockResolvedValue(undefined),
+      setBadgeBackgroundColor: vi.fn(async () => {}),
+      setBadgeTextColor: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+    };
+    const controller = createActionBadgeController(() => action);
+
+    await controller.sync(0);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(1);
+
+    // Automatically retries once after BADGE_RETRY_DELAY_MS and succeeds.
+    await vi.advanceTimersByTimeAsync(BADGE_RETRY_DELAY_MS);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(2);
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: "" });
+
+    // No extra retries after success.
+    await vi.advanceTimersByTimeAsync(BADGE_RETRY_DELAY_MS * 5);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(2);
+    controller.dispose();
+
+    // Exhausts retries after MAX_BADGE_RETRIES, then allows a later manual sync(0).
+    const alwaysFail = {
+      setBadgeText: vi.fn().mockRejectedValue(new Error("still down")),
+      setBadgeBackgroundColor: vi.fn(async () => {}),
+      setBadgeTextColor: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+    };
+    const failingController = createActionBadgeController(() => alwaysFail);
+    await failingController.sync(0);
+    expect(alwaysFail.setBadgeText).toHaveBeenCalledTimes(1);
+    for (let attempt = 1; attempt <= MAX_BADGE_RETRIES; attempt += 1) {
+      await vi.advanceTimersByTimeAsync(BADGE_RETRY_DELAY_MS * attempt);
+    }
+    expect(alwaysFail.setBadgeText).toHaveBeenCalledTimes(1 + MAX_BADGE_RETRIES);
+    await vi.advanceTimersByTimeAsync(BADGE_RETRY_DELAY_MS * 10);
+    expect(alwaysFail.setBadgeText).toHaveBeenCalledTimes(1 + MAX_BADGE_RETRIES);
+
+    // Once exhausted, a later sync(0) can still retry.
+    alwaysFail.setBadgeText.mockResolvedValueOnce(undefined);
+    await failingController.sync(0);
+    expect(alwaysFail.setBadgeText).toHaveBeenCalledTimes(2 + MAX_BADGE_RETRIES);
+    failingController.dispose();
+
+    // Dispose cancels pending retries.
+    const cancelAction = {
+      setBadgeText: vi.fn().mockRejectedValue(new Error("temp")),
+      setBadgeBackgroundColor: vi.fn(async () => {}),
+      setBadgeTextColor: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+    };
+    const cancelController = createActionBadgeController(() => cancelAction);
+    await cancelController.sync(0);
+    cancelController.dispose();
+    await vi.advanceTimersByTimeAsync(BADGE_RETRY_DELAY_MS * 5);
+    expect(cancelAction.setBadgeText).toHaveBeenCalledTimes(1);
   });
 
   it("does not skip sync(0) when returning from an in-flight sync(1) back to committed 0", async () => {

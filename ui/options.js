@@ -367,6 +367,9 @@ let activityEntries = [];
 /** Monotonic id so out-of-order activity reloads cannot overwrite newer UI. */
 let activityLogLoadId = 0;
 
+/** Tracks whether the last activity-log read failed (distinct from empty log). */
+let activityLogLoadFailed = false;
+
 function stopOnDeviceDownloadPoll() {
   if (onDeviceDownloadPollTimer) {
     clearTimeout(onDeviceDownloadPollTimer);
@@ -464,8 +467,25 @@ function formatActivityRoute(entry) {
   return parts.join(" · ");
 }
 
+function resetActivityOriginFilter() {
+  if (!activityOriginFilter) return;
+  activityOriginFilter.replaceChildren();
+  const allOption = document.createElement("option");
+  allOption.value = "";
+  allOption.textContent = "All sites";
+  activityOriginFilter.append(allOption);
+  activityOriginFilter.value = "";
+}
+
 function renderActivityLogRows() {
   if (!activityLogEl || !activityLogEmpty || !activityOriginFilter) return;
+  if (activityLogLoadFailed) {
+    activityLogEl.replaceChildren();
+    activityLogEl.hidden = true;
+    activityLogEmpty.textContent = "Could not display recent activity.";
+    activityLogEmpty.hidden = false;
+    return;
+  }
   const filtered = filterActivityEntries(activityEntries, activityOriginFilter.value);
   activityLogEl.replaceChildren();
   const hasEntries = filtered.length > 0;
@@ -530,14 +550,11 @@ async function renderActivityLog() {
   try {
     const entries = await getActivityLog();
     if (loadId !== activityLogLoadId) return;
+    activityLogLoadFailed = false;
     activityEntries = entries;
     const previousOrigin = activityOriginFilter.value;
     const origins = listActivityOrigins(activityEntries);
-    activityOriginFilter.replaceChildren();
-    const allOption = document.createElement("option");
-    allOption.value = "";
-    allOption.textContent = "All sites";
-    activityOriginFilter.append(allOption);
+    resetActivityOriginFilter();
     for (const origin of origins) {
       const option = document.createElement("option");
       option.value = origin;
@@ -545,15 +562,16 @@ async function renderActivityLog() {
       activityOriginFilter.append(option);
     }
     activityOriginFilter.value = origins.includes(previousOrigin) ? previousOrigin : "";
+    activityOriginFilter.disabled = false;
     clearActivityButton.disabled = activityEntries.length === 0;
     renderActivityLogRows();
   } catch {
     if (loadId !== activityLogLoadId) return;
+    activityLogLoadFailed = true;
     activityEntries = [];
-    activityLogEl.replaceChildren();
-    activityLogEl.hidden = true;
-    activityLogEmpty.textContent = "Could not display recent activity.";
-    activityLogEmpty.hidden = false;
+    resetActivityOriginFilter();
+    activityOriginFilter.disabled = true;
+    renderActivityLogRows();
     clearActivityButton.disabled = false;
   }
 }
@@ -3422,7 +3440,7 @@ clearActivityButton?.addEventListener("click", async () => {
     await renderActivityLog();
     setActivityStatus("Activity cleared.", "ok");
   } catch (err) {
-    clearActivityButton.disabled = activityEntries.length === 0;
+    clearActivityButton.disabled = !activityLogLoadFailed && activityEntries.length === 0;
     setActivityStatus(
       err instanceof Error ? err.message : "Could not clear activity.",
       "err",
