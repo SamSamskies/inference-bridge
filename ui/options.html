@@ -52,17 +52,6 @@
         <button
           type="button"
           class="settings-tab"
-          id="activity-tab"
-          role="tab"
-          aria-selected="false"
-          aria-controls="activity"
-          tabindex="-1"
-        >
-          Activity
-        </button>
-        <button
-          type="button"
-          class="settings-tab"
           id="speech-tab"
           role="tab"
           aria-selected="false"
@@ -538,50 +527,6 @@
         <div
           class="status status-end"
           id="siteAccessStatus"
-          role="status"
-          aria-live="polite"
-        ></div>
-      </section>
-
-      <section
-        class="settings-section stack"
-        id="activity"
-        role="tabpanel"
-        aria-labelledby="activity-tab"
-        tabindex="0"
-        hidden
-      >
-        <header class="settings-section-heading">
-          <h2 id="activity-heading">Activity</h2>
-          <p class="hint">
-            Review recent <code>window.inference</code> request metadata and
-            usage per site. Prompts and responses are not saved.
-          </p>
-        </header>
-
-        <section class="panel stack" aria-labelledby="recent-activity-heading">
-          <h3 id="recent-activity-heading">Recent activity</h3>
-          <p class="hint">
-            Metadata only — prompts and responses are not saved. Keeps the last
-            100 <code>window.inference</code> requests locally.
-          </p>
-          <div class="activity-toolbar">
-            <label class="field activity-filter">
-              <span>Site</span>
-              <select id="activityOriginFilter">
-                <option value="">All sites</option>
-              </select>
-            </label>
-            <button type="button" class="danger" id="clearActivity" disabled>
-              Clear activity
-            </button>
-          </div>
-          <ul class="list activity-list" id="activityLog" hidden></ul>
-          <p class="hint" id="activityLogEmpty">No recent activity yet.</p>
-        </section>
-        <div
-          class="status status-end"
-          id="activityStatus"
           role="status"
           aria-live="polite"
         ></div>

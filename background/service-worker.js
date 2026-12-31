@@ -80,7 +80,6 @@ import {
 } from "./chat.js";
 import { openChat } from "../src/open-chat.js";
 import { createActionBadgeController } from "../src/action-badge.js";
-import { appendActivityEntry } from "../src/activity-log.js";
 
 /**
  * Options and chat may read the catalog by page identity. Approval documents
@@ -130,12 +129,6 @@ chrome.permissions.onRemoved.addListener((removed) => {
  *   streamId: string,
  *   tabId?: number,
  *   phase: StreamPhase,
- *   origin: string,
- *   method: string,
- *   providerId: string,
- *   providerLabel: string,
- *   model: string,
- *   logged: boolean,
  *   portDisconnected?: boolean,
  *   announced?: boolean,
  *   uploadTransfer?: any,
@@ -143,7 +136,6 @@ chrome.permissions.onRemoved.addListener((removed) => {
  * }>} */
 const activeStreams = new Map();
 
-const KNOWN_ACTIVITY_METHODS = new Set(["chat", "decide", "transcribe", "synthesize"]);
 const actionBadge = createActionBadgeController();
 // Clear any stale badge left behind by an earlier suspended/crashed worker.
 void actionBadge.sync(0, { force: true });
@@ -157,60 +149,12 @@ function countStreamingRequests() {
 }
 
 /**
- * Infer a valid activity method from raw incoming request metadata.
- * @param {any} request
- * @returns {string}
- */
-function inferActivityMethod(request) {
-  const method = request?.method;
-  if (typeof method === "string" && KNOWN_ACTIVITY_METHODS.has(method)) {
-    return method;
-  }
-  if (method === undefined) return "chat";
-  return "";
-}
-
-/**
- * Persist a single metadata-only activity entry for a stream, at most once.
- * @param {any} entry
- * @param {{ outcome: "ok" | "error" | "aborted" | "denied", errorCode?: string, model?: string, usage?: any }} details
- */
-function recordStreamActivity(entry, { outcome, errorCode, model, usage }) {
-  if (!entry || entry.logged || !entry.origin || !entry.method) return;
-  entry.logged = true;
-  const resolvedModel =
-    typeof model === "string" && model.trim() ? model.trim() : entry.model;
-  void appendActivityEntry({
-    id: entry.streamId,
-    timestamp: Date.now(),
-    origin: entry.origin,
-    method: entry.method,
-    ...(entry.providerId ? { providerId: entry.providerId } : {}),
-    ...(entry.providerLabel ? { providerLabel: entry.providerLabel } : {}),
-    ...(resolvedModel ? { model: resolvedModel } : {}),
-    ...(usage ? { usage } : {}),
-    outcome,
-    ...(outcome !== "ok" ? { errorCode } : {}),
-  });
-}
-
-/**
  * Transition an approved stream into the active streaming phase and sync the badge.
  * @param {any} entry
- * @param {{ providerId?: string, providerLabel?: string, model?: string }} [meta]
  */
-function markStreamStreaming(entry, meta = {}) {
+function markStreamStreaming(entry) {
   if (!entry) return;
   entry.phase = "streaming";
-  if (typeof meta.providerId === "string" && meta.providerId) {
-    entry.providerId = meta.providerId;
-  }
-  if (typeof meta.providerLabel === "string" && meta.providerLabel) {
-    entry.providerLabel = meta.providerLabel;
-  }
-  if (typeof meta.model === "string" && meta.model) {
-    entry.model = meta.model;
-  }
   void actionBadge.sync(countStreamingRequests());
 }
 
@@ -1030,7 +974,7 @@ function cleanupBinaryTransfers(entry, reason) {
 
 /**
  * Send a stream message to the page port, translating synchronous disconnect
- * errors into an abort so Activity logs record `aborted` instead of `provider_error`.
+ * errors into an abort rather than provider_error.
  * @param {any} entry
  * @param {any} message
  */
@@ -1123,10 +1067,7 @@ async function handleDecideStart({
       permission.code || "permission_denied",
       permission.message || "Permission denied by user."
     );
-  markStreamStreaming(entry, {
-    providerId: permission.providerId,
-    model: permission.model || "",
-  });
+  markStreamStreaming(entry);
   settings = await getSettings();
   const provider = await getProviderAsync(permission.providerId);
   if (!providerSupportsMethod(provider, "decide"))
@@ -1134,8 +1075,6 @@ async function handleDecideStart({
       "unavailable",
       "The selected provider does not support decisions."
     );
-  entry.providerId = provider.id;
-  entry.providerLabel = provider.label;
   if (
     provider.requiresApiKey &&
     !hasStoredApiKey(settings.apiKeys[provider.id])
@@ -1183,11 +1122,6 @@ async function handleDecideStart({
   if (controller.signal.aborted || !activeStreams.has(streamId))
     return streamId;
   postStreamMessage(entry, { type: "chunk", chunk: { type: "done", ...result } });
-  recordStreamActivity(entry, {
-    outcome: "ok",
-    model: result.model || permission.model,
-    usage: result.usage,
-  });
   removeActiveStream(streamId);
   return streamId;
 }
@@ -1293,10 +1227,7 @@ async function handleSpeechStart({
     );
   }
 
-  markStreamStreaming(entry, {
-    providerId: permission.providerId,
-    model: permission.model || "",
-  });
+  markStreamStreaming(entry);
   settings = await getSettings();
   const provider = await getProviderAsync(permission.providerId);
   if (
@@ -1308,8 +1239,6 @@ async function handleSpeechStart({
       `The selected provider no longer supports ${method}.`
     );
   }
-  entry.providerId = provider.id;
-  entry.providerLabel = provider.label;
   if (provider.requiresApiKey && !hasStoredApiKey(settings.apiKeys[provider.id])) {
     throw inferenceError(
       "unavailable",
@@ -1329,7 +1258,6 @@ async function handleSpeechStart({
       `No model is selected for ${provider.label} ${method}.`
     );
   }
-  entry.model = model;
   const operationModels = await resolveProviderModels(provider, {
     method,
     apiKey: settings.apiKeys[provider.id],
@@ -1391,7 +1319,6 @@ async function handleSpeechStart({
     chunk: { type: "accepted" },
   });
 
-  let speechResult;
   if (method === "transcribe") {
     const audio = await receiveTranscriptionBlob(streamId, {
       byteLength: request.media.byteLength,
@@ -1425,7 +1352,6 @@ async function handleSpeechStart({
         `${provider.label} transcription deltas did not match the final transcript.`
       );
     }
-    speechResult = result;
     postStreamMessage(entry, {
       type: "chunk",
       chunk: {
@@ -1491,7 +1417,6 @@ async function handleSpeechStart({
         `${provider.label} synthesis byte length did not match streamed audio.`
       );
     }
-    speechResult = result;
     postStreamMessage(entry, {
       type: "chunk",
       chunk: {
@@ -1503,11 +1428,6 @@ async function handleSpeechStart({
     });
   }
 
-  recordStreamActivity(entry, {
-    outcome: "ok",
-    model: speechResult?.model || model,
-    usage: speechResult?.usage,
-  });
   cleanupBinaryTransfers(entry, "Request finished");
   removeActiveStream(streamId);
   return streamId;
@@ -1530,12 +1450,6 @@ async function handleStart(port, msg, onStreamId) {
     streamId,
     tabId,
     phase: /** @type {StreamPhase} */ ("awaiting_permission"),
-    origin: "",
-    method: "",
-    providerId: "",
-    providerLabel: "",
-    model: "",
-    logged: false,
     announced: false,
   };
   activeStreams.set(streamId, streamEntry);
@@ -1566,14 +1480,8 @@ async function handleStart(port, msg, onStreamId) {
       removeActiveStream(streamId);
       return null;
     }
-    streamEntry.origin = origin;
 
     if (pageUrl && !isPageSecureContext(pageUrl)) {
-      streamEntry.method = inferActivityMethod(msg.request);
-      recordStreamActivity(streamEntry, {
-        outcome: "error",
-        errorCode: "unavailable",
-      });
       sendError(
         "unavailable",
         "window.inference is only available in a secure context."
@@ -1587,16 +1495,10 @@ async function handleStart(port, msg, onStreamId) {
         ? validateExperimentalInferenceRequest(msg.request)
         : validateInferenceRequest(msg.request);
     if (!validated.ok) {
-      streamEntry.method = inferActivityMethod(msg.request);
-      recordStreamActivity(streamEntry, {
-        outcome: "error",
-        errorCode: "invalid_request",
-      });
       sendError("invalid_request", validated.message);
       removeActiveStream(streamId);
       return null;
     }
-    streamEntry.method = validated.value.method;
     if (validated.value.method === "decide") {
       return await handleDecideStart({
         streamId, port, origin, request: validated.value, controller,
@@ -1673,10 +1575,7 @@ async function handleStart(port, msg, onStreamId) {
       );
     }
 
-    markStreamStreaming(entry, {
-      providerId: permission.providerId,
-      model: permission.model || "",
-    });
+    markStreamStreaming(entry);
 
     const settings = await getSettings();
     const provider = await getProviderAsync(permission.providerId);
@@ -1686,8 +1585,6 @@ async function handleStart(port, msg, onStreamId) {
         `Unknown provider "${permission.providerId}". Open the Inference Bridge options and update this site's grant.`
       );
     }
-    entry.providerId = provider.id;
-    entry.providerLabel = provider.label;
 
     if (provider.requiresApiKey && !hasStoredApiKey(settings.apiKeys[provider.id])) {
       throwInference(
@@ -1730,7 +1627,6 @@ async function handleStart(port, msg, onStreamId) {
       }
       throwInference("unavailable", "No model selected for this provider.");
     }
-    entry.model = model;
 
     // Read after permission so settings changed while approval was open apply
     // to this request too. The override is never part of a permission grant.
@@ -1806,11 +1702,6 @@ async function handleStart(port, msg, onStreamId) {
         usage: result.usage,
       },
     });
-    recordStreamActivity(entry, {
-      outcome: "ok",
-      model: result.model || model,
-      usage: result.usage,
-    });
     cleanupBinaryTransfers(entry, "Request finished");
     removeActiveStream(streamId);
     return streamId;
@@ -1821,14 +1712,6 @@ async function handleStart(port, msg, onStreamId) {
         ? "aborted"
         : "provider_error");
     const message = err instanceof Error ? err.message : "Inference failed";
-    const outcome =
-      code === "permission_denied"
-        ? "denied"
-        : code === "aborted"
-          ? "aborted"
-          : "error";
-    const entry = activeStreams.get(streamId) || streamEntry;
-    recordStreamActivity(entry, { outcome, errorCode: code });
     if (activeStreams.has(streamId)) {
       sendError(code, message);
     }
@@ -1852,7 +1735,6 @@ function abortStream(streamId, reason) {
   cancelApproval(streamId);
   if (!entry) return;
 
-  recordStreamActivity(entry, { outcome: "aborted", errorCode: "aborted" });
   cleanupBinaryTransfers(entry, reason);
   removeActiveStream(streamId);
   try {

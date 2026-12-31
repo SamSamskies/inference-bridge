@@ -50,20 +50,6 @@ import {
   normalizeCompatWebSearch,
 } from "../src/providers/hosted-tools.js";
 import { findCompatPreset, getCompatPresets } from "./compat-presets.js";
-import {
-  ACTIVITY_LOG_STORAGE_KEY,
-  clearActivityLog,
-  getActivityLog,
-} from "../src/activity-log.js";
-import {
-  filterActivityEntries,
-  formatActivityDateTimeAttr,
-  formatActivityMethod,
-  formatActivityOutcome,
-  formatActivityTimestamp,
-  formatActivityUsage,
-  listActivityOrigins,
-} from "./activity.js";
 
 const openChatButton = document.getElementById("openChat");
 const openChatStatus = document.getElementById("openChatStatus");
@@ -114,11 +100,6 @@ const chatReasoningEffortSelect = document.getElementById("chatReasoningEffort")
 const chatReasoningStatus = document.getElementById("chatReasoningStatus");
 let savedChatReasoningEffort = "page";
 const siteAccessStatusEl = document.getElementById("siteAccessStatus");
-const activityOriginFilter = document.getElementById("activityOriginFilter");
-const clearActivityButton = document.getElementById("clearActivity");
-const activityLogEl = document.getElementById("activityLog");
-const activityLogEmpty = document.getElementById("activityLogEmpty");
-const activityStatusEl = document.getElementById("activityStatus");
 const speechStatus = document.getElementById(
   "speechStatus",
 );
@@ -358,18 +339,6 @@ let statusClearTimer = 0;
 /** Clears Site access success feedback after a short delay. */
 let siteAccessStatusClearTimer = 0;
 
-/** Clears Activity success feedback after a short delay. */
-let activityStatusClearTimer = 0;
-
-/** @type {import("../src/activity-log.js").ActivityEntry[]} */
-let activityEntries = [];
-
-/** Monotonic id so out-of-order activity reloads cannot overwrite newer UI. */
-let activityLogLoadId = 0;
-
-/** Tracks whether the last activity-log read failed (distinct from empty log). */
-let activityLogLoadFailed = false;
-
 function stopOnDeviceDownloadPoll() {
   if (onDeviceDownloadPollTimer) {
     clearTimeout(onDeviceDownloadPollTimer);
@@ -426,153 +395,6 @@ function setSiteAccessStatus(message, kind) {
         siteAccessStatusEl.className = "status status-end";
       }
     }, 2500);
-  }
-}
-
-function setActivityStatus(message, kind = "") {
-  if (!activityStatusEl) return;
-  if (activityStatusClearTimer) {
-    clearTimeout(activityStatusClearTimer);
-    activityStatusClearTimer = 0;
-  }
-  activityStatusEl.textContent = message;
-  activityStatusEl.className = `status status-end${kind ? ` ${kind}` : ""}`;
-  if (kind === "ok" && message) {
-    activityStatusClearTimer = window.setTimeout(() => {
-      activityStatusClearTimer = 0;
-      if (activityStatusEl.classList.contains("ok")) {
-        activityStatusEl.textContent = "";
-        activityStatusEl.className = "status status-end";
-      }
-    }, 2500);
-  }
-}
-
-function createActivityBadge(text, tone = "") {
-  const badge = document.createElement("span");
-  badge.className = `activity-badge${tone ? ` activity-badge-${tone}` : ""}`;
-  badge.textContent = text;
-  return badge;
-}
-
-function formatActivityRoute(entry) {
-  const providerLabel =
-    entry.providerLabel ||
-    providers.find((p) => p.id === entry.providerId)?.label ||
-    entry.providerId ||
-    "";
-  const parts = [];
-  if (providerLabel) parts.push(providerLabel);
-  if (entry.model) parts.push(entry.model);
-  return parts.join(" · ");
-}
-
-function resetActivityOriginFilter() {
-  if (!activityOriginFilter) return;
-  activityOriginFilter.replaceChildren();
-  const allOption = document.createElement("option");
-  allOption.value = "";
-  allOption.textContent = "All sites";
-  activityOriginFilter.append(allOption);
-  activityOriginFilter.value = "";
-}
-
-function renderActivityLogRows() {
-  if (!activityLogEl || !activityLogEmpty || !activityOriginFilter) return;
-  if (activityLogLoadFailed) {
-    activityLogEl.replaceChildren();
-    activityLogEl.hidden = true;
-    activityLogEmpty.textContent = "Could not display recent activity.";
-    activityLogEmpty.hidden = false;
-    return;
-  }
-  const filtered = filterActivityEntries(activityEntries, activityOriginFilter.value);
-  activityLogEl.replaceChildren();
-  const hasEntries = filtered.length > 0;
-  activityLogEl.hidden = !hasEntries;
-  activityLogEmpty.hidden = hasEntries;
-  if (!hasEntries) {
-    activityLogEmpty.textContent = activityEntries.length === 0
-      ? "No recent activity yet."
-      : "No recent activity for the selected site.";
-    return;
-  }
-
-  for (const entry of filtered) {
-    const li = document.createElement("li");
-    const item = document.createElement("div");
-    item.className = "activity-item";
-
-    const header = document.createElement("div");
-    header.className = "activity-header";
-    const originCode = document.createElement("code");
-    originCode.textContent = entry.origin;
-    const outcome = formatActivityOutcome(entry);
-    const badges = document.createElement("div");
-    badges.className = "activity-badges";
-    badges.append(
-      createActivityBadge(formatActivityMethod(entry.method)),
-      createActivityBadge(outcome.label, outcome.tone),
-    );
-    header.append(originCode, badges);
-    item.append(header);
-
-    const metaParts = [];
-    const routeText = formatActivityRoute(entry);
-    if (routeText) metaParts.push(routeText);
-    const usageText = formatActivityUsage(entry.usage);
-    if (usageText) metaParts.push(usageText);
-    if (metaParts.length > 0) {
-      const meta = document.createElement("p");
-      meta.className = "activity-meta";
-      meta.textContent = metaParts.join(" · ");
-      item.append(meta);
-    }
-
-    const formattedTime = formatActivityTimestamp(entry.timestamp);
-    if (formattedTime) {
-      const time = document.createElement("time");
-      time.className = "activity-time";
-      const isoTime = formatActivityDateTimeAttr(entry.timestamp);
-      if (isoTime) time.dateTime = isoTime;
-      time.textContent = formattedTime;
-      item.append(time);
-    }
-
-    li.append(item);
-    activityLogEl.append(li);
-  }
-}
-
-async function renderActivityLog() {
-  if (!activityLogEl || !activityOriginFilter || !clearActivityButton) return;
-  const loadId = ++activityLogLoadId;
-  try {
-    const entries = await getActivityLog();
-    if (loadId !== activityLogLoadId) return;
-    activityLogLoadFailed = false;
-    activityEntries = entries;
-    const previousOrigin = activityOriginFilter.value;
-    const origins = listActivityOrigins(activityEntries);
-    resetActivityOriginFilter();
-    for (const origin of origins) {
-      const option = document.createElement("option");
-      option.value = origin;
-      option.textContent = origin;
-      activityOriginFilter.append(option);
-    }
-    activityOriginFilter.value = origins.includes(previousOrigin) ? previousOrigin : "";
-    activityOriginFilter.disabled = false;
-    clearActivityButton.disabled = activityEntries.length === 0;
-    renderActivityLogRows();
-  } catch {
-    if (loadId !== activityLogLoadId) return;
-    activityLogLoadFailed = true;
-    activityEntries = [];
-    resetActivityOriginFilter();
-    activityOriginFilter.disabled = true;
-    renderActivityLogRows();
-    clearActivityButton.disabled = false;
   }
 }
 
@@ -3102,7 +2924,6 @@ async function load() {
   renderCompatEndpoints();
   await renderAllowedSites();
   await renderBlocked();
-  await renderActivityLog();
 }
 
 /**
@@ -3428,37 +3249,12 @@ grantProviderHostAccessButton?.addEventListener("click", async () => {
   }
 });
 
-activityOriginFilter?.addEventListener("change", () => {
-  renderActivityLogRows();
-});
-
-clearActivityButton?.addEventListener("click", async () => {
-  clearActivityButton.disabled = true;
-  setActivityStatus("Clearing activity…");
-  try {
-    await clearActivityLog();
-    await renderActivityLog();
-    setActivityStatus("Activity cleared.", "ok");
-  } catch (err) {
-    clearActivityButton.disabled = !activityLogLoadFailed && activityEntries.length === 0;
-    setActivityStatus(
-      err instanceof Error ? err.message : "Could not clear activity.",
-      "err",
-    );
-  }
-});
-
 if (typeof chrome !== "undefined") {
   const onPermissionsChanged = () => {
     void reconcileHostPermissionsAfterChange(providerSelect.value).catch(() => {});
   };
   chrome.permissions?.onAdded?.addListener(onPermissionsChanged);
   chrome.permissions?.onRemoved?.addListener(onPermissionsChanged);
-  chrome.storage?.onChanged?.addListener((changes, areaName) => {
-    if (areaName === "local" && Object.hasOwn(changes, ACTIVITY_LOG_STORAGE_KEY)) {
-      void renderActivityLog().catch(() => {});
-    }
-  });
 }
 
 void load().catch((error) => {

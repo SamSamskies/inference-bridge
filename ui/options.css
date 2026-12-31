@@ -76,7 +76,7 @@
 
 .settings-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(max-content, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -316,118 +316,10 @@
   display: none;
 }
 
-.activity-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.activity-filter {
-  flex: 1 1 220px;
-  min-inline-size: 0;
-}
-
-.activity-item {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-inline-size: 0;
-  flex: 1;
-}
-
-.activity-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  min-inline-size: 0;
-}
-
-.activity-header code {
-  overflow-wrap: anywhere;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.activity-badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.activity-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--bg-elevated);
-  color: var(--ink);
-  font-size: 0.75rem;
-  font-weight: 650;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.activity-badge-ok {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.activity-badge-err {
-  border-color: transparent;
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
-.activity-badge-muted {
-  color: var(--muted);
-}
-
-.activity-meta {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.activity-time {
-  font-size: 0.76rem;
-  color: var(--muted);
-}
-
-@media (forced-colors: active) {
-  .activity-badge {
-    border-color: CanvasText;
-  }
-}
-
-@media (pointer: coarse) {
-  #clearActivity {
-    min-block-size: 44px;
-  }
-}
-
 @media (max-width: 520px) {
   .site-capability,
-  #blocked > li,
-  .activity-list > li {
+  #blocked > li {
     flex-direction: column;
-    align-items: stretch;
-  }
-
-  .activity-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .activity-filter {
-    flex: 1 1 auto;
   }
 
   #blocked code {
