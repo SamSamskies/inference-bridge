@@ -55,15 +55,20 @@ export function computeActionBadgeState(activeCount, frameIndex = 0) {
 
 /**
  * Invoke a chrome.action method safely, ignoring missing APIs and rejections.
+ * Returns true when the method is absent or succeeded, false when it failed.
  * @param {any} action
  * @param {any} fn
  * @param {any} arg
+ * @returns {Promise<boolean>}
  */
 function safeCall(action, fn, arg) {
-  if (typeof fn !== "function") return;
+  if (typeof fn !== "function") return Promise.resolve(true);
   return Promise.resolve()
     .then(() => fn.call(action, arg))
-    .catch(() => {});
+    .then(
+      () => true,
+      () => false,
+    );
 }
 
 /**
@@ -78,7 +83,10 @@ export function createActionBadgeController(
   { intervalMs = ACTIVE_BADGE_INTERVAL_MS } = {},
 ) {
   /** @type {number | null} */
-  let lastAppliedCount = null;
+  let lastCommittedCount = null;
+  /** @type {number | null} */
+  let inFlightCount = null;
+  let syncSeq = 0;
   let latestCount = 0;
   let frameIndex = 0;
   /** @type {ReturnType<typeof setInterval> | null} */
@@ -118,20 +126,24 @@ export function createActionBadgeController(
 
   /**
    * @param {ReturnType<typeof computeActionBadgeState>} state
+   * @returns {Promise<boolean>}
    */
   async function applyState(state) {
     const action = getAction();
-    if (!action) return;
-    await safeCall(action, action.setBadgeText, { text: state.text });
+    if (!action) return false;
+    let ok = await safeCall(action, action.setBadgeText, { text: state.text });
     if (state.activeCount > 0) {
-      await safeCall(action, action.setBadgeBackgroundColor, {
-        color: state.backgroundColor,
-      });
-      await safeCall(action, action.setBadgeTextColor, {
-        color: state.textColor,
-      });
+      ok =
+        (await safeCall(action, action.setBadgeBackgroundColor, {
+          color: state.backgroundColor,
+        })) && ok;
+      ok =
+        (await safeCall(action, action.setBadgeTextColor, {
+          color: state.textColor,
+        })) && ok;
     }
-    await safeCall(action, action.setTitle, { title: state.title });
+    ok = (await safeCall(action, action.setTitle, { title: state.title })) && ok;
+    return ok;
   }
 
   /**
@@ -142,7 +154,8 @@ export function createActionBadgeController(
   function sync(activeCount, { force = false } = {}) {
     const normalizedCount =
       Number.isInteger(activeCount) && activeCount > 0 ? activeCount : 0;
-    if (!force && lastAppliedCount === normalizedCount) {
+    const effectiveCount = inFlightCount ?? lastCommittedCount;
+    if (!force && effectiveCount === normalizedCount) {
       return queue;
     }
     if (normalizedCount !== 1) {
@@ -151,10 +164,21 @@ export function createActionBadgeController(
     if (normalizedCount === 1 || force) {
       frameIndex = 0;
     }
-    lastAppliedCount = normalizedCount;
+    inFlightCount = normalizedCount;
     latestCount = normalizedCount;
+    const seq = ++syncSeq;
     const state = computeActionBadgeState(normalizedCount, frameIndex);
-    queue = queue.then(() => applyState(state));
+    queue = queue.then(async () => {
+      const ok = await applyState(state);
+      if (ok) {
+        lastCommittedCount = normalizedCount;
+      } else if (lastCommittedCount === normalizedCount) {
+        lastCommittedCount = null;
+      }
+      if (seq === syncSeq) {
+        inFlightCount = null;
+      }
+    });
     if (normalizedCount === 1) {
       startPulse();
     }

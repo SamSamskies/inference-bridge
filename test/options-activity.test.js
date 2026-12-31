@@ -240,4 +240,61 @@ describe("Options Activity tab", () => {
       vi.doUnmock("../src/activity-log.js");
     }
   });
+
+  it("shows an error state and keeps Clear activity enabled when reading activity fails", async () => {
+    vi.resetModules();
+    document.documentElement.innerHTML = readFileSync("ui/options.html", "utf8");
+    location.hash = "#activity";
+
+    chromeMock = installChromeMock();
+    chrome.runtime.id = "test-id";
+    chrome.runtime.getManifest = vi.fn(() => ({ manifest_version: 3 }));
+    chrome.windows.getCurrent = vi.fn(async () => ({ id: 1 }));
+    chrome.permissions = {
+      contains: vi.fn(async () => true),
+      request: vi.fn(async () => true),
+      onAdded: { addListener: vi.fn(), removeListener: vi.fn() },
+      onRemoved: { addListener: vi.fn(), removeListener: vi.fn() },
+    };
+    chrome.runtime.sendMessage = vi.fn(async (message) => {
+      if (message.type === "list-providers") {
+        return {
+          providers: [
+            {
+              id: "openai",
+              label: "OpenAI",
+              requiresApiKey: true,
+              defaultModel: "gpt-6-luna",
+              models: [{ id: "gpt-6-luna" }],
+            },
+          ],
+        };
+      }
+      if (message.type === "list-models") {
+        return { ok: true, defaultModel: "gpt-6-luna", models: [{ id: "gpt-6-luna" }] };
+      }
+      return {};
+    });
+
+    const actualActivityLog = await vi.importActual("../src/activity-log.js");
+    vi.doMock("../src/activity-log.js", () => ({
+      ...actualActivityLog,
+      getActivityLog: vi.fn(async () => {
+        throw new Error("storage unavailable");
+      }),
+    }));
+
+    try {
+      await import("../ui/options.js");
+      await vi.waitFor(() => expect($("chatReasoningEffort").disabled).toBe(false));
+      await vi.waitFor(() => {
+        expect($("activityLogEmpty").textContent).toBe("Could not display recent activity.");
+      });
+      expect($("activityLogEmpty").hidden).toBe(false);
+      expect($("activityLog").hidden).toBe(true);
+      expect($("clearActivity").disabled).toBe(false);
+    } finally {
+      vi.doUnmock("../src/activity-log.js");
+    }
+  });
 });

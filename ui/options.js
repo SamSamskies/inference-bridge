@@ -527,16 +527,10 @@ function renderActivityLogRows() {
 async function renderActivityLog() {
   if (!activityLogEl || !activityOriginFilter || !clearActivityButton) return;
   const loadId = ++activityLogLoadId;
-  let entries;
   try {
-    entries = await getActivityLog();
-  } catch {
+    const entries = await getActivityLog();
     if (loadId !== activityLogLoadId) return;
-    entries = [];
-  }
-  if (loadId !== activityLogLoadId) return;
-  activityEntries = entries;
-  try {
+    activityEntries = entries;
     const previousOrigin = activityOriginFilter.value;
     const origins = listActivityOrigins(activityEntries);
     activityOriginFilter.replaceChildren();
@@ -554,10 +548,13 @@ async function renderActivityLog() {
     clearActivityButton.disabled = activityEntries.length === 0;
     renderActivityLogRows();
   } catch {
+    if (loadId !== activityLogLoadId) return;
+    activityEntries = [];
     activityLogEl.replaceChildren();
     activityLogEl.hidden = true;
     activityLogEmpty.textContent = "Could not display recent activity.";
     activityLogEmpty.hidden = false;
+    clearActivityButton.disabled = false;
   }
 }
 

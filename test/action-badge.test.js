@@ -200,4 +200,65 @@ describe("createActionBadgeController", () => {
       title: "Inference Bridge — 3 active requests",
     });
   });
+
+  it("retries failed badge writes on the next sync without requiring force", async () => {
+    const action = {
+      setBadgeText: vi.fn()
+        .mockRejectedValueOnce(new Error("transient failure"))
+        .mockResolvedValue(undefined),
+      setBadgeBackgroundColor: vi.fn(async () => {}),
+      setBadgeTextColor: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+    };
+    const controller = createActionBadgeController(() => action);
+
+    // First clear fails — must not be cached as committed.
+    await controller.sync(0);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(1);
+
+    // Next sync(0) retries without force and succeeds.
+    await controller.sync(0);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(2);
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: "" });
+
+    // Once committed, a subsequent sync(0) is deduplicated.
+    await controller.sync(0);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(2);
+    controller.dispose();
+  });
+
+  it("does not skip sync(0) when returning from an in-flight sync(1) back to committed 0", async () => {
+    vi.useFakeTimers();
+    let releaseOne;
+    const action = {
+      setBadgeText: vi.fn(({ text }) => {
+        if (text === "·") {
+          return new Promise((resolve) => {
+            releaseOne = resolve;
+          });
+        }
+        return Promise.resolve();
+      }),
+      setBadgeBackgroundColor: vi.fn(async () => {}),
+      setBadgeTextColor: vi.fn(async () => {}),
+      setTitle: vi.fn(async () => {}),
+    };
+    const controller = createActionBadgeController(() => action);
+
+    await controller.sync(0);
+    const p1 = controller.sync(1);
+    await vi.waitFor(() => expect(releaseOne).toBeTypeOf("function"));
+
+    // sync(1) is still in flight so lastCommittedCount is still 0.
+    // sync(0) must NOT be skipped — it must stop pulsing and clear the badge.
+    const p0 = controller.sync(0);
+    releaseOne();
+    await Promise.all([p1, p0]);
+
+    expect(action.setBadgeText).toHaveBeenLastCalledWith({ text: "" });
+    const callsAfterClear = action.setBadgeText.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(ACTIVE_BADGE_INTERVAL_MS * 4);
+    expect(action.setBadgeText).toHaveBeenCalledTimes(callsAfterClear);
+    controller.dispose();
+  });
 });
