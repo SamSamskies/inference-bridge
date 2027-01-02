@@ -381,7 +381,9 @@ export async function startMockProviderServer() {
         }
       }
       openResponses.clear();
-      await new Promise((resolve) => server.close(resolve));
+      const closed = new Promise((resolve) => server.close(resolve));
+      server.closeAllConnections?.();
+      await closed;
     },
   };
 }
@@ -451,7 +453,9 @@ export async function startTestAppServer() {
     origin,
     url: `${origin}/`,
     async close() {
-      await new Promise((resolve) => server.close(resolve));
+      const closed = new Promise((resolve) => server.close(resolve));
+      server.closeAllConnections?.();
+      await closed;
     },
   };
 }

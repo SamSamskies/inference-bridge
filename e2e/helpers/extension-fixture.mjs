@@ -30,7 +30,7 @@ export const test = base.extend({
     }
   },
 
-  context: async ({ mockServer }, use) => {
+  context: async ({ mockServer, appServer: _appServer }, use) => {
     if (!existsSync(path.join(EXTENSION_PATH, "manifest.json"))) {
       throw new Error(
         `Missing staged Chrome extension at ${EXTENSION_PATH}. Run "npm run package" first.`
