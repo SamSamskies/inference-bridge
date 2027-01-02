@@ -44,6 +44,64 @@ export const KNOWN_BUILTIN_PROVIDER_IDS = new Set([
   "on-device",
 ]);
 
+const BUILTIN_PROVIDER_LABELS = Object.freeze({
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
+  openrouter: "OpenRouter",
+  ppq: "PayPerQ",
+  ollama: "Ollama (local)",
+  "ollama-cloud": "Ollama Cloud",
+  "on-device": "On-device",
+});
+
+/**
+ * @param {string} providerId
+ * @param {Map<string, { name: string }>} compatById
+ * @returns {string}
+ */
+function providerDisplayName(providerId, compatById) {
+  return (
+    BUILTIN_PROVIDER_LABELS[providerId] ||
+    compatById.get(providerId)?.name ||
+    providerId
+  );
+}
+
+/**
+ * @param {string} providerId
+ * @param {Set<string>} compatIds
+ * @param {{ allowOnDevice?: boolean }} [options]
+ * @returns {boolean}
+ */
+function isExportableProviderId(
+  providerId,
+  compatIds,
+  { allowOnDevice = true } = {},
+) {
+  if (typeof providerId !== "string" || !providerId) return false;
+  if (compatIds.has(providerId)) return true;
+  if (!KNOWN_BUILTIN_PROVIDER_IDS.has(providerId)) return false;
+  return allowOnDevice || providerId !== "on-device";
+}
+
+/**
+ * @template T
+ * @param {Record<string, T>} map
+ * @param {(key: string, value: T) => boolean} predicate
+ * @returns {Record<string, T>}
+ */
+function filterObjectEntries(map, predicate) {
+  /** @type {Record<string, T>} */
+  const out = {};
+  for (const [key, value] of Object.entries(map)) {
+    if (predicate(key, value)) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
 const EXPERIMENTAL_OPERATIONS = /** @type {const} */ ([
   "decide",
   "transcribe",
@@ -421,6 +479,10 @@ export function buildSettingsBackupPayload(
   const withApiKeys = Boolean(includeApiKeys);
   const withSiteAccess = Boolean(includeSiteAccess);
   const src = isPlainObject(settings) ? settings : {};
+  const compatEndpoints = sanitizeCompatEndpoints(src.compatEndpoints);
+  const compatIds = new Set(compatEndpoints.map((endpoint) => endpoint.id));
+  const rawDefaultModels = sanitizeStringMap(src.defaultModels);
+  const rawOperationDefaults = sanitizeOperationDefaults(src.operationDefaults);
 
   /** @type {Record<string, unknown>} */
   const exportedSettings = {
@@ -429,18 +491,46 @@ export function buildSettingsBackupPayload(
         ? src.defaultProviderId.trim()
         : "openai",
     chatReasoningEffort: normalizeChatReasoningEffort(src.chatReasoningEffort),
-    defaultModels: sanitizeStringMap(src.defaultModels),
-    compatEndpoints: sanitizeCompatEndpoints(src.compatEndpoints),
-    operationDefaults: sanitizeOperationDefaults(src.operationDefaults),
+    defaultModels: filterObjectEntries(rawDefaultModels, (pid) =>
+      isExportableProviderId(pid, compatIds),
+    ),
+    compatEndpoints,
+    operationDefaults: filterObjectEntries(rawOperationDefaults, (_op, route) =>
+      Boolean(route && isExportableProviderId(route.providerId, compatIds)),
+    ),
   };
 
   if (withApiKeys) {
-    exportedSettings.apiKeys = sanitizeStringMap(src.apiKeys);
+    exportedSettings.apiKeys = filterObjectEntries(
+      sanitizeStringMap(src.apiKeys),
+      (pid) => isExportableProviderId(pid, compatIds, { allowOnDevice: false }),
+    );
   }
   if (withSiteAccess) {
-    exportedSettings.allowedOrigins = sanitizeAllowedOrigins(src.allowedOrigins);
+    exportedSettings.allowedOrigins = filterObjectEntries(
+      sanitizeAllowedOrigins(src.allowedOrigins),
+      (_origin, grant) =>
+        isExportableProviderId(
+          /** @type {string} */ (grant.providerId),
+          compatIds,
+        ),
+    );
     exportedSettings.blockedOrigins = sanitizeBlockedOrigins(src.blockedOrigins);
-    exportedSettings.operationGrants = sanitizeOperationGrants(src.operationGrants);
+    const rawOperationGrants = sanitizeOperationGrants(src.operationGrants);
+    /** @type {Record<string, Record<string, unknown>>} */
+    const filteredOperationGrants = {};
+    for (const [origin, ops] of Object.entries(rawOperationGrants)) {
+      const kept = filterObjectEntries(ops, (_op, grant) =>
+        isExportableProviderId(
+          /** @type {{ providerId: string }} */ (grant).providerId,
+          compatIds,
+        ),
+      );
+      if (Object.keys(kept).length > 0) {
+        filteredOperationGrants[origin] = kept;
+      }
+    }
+    exportedSettings.operationGrants = filteredOperationGrants;
     exportedSettings.originChatReasoningEfforts =
       sanitizeOriginChatReasoningEfforts(src.originChatReasoningEfforts);
   }
@@ -876,9 +966,37 @@ export function inspectSettingsBackup(rawPayload, options = {}) {
     }
   }
 
-  const apiKeyProviderIds = includes.apiKeys
+  const compatById = new Map(
+    /** @type {Array<{ id: string, name: string }>} */ (
+      settings.compatEndpoints
+    ).map((endpoint) => [endpoint.id, endpoint]),
+  );
+  const compatIds = new Set(compatById.keys());
+
+  const apiKeyEntries = includes.apiKeys
     ? Object.keys(/** @type {Record<string, string>} */ (settings.apiKeys || {}))
     : [];
+  const recognizedApiKeyIds = [];
+  const ignoredApiKeyProviderIds = [];
+  for (const pid of apiKeyEntries) {
+    if (isExportableProviderId(pid, compatIds, { allowOnDevice: false })) {
+      recognizedApiKeyIds.push(pid);
+    } else {
+      ignoredApiKeyProviderIds.push(pid);
+    }
+  }
+  recognizedApiKeyIds.sort((a, b) =>
+    providerDisplayName(a, compatById).localeCompare(
+      providerDisplayName(b, compatById),
+    ),
+  );
+  ignoredApiKeyProviderIds.sort();
+
+  const apiKeyLabels = recognizedApiKeyIds.map((pid) =>
+    providerDisplayName(pid, compatById),
+  );
+  const defaultProviderId = /** @type {string} */ (settings.defaultProviderId);
+  const sortedUnavailableBuiltIns = [...unavailableBuiltIns].sort();
 
   let operationGrantCount = 0;
   if (includes.siteAccess) {
@@ -894,8 +1012,11 @@ export function inspectSettingsBackup(rawPayload, options = {}) {
     supportedCompat,
     unsupportedCompat,
     missingPermissionPatterns: [...missingPermissionSet],
-    apiKeyProviderIds,
-    defaultProviderId: /** @type {string} */ (settings.defaultProviderId),
+    apiKeyProviderIds: recognizedApiKeyIds,
+    apiKeyLabels,
+    ignoredApiKeyProviderIds,
+    defaultProviderId,
+    defaultProviderLabel: providerDisplayName(defaultProviderId, compatById),
     chatReasoningEffort: /** @type {string} */ (settings.chatReasoningEffort),
     hasOperationDefaults:
       Object.keys(/** @type {Record<string, unknown>} */ (settings.operationDefaults)).length > 0,
@@ -911,7 +1032,10 @@ export function inspectSettingsBackup(rawPayload, options = {}) {
         ? Object.keys(/** @type {Record<string, unknown>} */ (settings.originChatReasoningEfforts || {})).length
         : 0,
     },
-    unavailableBuiltIns: [...unavailableBuiltIns].sort(),
+    unavailableBuiltIns: sortedUnavailableBuiltIns,
+    unavailableBuiltInLabels: sortedUnavailableBuiltIns.map((pid) =>
+      providerDisplayName(pid, compatById),
+    ),
   };
 }
 

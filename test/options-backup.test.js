@@ -283,6 +283,9 @@ describe("Options Backup tab", () => {
     await vi.waitFor(() => expect($("importApplyForm").hidden).toBe(false));
     expect($("importPassphrase").value).toBe("");
     expect(document.activeElement).toBe($("importPreviewHeading"));
+    expect($("importPreviewSummary").textContent).toContain("Provider API keys: 2 (LM Studio, OpenRouter)");
+    expect($("importPreviewSummary").textContent).not.toContain("compat:local");
+    expect($("importPreviewSummary").textContent).toContain("Defaults: OpenRouter");
     expect($("importPermissionNotice").hidden).toBe(false);
     expect($("importPermissionNotice").textContent).toContain("1 custom server origin");
 

@@ -765,4 +765,105 @@ describe("importSettingsBackup through storage.js", () => {
       expect.objectContaining({ id: "compat:lan", reason: "unsupported_browser" }),
     ]);
   });
+
+  it("excludes stale/unregistered provider keys on export without mutating storage", () => {
+    const rawSettings = {
+      defaultProviderId: "gemini",
+      chatReasoningEffort: "page",
+      apiKeys: {
+        gemini: "sk-gemini",
+        google: "sk-stale-google",
+        vercel: "sk-stale-vercel",
+        "compat:active": "sk-active",
+        "compat:deleted": "sk-deleted",
+        "on-device": "should-not-export",
+      },
+      defaultModels: {
+        gemini: "gemini-helium",
+        google: "old-model",
+        "compat:active": "m1",
+        "compat:deleted": "m2",
+      },
+      compatEndpoints: [
+        { id: "compat:active", name: "Cloud Proxy", baseUrl: "https://proxy.example/v1" },
+      ],
+      operationDefaults: {
+        decide: { providerId: "google", model: "old-decision" },
+        transcribe: { providerId: "gemini", model: "gemini-transcribe-1" },
+      },
+      allowedOrigins: {
+        "https://keep.example": { providerId: "compat:active", model: "m1", allowedAt: 1 },
+        "https://drop.example": { providerId: "vercel", model: "v1", allowedAt: 2 },
+      },
+      blockedOrigins: {},
+      operationGrants: {
+        "https://keep.example": {
+          decide: { providerId: "google", model: "old", allowedAt: 1 },
+          transcribe: { providerId: "gemini", model: "gemini-transcribe-1", allowedAt: 2 },
+        },
+      },
+      originChatReasoningEfforts: {},
+    };
+    chromeMock.store.set("apiKeys", { ...rawSettings.apiKeys });
+
+    const payload = buildSettingsBackupPayload(rawSettings, {
+      includeApiKeys: true,
+      includeSiteAccess: true,
+    });
+
+    expect(payload.settings.apiKeys).toEqual({
+      gemini: "sk-gemini",
+      "compat:active": "sk-active",
+    });
+    expect(payload.settings.defaultModels).toEqual({
+      gemini: "gemini-helium",
+      "compat:active": "m1",
+    });
+    expect(payload.settings.operationDefaults).toEqual({
+      transcribe: { providerId: "gemini", model: "gemini-transcribe-1" },
+    });
+    expect(Object.keys(payload.settings.allowedOrigins)).toEqual([
+      "https://keep.example",
+    ]);
+    expect(Object.keys(payload.settings.operationGrants["https://keep.example"])).toEqual([
+      "transcribe",
+    ]);
+    // Export is strictly read-only.
+    expect(chromeMock.store.get("apiKeys")).toEqual(rawSettings.apiKeys);
+  });
+
+  it("ignores unrecognized legacy keys in inspectSettingsBackup and returns friendly labels", () => {
+    const legacyPayload = {
+      format: BACKUP_PAYLOAD_FORMAT,
+      version: BACKUP_VERSION,
+      exportedAt: "2027-01-01T12:00:00.000Z",
+      includes: { apiKeys: true, siteAccess: false },
+      settings: {
+        defaultProviderId: "gemini",
+        chatReasoningEffort: "page",
+        apiKeys: {
+          gemini: "sk-gemini",
+          google: "sk-stale-google",
+          vercel: "sk-stale-vercel",
+          "compat:cloud": "sk-cloud",
+        },
+        defaultModels: { gemini: "gemini-helium" },
+        compatEndpoints: [
+          { id: "compat:cloud", name: "Cloud Proxy", baseUrl: "https://proxy.example/v1" },
+        ],
+        operationDefaults: {},
+      },
+    };
+
+    const inspection = inspectSettingsBackup(legacyPayload, {
+      firefox: false,
+      safari: false,
+    });
+
+    expect(inspection.apiKeyProviderIds).toEqual(["compat:cloud", "gemini"]);
+    expect(inspection.apiKeyLabels).toEqual(["Cloud Proxy", "Google Gemini"]);
+    expect(inspection.ignoredApiKeyProviderIds).toEqual(["google", "vercel"]);
+    expect(inspection.defaultProviderLabel).toBe("Google Gemini");
+    expect(inspection.unavailableBuiltInLabels).toEqual([]);
+  });
 });

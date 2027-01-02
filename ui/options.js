@@ -3405,10 +3405,10 @@ function renderBackupPreview(inspection) {
   };
 
   if (inspection.includes.apiKeys) {
-    const count = inspection.apiKeyProviderIds.length;
+    const count = inspection.apiKeyLabels.length;
     addItem(
       count > 0
-        ? `Provider API keys: ${count} (${inspection.apiKeyProviderIds.join(", ")})`
+        ? `Provider API keys: ${count} (${inspection.apiKeyLabels.join(", ")})`
         : "Provider API keys: none saved",
     );
   } else {
@@ -3424,7 +3424,7 @@ function renderBackupPreview(inspection) {
   );
 
   addItem(
-    `Defaults: ${inspection.defaultProviderId}, chat reasoning (${inspection.chatReasoningEffort})${inspection.hasOperationDefaults ? ", speech/decisions defaults" : ""}`,
+    `Defaults: ${inspection.defaultProviderLabel}, chat reasoning (${inspection.chatReasoningEffort})${inspection.hasOperationDefaults ? ", speech/decisions defaults" : ""}`,
   );
 
   if (inspection.includes.siteAccess) {
@@ -3436,9 +3436,9 @@ function renderBackupPreview(inspection) {
     addItem("Site access: not included");
   }
 
-  if (inspection.unavailableBuiltIns.length > 0) {
+  if (inspection.unavailableBuiltInLabels.length > 0) {
     addItem(
-      `Unavailable in this browser (will be skipped): ${inspection.unavailableBuiltIns.join(", ")}`,
+      `Unavailable in this browser (will be skipped): ${inspection.unavailableBuiltInLabels.join(", ")}`,
     );
   }
 
