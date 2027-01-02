@@ -76,7 +76,7 @@
 
 .settings-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  grid-template-columns: repeat(5, minmax(max-content, 1fr));
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--line);
@@ -250,6 +250,10 @@
     min-block-size: 44px;
   }
 
+  .backup-choice {
+    min-block-size: 44px;
+  }
+
   .preset-chip {
     min-block-size: 44px;
     padding: 10px 14px;
@@ -314,6 +318,91 @@
 
 .provider-access-actions[hidden] {
   display: none;
+}
+
+.backup-options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.backup-options > legend {
+  padding: 0;
+  margin-block-end: 2px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.backup-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.backup-choice input[type="checkbox"],
+.backup-choice input[type="radio"] {
+  flex: 0 0 auto;
+  margin-block-start: 2px;
+  inline-size: 16px;
+  block-size: 16px;
+  accent-color: var(--accent);
+}
+
+.backup-choice label {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.backup-choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.backup-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.backup-preview h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.backup-preview h4:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.backup-summary-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--ink);
+}
+
+input[type="file"] {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 8px 10px;
+  font: inherit;
 }
 
 @media (max-width: 520px) {

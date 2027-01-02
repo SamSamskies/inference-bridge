@@ -2,6 +2,7 @@ import {
   getSettings,
   saveSettings,
   saveCompatEndpoints,
+  importSettingsBackup,
   transferPPQCompatEndpoint,
   listBlockedOrigins,
   revokeOrigin,
@@ -50,6 +51,16 @@ import {
   normalizeCompatWebSearch,
 } from "../src/providers/hosted-tools.js";
 import { findCompatPreset, getCompatPresets } from "./compat-presets.js";
+import {
+  MAX_BACKUP_BYTES,
+  MIN_PASSPHRASE_LENGTH,
+  backupFilename,
+  buildSettingsBackupPayload,
+  decryptSettingsBackup,
+  encryptSettingsBackup,
+  inspectSettingsBackup,
+  serializeSettingsBackup,
+} from "../src/settings-backup.js";
 
 const openChatButton = document.getElementById("openChat");
 const openChatStatus = document.getElementById("openChatStatus");
@@ -3256,6 +3267,511 @@ if (typeof chrome !== "undefined") {
   chrome.permissions?.onAdded?.addListener(onPermissionsChanged);
   chrome.permissions?.onRemoved?.addListener(onPermissionsChanged);
 }
+
+const exportBackupForm = document.getElementById("exportBackupForm");
+const exportIncludeApiKeys = document.getElementById("exportIncludeApiKeys");
+const exportIncludeSiteAccess = document.getElementById("exportIncludeSiteAccess");
+const exportPassphrase = document.getElementById("exportPassphrase");
+const exportPassphraseConfirm = document.getElementById("exportPassphraseConfirm");
+const toggleExportPassphrase = document.getElementById("toggleExportPassphrase");
+const toggleExportPassphraseConfirm = document.getElementById("toggleExportPassphraseConfirm");
+const exportBackupButton = document.getElementById("exportBackupButton");
+const exportBackupStatus = document.getElementById("exportBackupStatus");
+
+const importUnlockForm = document.getElementById("importUnlockForm");
+const importBackupFile = document.getElementById("importBackupFile");
+const importPassphrase = document.getElementById("importPassphrase");
+const toggleImportPassphrase = document.getElementById("toggleImportPassphrase");
+const importUnlockButton = document.getElementById("importUnlockButton");
+const importApplyForm = document.getElementById("importApplyForm");
+const importPreviewHeading = document.getElementById("importPreviewHeading");
+const importPreviewMeta = document.getElementById("importPreviewMeta");
+const importPreviewSummary = document.getElementById("importPreviewSummary");
+const importIncludeApiKeysRow = document.getElementById("importIncludeApiKeysRow");
+const importIncludeApiKeys = document.getElementById("importIncludeApiKeys");
+const importIncludeCompatRow = document.getElementById("importIncludeCompatRow");
+const importIncludeCompat = document.getElementById("importIncludeCompat");
+const importIncludeDefaultsRow = document.getElementById("importIncludeDefaultsRow");
+const importIncludeDefaults = document.getElementById("importIncludeDefaults");
+const importIncludeSiteAccessRow = document.getElementById("importIncludeSiteAccessRow");
+const importIncludeSiteAccess = document.getElementById("importIncludeSiteAccess");
+const importModeMerge = document.getElementById("importModeMerge");
+const importPermissionNotice = document.getElementById("importPermissionNotice");
+const importCancelButton = document.getElementById("importCancelButton");
+const importApplyButton = document.getElementById("importApplyButton");
+const importBackupStatus = document.getElementById("importBackupStatus");
+
+/** @type {{ payload: any, inspection: ReturnType<typeof inspectSettingsBackup> } | null} */
+let pendingBackupImport = null;
+
+function setBackupStatus(el, message, kind = "") {
+  if (!el) return;
+  el.textContent = message;
+  el.className = `status status-end${kind ? ` ${kind}` : ""}`;
+}
+
+function resetPasswordVisibility(input, button) {
+  if (!input || !button) return;
+  input.type = "password";
+  button.textContent = "Show";
+  button.setAttribute("aria-pressed", "false");
+}
+
+function bindPasswordToggle(input, button) {
+  button?.addEventListener("click", () => {
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    button.textContent = showing ? "Show" : "Hide";
+    button.setAttribute("aria-pressed", showing ? "false" : "true");
+  });
+}
+
+bindPasswordToggle(exportPassphrase, toggleExportPassphrase);
+bindPasswordToggle(exportPassphraseConfirm, toggleExportPassphraseConfirm);
+bindPasswordToggle(importPassphrase, toggleImportPassphrase);
+
+for (const input of [
+  exportPassphrase,
+  exportPassphraseConfirm,
+  importBackupFile,
+  importPassphrase,
+]) {
+  input?.addEventListener("input", () => {
+    input.removeAttribute("aria-invalid");
+  });
+  input?.addEventListener("change", () => {
+    input.removeAttribute("aria-invalid");
+  });
+}
+
+function updateImportPermissionNotice() {
+  if (!importPermissionNotice || !pendingBackupImport) {
+    if (importPermissionNotice) {
+      importPermissionNotice.hidden = true;
+      importPermissionNotice.textContent = "";
+    }
+    return;
+  }
+  const { missingPermissionPatterns, unsupportedCompat } = pendingBackupImport.inspection;
+  const parts = [];
+  if (importIncludeCompat?.checked && missingPermissionPatterns.length > 0) {
+    const noun = missingPermissionPatterns.length === 1 ? "origin" : "origins";
+    parts.push(
+      `Your browser will ask for host permission for ${missingPermissionPatterns.length} custom server ${noun} when you import.`,
+    );
+  }
+  if (importIncludeCompat?.checked && unsupportedCompat.length > 0) {
+    const names = unsupportedCompat.map((item) => item.endpoint.name).join(", ");
+    parts.push(
+      `Not supported in this browser and will be skipped: ${names}.`,
+    );
+  }
+  importPermissionNotice.textContent = parts.join(" ");
+  importPermissionNotice.hidden = parts.length === 0;
+}
+
+function resetPendingBackupImport({ clearFile = false } = {}) {
+  pendingBackupImport = null;
+  if (importApplyForm) importApplyForm.hidden = true;
+  if (importPreviewMeta) importPreviewMeta.textContent = "";
+  if (importPreviewSummary) importPreviewSummary.replaceChildren();
+  if (importPermissionNotice) {
+    importPermissionNotice.hidden = true;
+    importPermissionNotice.textContent = "";
+  }
+  if (importPassphrase) importPassphrase.value = "";
+  resetPasswordVisibility(importPassphrase, toggleImportPassphrase);
+  if (clearFile && importBackupFile) importBackupFile.value = "";
+}
+
+function formatBackupExportDate(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString();
+}
+
+function renderBackupPreview(inspection) {
+  const exportedLabel = formatBackupExportDate(inspection.exportedAt);
+  importPreviewMeta.textContent = exportedLabel
+    ? `Backup format v${inspection.version} · Exported ${exportedLabel}.`
+    : `Backup format v${inspection.version}.`;
+
+  importPreviewSummary.replaceChildren();
+  const addItem = (text) => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    importPreviewSummary.append(li);
+  };
+
+  if (inspection.includes.apiKeys) {
+    const count = inspection.apiKeyProviderIds.length;
+    addItem(
+      count > 0
+        ? `Provider API keys: ${count} (${inspection.apiKeyProviderIds.join(", ")})`
+        : "Provider API keys: none saved",
+    );
+  } else {
+    addItem("Provider API keys: not included (config-only backup)");
+  }
+
+  const totalCompat =
+    inspection.supportedCompat.length + inspection.unsupportedCompat.length;
+  addItem(
+    totalCompat > 0
+      ? `Custom servers: ${inspection.supportedCompat.length} supported${inspection.unsupportedCompat.length > 0 ? `, ${inspection.unsupportedCompat.length} unavailable in this browser` : ""}`
+      : "Custom servers: none",
+  );
+
+  addItem(
+    `Defaults: ${inspection.defaultProviderId}, chat reasoning (${inspection.chatReasoningEffort})${inspection.hasOperationDefaults ? ", speech/decisions defaults" : ""}`,
+  );
+
+  if (inspection.includes.siteAccess) {
+    const { allowed, operationGrants, blocked, reasoning } = inspection.siteCounts;
+    addItem(
+      `Site access: ${allowed} allowed, ${operationGrants} operation grants, ${blocked} blocked, ${reasoning} reasoning overrides`,
+    );
+  } else {
+    addItem("Site access: not included");
+  }
+
+  if (inspection.unavailableBuiltIns.length > 0) {
+    addItem(
+      `Unavailable in this browser (will be skipped): ${inspection.unavailableBuiltIns.join(", ")}`,
+    );
+  }
+
+  importIncludeApiKeysRow.hidden = !inspection.includes.apiKeys;
+  importIncludeApiKeys.checked = inspection.includes.apiKeys;
+  importIncludeCompatRow.hidden = totalCompat === 0;
+  importIncludeCompat.checked = inspection.supportedCompat.length > 0;
+  importIncludeDefaultsRow.hidden = false;
+  importIncludeDefaults.checked = true;
+  importIncludeSiteAccessRow.hidden = !inspection.includes.siteAccess;
+  importIncludeSiteAccess.checked = inspection.includes.siteAccess;
+  if (importModeMerge) importModeMerge.checked = true;
+
+  updateImportPermissionNotice();
+}
+
+importIncludeCompat?.addEventListener("change", updateImportPermissionNotice);
+
+importBackupFile?.addEventListener("change", () => {
+  if (pendingBackupImport) {
+    resetPendingBackupImport({ clearFile: false });
+    setBackupStatus(importBackupStatus, "");
+  }
+});
+
+importCancelButton?.addEventListener("click", () => {
+  resetPendingBackupImport({ clearFile: true });
+  setBackupStatus(importBackupStatus, "");
+  importBackupFile?.focus();
+});
+
+exportBackupForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  exportPassphrase.removeAttribute("aria-invalid");
+  exportPassphraseConfirm.removeAttribute("aria-invalid");
+
+  const passphrase = exportPassphrase.value;
+  const confirmPassphrase = exportPassphraseConfirm.value;
+  if (
+    passphrase.length < MIN_PASSPHRASE_LENGTH ||
+    passphrase.trim().length === 0
+  ) {
+    exportPassphrase.setAttribute("aria-invalid", "true");
+    setBackupStatus(
+      exportBackupStatus,
+      `Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`,
+      "err",
+    );
+    exportPassphrase.focus();
+    return;
+  }
+  if (passphrase !== confirmPassphrase) {
+    exportPassphraseConfirm.setAttribute("aria-invalid", "true");
+    setBackupStatus(exportBackupStatus, "Passphrases do not match.", "err");
+    exportPassphraseConfirm.focus();
+    return;
+  }
+
+  exportBackupButton.disabled = true;
+  setBackupStatus(exportBackupStatus, "Encrypting backup…");
+  try {
+    const includeApiKeys = Boolean(exportIncludeApiKeys.checked);
+    const includeSiteAccess = Boolean(exportIncludeSiteAccess.checked);
+    const settings = await getSettings();
+    const payload = buildSettingsBackupPayload(settings, {
+      includeApiKeys,
+      includeSiteAccess,
+    });
+    const envelope = await encryptSettingsBackup(payload, passphrase);
+    const json = serializeSettingsBackup(envelope);
+    const filename = backupFilename({ includeApiKeys });
+    const blob = new Blob([json], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    exportPassphrase.value = "";
+    exportPassphraseConfirm.value = "";
+    resetPasswordVisibility(exportPassphrase, toggleExportPassphrase);
+    resetPasswordVisibility(exportPassphraseConfirm, toggleExportPassphraseConfirm);
+
+    const included = [
+      includeApiKeys ? "API keys" : "no API keys (config-only)",
+      ...(includeSiteAccess ? ["site grants and blocks"] : []),
+    ];
+    setBackupStatus(
+      exportBackupStatus,
+      `Exported encrypted backup (${filename}) with ${included.join(" and ")}.`,
+      "ok",
+    );
+  } catch (err) {
+    setBackupStatus(
+      exportBackupStatus,
+      err instanceof Error ? err.message : "Could not export settings.",
+      "err",
+    );
+  } finally {
+    exportBackupButton.disabled = false;
+  }
+});
+
+importUnlockForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  importBackupFile.removeAttribute("aria-invalid");
+  importPassphrase.removeAttribute("aria-invalid");
+
+  const file = importBackupFile.files?.[0];
+  if (!file) {
+    importBackupFile.setAttribute("aria-invalid", "true");
+    setBackupStatus(
+      importBackupStatus,
+      "Choose an encrypted backup JSON file.",
+      "err",
+    );
+    importBackupFile.focus();
+    return;
+  }
+  const passphrase = importPassphrase.value;
+  if (!passphrase) {
+    importPassphrase.setAttribute("aria-invalid", "true");
+    setBackupStatus(
+      importBackupStatus,
+      "Enter the backup passphrase.",
+      "err",
+    );
+    importPassphrase.focus();
+    return;
+  }
+  if (file.size > MAX_BACKUP_BYTES) {
+    resetPendingBackupImport({ clearFile: false });
+    importBackupFile.setAttribute("aria-invalid", "true");
+    setBackupStatus(
+      importBackupStatus,
+      "Backup file is too large (maximum 2 MB).",
+      "err",
+    );
+    importBackupFile.focus();
+    return;
+  }
+
+  importUnlockButton.disabled = true;
+  setBackupStatus(importBackupStatus, "Decrypting backup…");
+  try {
+    const text = await file.text();
+    const payload = await decryptSettingsBackup(text, passphrase);
+    const existingHostPermissions = new Set();
+    for (const endpoint of payload.settings.compatEndpoints) {
+      const pattern = originPatternFromBaseUrl(endpoint.baseUrl);
+      if (!pattern) continue;
+      if (await hasHostPermissionForBaseUrl(endpoint.baseUrl)) {
+        existingHostPermissions.add(pattern);
+      }
+    }
+    const inspection = inspectSettingsBackup(payload, {
+      existingHostPermissions,
+    });
+    pendingBackupImport = { payload, inspection };
+    importPassphrase.value = "";
+    resetPasswordVisibility(importPassphrase, toggleImportPassphrase);
+    renderBackupPreview(inspection);
+    importApplyForm.hidden = false;
+    setBackupStatus(importBackupStatus, "");
+    importPreviewHeading?.focus();
+  } catch (err) {
+    resetPendingBackupImport({ clearFile: false });
+    const code = /** @type {{ code?: string }} */ (err)?.code;
+    if (code === "wrong_passphrase" || code === "invalid_passphrase") {
+      importPassphrase.setAttribute("aria-invalid", "true");
+      importPassphrase.focus();
+    } else {
+      importBackupFile.setAttribute("aria-invalid", "true");
+      importBackupFile.focus();
+    }
+    setBackupStatus(
+      importBackupStatus,
+      err instanceof Error ? err.message : "Could not unlock backup.",
+      "err",
+    );
+  } finally {
+    importUnlockButton.disabled = false;
+  }
+});
+
+importApplyForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!pendingBackupImport) return;
+
+  const { payload, inspection } = pendingBackupImport;
+  const includeApiKeys =
+    !importIncludeApiKeysRow.hidden && Boolean(importIncludeApiKeys.checked);
+  const includeCompat =
+    !importIncludeCompatRow.hidden && Boolean(importIncludeCompat.checked);
+  const includeDefaults = Boolean(importIncludeDefaults.checked);
+  const includeSiteAccess =
+    !importIncludeSiteAccessRow.hidden && Boolean(importIncludeSiteAccess.checked);
+
+  if (
+    !includeApiKeys &&
+    !includeCompat &&
+    !includeDefaults &&
+    !includeSiteAccess
+  ) {
+    setBackupStatus(
+      importBackupStatus,
+      "Select at least one section to import.",
+      "err",
+    );
+    return;
+  }
+
+  const modeInput = importApplyForm.querySelector(
+    'input[name="importMode"]:checked',
+  );
+  const mode = modeInput?.value === "replace" ? "replace" : "merge";
+
+  importApplyButton.disabled = true;
+  importCancelButton.disabled = true;
+  setBackupStatus(importBackupStatus, "Importing settings…");
+  try {
+    // Request missing custom server host permissions immediately inside the
+    // user gesture before any unrelated await.
+    if (
+      includeCompat &&
+      inspection.missingPermissionPatterns.length > 0 &&
+      typeof chrome !== "undefined" &&
+      typeof chrome.permissions?.request === "function"
+    ) {
+      try {
+        await chrome.permissions.request({
+          origins: inspection.missingPermissionPatterns,
+        });
+      } catch {
+        // Re-check per endpoint below so denied origins are skipped cleanly.
+      }
+    }
+
+    /** @type {Set<string> | undefined} */
+    let permittedCompatIds;
+    if (includeCompat) {
+      permittedCompatIds = new Set();
+      for (const item of inspection.supportedCompat) {
+        const granted = await hasHostPermissionForBaseUrl(item.endpoint.baseUrl);
+        if (granted) {
+          permittedCompatIds.add(item.endpoint.id);
+          try {
+            await ensureLoopbackOriginBypassForBaseUrl(item.endpoint.baseUrl);
+          } catch (err) {
+            console.warn("Failed to install loopback Origin bypass", err);
+          }
+        }
+      }
+    }
+
+    const { imported, skipped } = await importSettingsBackup(payload, {
+      mode,
+      includeApiKeys,
+      includeCompat,
+      includeDefaults,
+      includeSiteAccess,
+      permittedCompatIds,
+    });
+
+    resetPendingBackupImport({ clearFile: true });
+    modelCache.clear();
+    resetCompatForm();
+    await load();
+
+    const importedParts = [];
+    if (includeCompat) importedParts.push(`${imported.compatEndpoints} custom server${imported.compatEndpoints === 1 ? "" : "s"}`);
+    if (includeApiKeys) importedParts.push(`${imported.apiKeys} API key${imported.apiKeys === 1 ? "" : "s"}`);
+    if (includeDefaults) importedParts.push("defaults");
+    if (includeSiteAccess) {
+      importedParts.push(
+        `${imported.allowedOrigins} allowed site${imported.allowedOrigins === 1 ? "" : "s"}`,
+      );
+      if (imported.operationGrants > 0) {
+        importedParts.push(
+          `${imported.operationGrants} operation grant${imported.operationGrants === 1 ? "" : "s"}`,
+        );
+      }
+      if (imported.blockedOrigins > 0) {
+        importedParts.push(
+          `${imported.blockedOrigins} blocked origin${imported.blockedOrigins === 1 ? "" : "s"}`,
+        );
+      }
+    }
+
+    const skippedParts = [];
+    const deniedCompat = skipped.compatEndpoints.filter(
+      (item) => item.reason === "permission_denied",
+    );
+    const unsupportedCompat = skipped.compatEndpoints.filter(
+      (item) => item.reason === "unsupported_browser",
+    );
+    if (deniedCompat.length > 0) {
+      skippedParts.push(
+        `skipped ${deniedCompat.length} custom server${deniedCompat.length === 1 ? "" : "s"} without host permission`,
+      );
+    }
+    if (unsupportedCompat.length > 0) {
+      skippedParts.push(
+        `skipped ${unsupportedCompat.length} unsupported custom server${unsupportedCompat.length === 1 ? "" : "s"}`,
+      );
+    }
+    if (skipped.defaultProviderId) {
+      skippedParts.push(
+        `kept existing default provider (${skipped.defaultProviderId} unavailable)`,
+      );
+    }
+    if (skipped.allowedOrigins > 0 || skipped.operationGrants > 0) {
+      skippedParts.push(
+        `skipped ${skipped.allowedOrigins + skipped.operationGrants} unavailable site grant${skipped.allowedOrigins + skipped.operationGrants === 1 ? "" : "s"}`,
+      );
+    }
+
+    const summary = `Imported ${importedParts.join(", ")}.${skippedParts.length > 0 ? ` Note: ${skippedParts.join("; ")}.` : ""}`;
+    setBackupStatus(importBackupStatus, summary, "ok");
+  } catch (err) {
+    setBackupStatus(
+      importBackupStatus,
+      err instanceof Error ? err.message : "Could not import settings.",
+      "err",
+    );
+  } finally {
+    importApplyButton.disabled = false;
+    importCancelButton.disabled = false;
+  }
+});
 
 void load().catch((error) => {
   setStatus(error instanceof Error ? error.message : "Failed to load settings.", "err");

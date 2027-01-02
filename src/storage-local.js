@@ -13,6 +13,7 @@ import { normalizeChatReasoningEffort, normalizeSiteChatReasoningEffort } from "
 import { ppqTransferModel, ppqTransferPreview } from "./ppq-transfer.js";
 import { isFirefoxBuild, isSafariBuild } from "./runtime-browser.js";
 import { normalizeCompatWebSearch } from "./providers/hosted-tools.js";
+import { computeSettingsImportPatch } from "./settings-backup.js";
 
 /** Storage promises reject on quota and browser persistence failures. */
 async function writeSettings(patch) {
@@ -862,6 +863,44 @@ export async function saveCompatEndpoints(endpoints) {
   // Re-read so orphan scrubbing (keys, models, grants, defaultProviderId) runs.
   const settings = await getSettings();
   return settings.compatEndpoints;
+}
+
+/**
+ * Atomically merge or replace settings from a decrypted backup payload.
+ * Runs under the shared Web Lock via storage.js.
+ * @param {unknown} payload
+ * @param {{
+ *   mode?: "merge" | "replace",
+ *   includeApiKeys?: boolean,
+ *   includeCompat?: boolean,
+ *   includeDefaults?: boolean,
+ *   includeSiteAccess?: boolean,
+ *   permittedCompatIds?: Set<string>,
+ * }} [options]
+ */
+export async function importSettingsBackup(payload, options = {}) {
+  const current = await getSettings();
+  const { patch, imported, skipped } = computeSettingsImportPatch(
+    current,
+    payload,
+    options,
+    {
+      defaultProviderId: DEFAULTS.defaultProviderId,
+      defaultModels: DEFAULTS.defaultModels,
+      isCompatProviderId,
+      isPlausibleModelForProvider,
+      isUnavailableBuiltInProviderId,
+      normalizeProviderId,
+      hasStoredApiKey,
+      normalizeCompatEndpoints,
+      compatEndpointsForBrowser,
+    },
+  );
+  if (Object.keys(patch).length > 0) {
+    await writeSettings(patch);
+  }
+  const settings = await getSettings();
+  return { settings, imported, skipped };
 }
 
 /** One locked write copies saved settings and removes the old endpoint.

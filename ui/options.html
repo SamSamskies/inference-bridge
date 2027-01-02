@@ -71,6 +71,17 @@
         >
           Decisions
         </button>
+        <button
+          type="button"
+          class="settings-tab"
+          id="backup-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="backup"
+          tabindex="-1"
+        >
+          Backup
+        </button>
       </div>
 
       <section
@@ -530,6 +541,266 @@
           role="status"
           aria-live="polite"
         ></div>
+      </section>
+
+      <section
+        class="settings-section stack"
+        id="backup"
+        role="tabpanel"
+        aria-labelledby="backup-tab"
+        tabindex="0"
+        hidden
+      >
+        <header class="settings-section-heading">
+          <h2 id="backup-heading">Backup &amp; transfer</h2>
+          <p class="hint">
+            Move saved Inference Bridge settings between browsers and devices
+            with a locally encrypted file. Nothing is uploaded to a server.
+          </p>
+        </header>
+
+        <form
+          id="exportBackupForm"
+          class="panel stack"
+          aria-labelledby="export-backup-heading"
+          novalidate
+        >
+          <h3 id="export-backup-heading">Export settings</h3>
+          <p class="hint">
+            Encrypted locally with PBKDF2 and AES-GCM using your passphrase.
+            Default provider, model, reasoning, speech, decisions, and custom
+            servers are always included. Save any pending edits in other tabs
+            before exporting.
+          </p>
+          <fieldset class="backup-options">
+            <legend>Optional data to include</legend>
+            <div class="backup-choice">
+              <input
+                type="checkbox"
+                id="exportIncludeApiKeys"
+                name="includeApiKeys"
+                checked
+                aria-describedby="exportIncludeApiKeysHint"
+              />
+              <div class="backup-choice-text">
+                <label for="exportIncludeApiKeys">Provider API keys</label>
+                <p class="hint" id="exportIncludeApiKeysHint">
+                  Uncheck for a config-only export without secrets.
+                </p>
+              </div>
+            </div>
+            <div class="backup-choice">
+              <input
+                type="checkbox"
+                id="exportIncludeSiteAccess"
+                name="includeSiteAccess"
+                aria-describedby="exportIncludeSiteAccessHint"
+              />
+              <div class="backup-choice-text">
+                <label for="exportIncludeSiteAccess">Site grants and blocks</label>
+                <p class="hint" id="exportIncludeSiteAccessHint">
+                  Includes allowed sites, operation grants, site reasoning
+                  overrides, and blocked origins.
+                </p>
+              </div>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="exportPassphrase">Passphrase</label>
+            <div class="secret-input">
+              <input
+                id="exportPassphrase"
+                name="exportPassphrase"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+                aria-describedby="exportPassphraseHint"
+              />
+              <button
+                type="button"
+                id="toggleExportPassphrase"
+                class="ghost"
+                aria-pressed="false"
+                aria-controls="exportPassphrase"
+              >
+                Show
+              </button>
+            </div>
+            <p class="hint" id="exportPassphraseHint">
+              At least 8 characters. Keep it safe — backups cannot be recovered
+              without this passphrase.
+            </p>
+          </div>
+          <div class="field">
+            <label for="exportPassphraseConfirm">Confirm passphrase</label>
+            <div class="secret-input">
+              <input
+                id="exportPassphraseConfirm"
+                name="exportPassphraseConfirm"
+                type="password"
+                autocomplete="new-password"
+                required
+              />
+              <button
+                type="button"
+                id="toggleExportPassphraseConfirm"
+                class="ghost"
+                aria-pressed="false"
+                aria-controls="exportPassphraseConfirm"
+              >
+                Show
+              </button>
+            </div>
+          </div>
+          <div class="actions actions-end">
+            <button type="submit" class="primary" id="exportBackupButton">
+              Export settings
+            </button>
+          </div>
+          <div
+            class="status status-end"
+            id="exportBackupStatus"
+            role="status"
+            aria-live="polite"
+          ></div>
+        </form>
+
+        <section class="panel stack" aria-labelledby="import-backup-heading">
+          <h3 id="import-backup-heading">Import settings</h3>
+          <form
+            id="importUnlockForm"
+            class="stack"
+            aria-labelledby="import-backup-heading"
+            novalidate
+          >
+            <div class="field">
+              <label for="importBackupFile">Encrypted backup file</label>
+              <input
+                id="importBackupFile"
+                name="backupFile"
+                type="file"
+                accept=".json,application/json"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="importPassphrase">Passphrase</label>
+              <div class="secret-input">
+                <input
+                  id="importPassphrase"
+                  name="importPassphrase"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggleImportPassphrase"
+                  class="ghost"
+                  aria-pressed="false"
+                  aria-controls="importPassphrase"
+                >
+                  Show
+                </button>
+              </div>
+            </div>
+            <div class="actions actions-end">
+              <button type="submit" class="primary" id="importUnlockButton">
+                Unlock backup
+              </button>
+            </div>
+          </form>
+
+          <form
+            id="importApplyForm"
+            class="backup-preview stack"
+            aria-labelledby="importPreviewHeading"
+            hidden
+            novalidate
+          >
+            <h4 id="importPreviewHeading" tabindex="-1">Review backup</h4>
+            <p class="hint" id="importPreviewMeta"></p>
+            <ul class="backup-summary-list" id="importPreviewSummary"></ul>
+            <fieldset class="backup-options">
+              <legend>Sections to import</legend>
+              <div class="backup-choice" id="importIncludeApiKeysRow">
+                <input
+                  type="checkbox"
+                  id="importIncludeApiKeys"
+                  name="importIncludeApiKeys"
+                  checked
+                />
+                <label for="importIncludeApiKeys">Provider API keys</label>
+              </div>
+              <div class="backup-choice" id="importIncludeCompatRow">
+                <input
+                  type="checkbox"
+                  id="importIncludeCompat"
+                  name="importIncludeCompat"
+                  checked
+                />
+                <label for="importIncludeCompat">Custom OpenAI-compatible servers</label>
+              </div>
+              <div class="backup-choice" id="importIncludeDefaultsRow">
+                <input
+                  type="checkbox"
+                  id="importIncludeDefaults"
+                  name="importIncludeDefaults"
+                  checked
+                />
+                <label for="importIncludeDefaults">Default provider, model, speech, decisions, and reasoning settings</label>
+              </div>
+              <div class="backup-choice" id="importIncludeSiteAccessRow">
+                <input
+                  type="checkbox"
+                  id="importIncludeSiteAccess"
+                  name="importIncludeSiteAccess"
+                  checked
+                />
+                <label for="importIncludeSiteAccess">Site grants and blocks</label>
+              </div>
+            </fieldset>
+            <fieldset class="backup-options">
+              <legend>Import mode</legend>
+              <div class="backup-choice">
+                <input
+                  type="radio"
+                  id="importModeMerge"
+                  name="importMode"
+                  value="merge"
+                  checked
+                />
+                <label for="importModeMerge">Merge with existing settings</label>
+              </div>
+              <div class="backup-choice">
+                <input
+                  type="radio"
+                  id="importModeReplace"
+                  name="importMode"
+                  value="replace"
+                />
+                <label for="importModeReplace">Replace selected sections</label>
+              </div>
+            </fieldset>
+            <p class="hint" id="importPermissionNotice" hidden></p>
+            <div class="actions actions-end">
+              <button type="button" class="ghost" id="importCancelButton">
+                Cancel
+              </button>
+              <button type="submit" class="primary" id="importApplyButton">
+                Import settings
+              </button>
+            </div>
+          </form>
+
+          <div
+            class="status status-end"
+            id="importBackupStatus"
+            role="status"
+            aria-live="polite"
+          ></div>
+        </section>
       </section>
     </main>
     <script type="module" src="options.js"></script>

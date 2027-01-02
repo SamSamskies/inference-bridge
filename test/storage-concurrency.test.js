@@ -286,6 +286,46 @@ describe("settings updates across extension contexts", () => {
     expect(chromeMock.store.has("openaiApiKey")).toBe(false);
   });
 
+  it("coordinates importSettingsBackup with concurrent grants and key saves", async () => {
+    const payload = {
+      format: "inference-bridge-settings-payload",
+      version: 1,
+      exportedAt: "2027-01-01T00:00:00.000Z",
+      includes: { apiKeys: true, siteAccess: true },
+      settings: {
+        defaultProviderId: "openai",
+        chatReasoningEffort: "high",
+        apiKeys: { openai: "imported-key" },
+        defaultModels: { openai: "gpt-6-luna" },
+        compatEndpoints: [],
+        operationDefaults: {},
+        allowedOrigins: {
+          [first]: { ...route, allowedAt: 1 },
+        },
+        blockedOrigins: {},
+        operationGrants: {},
+        originChatReasoningEfforts: {},
+      },
+    };
+
+    await overlapRead(
+      () => options.importSettingsBackup(payload, { mode: "merge" }),
+      async () => {
+        await worker.saveSettings({ apiKeys: { openrouter: "concurrent-key" } });
+        await worker.grantOriginAlways(second, route);
+      }
+    );
+
+    const settings = await options.getSettings();
+    expect(settings.apiKeys).toEqual({
+      openai: "imported-key",
+      openrouter: "concurrent-key",
+    });
+    expect(settings.allowedOrigins[first]).toMatchObject(route);
+    expect(settings.allowedOrigins[second]).toMatchObject(route);
+    expect(settings.chatReasoningEffort).toBe("high");
+  });
+
   it("rejects access without browser coordination instead of writing unlocked", async () => {
     const locks = navigator.locks;
     try {
