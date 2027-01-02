@@ -15,6 +15,7 @@ Manifest V3 Chrome and Firefox extension implementing the [Inference Provider AP
 ```bash
 npm install          # install dev deps (vitest)
 npm test             # vitest unit tests
+npm run test:e2e     # Playwright MV3 Chromium smoke tests against build/chrome/
 npm run package      # Chrome Web Store ZIP → dist/inference-bridge-<version>.zip
 npm run dev:firefox  # build and launch a temporary Firefox install
 npm run package:all  # build both browser packages
@@ -35,7 +36,8 @@ Release workflows live in `.agents/skills/` for Chrome (`ship-chrome-release`), 
 | `src/providers/` | Provider adapters + `registry.js` |
 | `ui/` | Options, approval popup |
 | `site/` | Static website (`inferencebridge.app`), deployed from `site-prod` |
-| `test/` | Vitest (Node); no full MV3 e2e |
+| `test/` | Vitest (Node) |
+| `e2e/` | Playwright MV3 Chromium smoke tests (`build/chrome/` + mock server) |
 | `scripts/package.mjs` | Store ZIP packaging |
 
 To add a **built-in** provider: mirror `src/providers/openai.js`, register in `src/providers/registry.js`, extend Options UI if credentials are needed. For self-hosted OpenAI-compatible servers, use the named-endpoint UI instead.
@@ -78,6 +80,7 @@ if (chunk.type === "delta") {
 ## Testing
 
 - `npm test` runs Vitest in Node against validation, storage, permissions, registry, provider adapters, and tool loops.
+- `npm run test:e2e` stages `build/chrome/` and runs Playwright MV3 Chromium smoke tests in `e2e/` against a local mock Ollama provider server (no live API keys needed).
 - Manual MV3 checks are listed in [docs/manual-checks.md](docs/manual-checks.md).
 - Do not commit `dist/*.zip` or secrets.
 

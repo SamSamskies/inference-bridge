@@ -23,3 +23,7 @@ ui/vendor/
 # Local tool caches
 .firecrawl/
 .vercel
+
+# Playwright E2E artifacts
+test-results/
+playwright-report/
