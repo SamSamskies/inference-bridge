@@ -7,6 +7,7 @@
     "prepare": "node scripts/prepare-chat.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "npm run package && playwright test",
     "package": "node scripts/package.mjs chrome",
     "package:firefox": "node scripts/package.mjs firefox",
     "package:safari": "node scripts/package.mjs safari",
@@ -19,6 +20,7 @@
     "lint:firefox": "npm run package:firefox && node scripts/lint-firefox.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "fake-indexeddb": "6.2.8",
     "jsdom": "26.1.0",
     "vitest": "^3.2.4",
